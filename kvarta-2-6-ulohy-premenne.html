@@ -965,6 +965,7 @@ const PROGRESS_URL = "https://script.google.com/macros/s/AKfycbzx3u3hlphq6R0QVp_
 const CL = { on: /^https:\/\/script\.google\.com\/macros\/s\/[\w-]{20,}\/exec$/.test(PROGRESS_URL) || /^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(PROGRESS_URL),
   dev: "", pin: "", ok: false, busy: false, again: false, dirty: false, blocked: false, timer: null, retry: null };
 try { CL.dev = localStorage.getItem("hodiny:dev") || ""; if (!CL.dev) { CL.dev = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); localStorage.setItem("hodiny:dev", CL.dev); } } catch (e) { CL.dev = "x" + Math.random().toString(36).slice(2, 8); }
+const CL_EVERY = 5 * 60 * 1000; /* interval ukladania na server */
 const PIN_OK = p => /^\d{4}$/.test(String(p || ""));
 const clNorm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
 function clGate() { return CL.on && !CL.ok && !(S.testLocked && !S.t.test); }
@@ -986,7 +987,8 @@ function clShow(k) {
   el.hidden = false; el.className = "cloudst " + k;
   el.textContent = k === "ok" ? "☁️ Uložené o " + new Date().toLocaleTimeString("sk-SK", { hour: "2-digit", minute: "2-digit" })
     : k === "off" ? "⚠️ Neuložené na server – chýba internet, skúsim znova"
-    : k === "local" ? "💾 Ukladá sa len v tomto počítači" : "☁️ Ukladám…";
+    : k === "local" ? "💾 Ukladá sa len v tomto počítači"
+    : k === "pend" ? "💾 Uložené v počítači, na server každých 5 min" : "☁️ Ukladám…";
 }
 function clBox(html) {
   const b = document.getElementById("cloudbox"); if (!b) return;
@@ -996,12 +998,13 @@ function clBox(html) {
 function clQueue() {
   if (CL.on && STEPS[S.cur].id === "start") return clShow("");
   if (!CL.on || !CL.ok || !S.started || !S.cloudOk || CL.blocked || STEPS[S.cur].id === "start") return;
-  CL.dirty = true; clShow("wait"); clearTimeout(CL.timer); CL.timer = setTimeout(clPush, 1500);
+  /* na server sa ukladá najviac raz za 5 minút (a pri zatvorení/skrytí stránky), aby server nebol preťažený */
+  CL.dirty = true; if (!CL.busy) clShow("pend"); if (!CL.timer) CL.timer = setTimeout(() => { CL.timer = null; if (CL.dirty) clPush(); }, CL_EVERY);
 }
 function clPush(force) {
   if (!CL.on || !S.cloudOk || !S.started || (CL.blocked && !force)) return;
   if (CL.busy) { CL.again = true; return; }
-  clearTimeout(CL.timer); clearTimeout(CL.retry); CL.busy = true; CL.dirty = false;
+  clearTimeout(CL.timer); CL.timer = null; clearTimeout(CL.retry); CL.busy = true; CL.dirty = false; clShow("wait");
   clCall(Object.assign({ a: "save", rev: S.crev || 0, force: !!force, data: clData() }, clWho(), clInfo())).then(r => {
     CL.busy = false;
     if (r.ok) { S.crev = r.rev; CL.blocked = false; clRaw(); clShow("ok"); clBox(""); }
@@ -1010,11 +1013,11 @@ function clPush(force) {
     else if (r.err === "pin") { CL.blocked = true; clShow("local"); clBox(`<b>PIN nesedí s uloženou hodinou.</b> Hodina sa ukladá len v tomto počítači. Povedz to pánovi učiteľovi.<div class="confirm"><button class="ghost" data-clclose>Zavrieť</button></div>`); }
     else throw new Error(r.err || "server");
     if (CL.again) { CL.again = false; clQueue(); }
-  }).catch(() => { CL.busy = false; CL.dirty = true; CL.again = false; clShow("off"); CL.retry = setTimeout(() => clPush(), 20000); });
+  }).catch(() => { CL.busy = false; CL.dirty = true; CL.again = false; clShow("off"); CL.retry = setTimeout(() => clPush(), 60000); });
 }
 function clBeacon() {
   if (!CL.on || !CL.ok || !S.cloudOk || !S.started || CL.blocked || !CL.dirty || !navigator.sendBeacon) return;
-  clearTimeout(CL.timer);
+  clearTimeout(CL.timer); CL.timer = null;
   try { const body = JSON.stringify(Object.assign({ a: "save", lesson: KEY, title: LESSON, dev: CL.dev, rev: S.crev || 0, data: clData() }, clWho(), clInfo()));
     if (navigator.sendBeacon(PROGRESS_URL, new Blob([body], { type: "text/plain" }))) CL.dirty = false; } catch (e) {}
 }
