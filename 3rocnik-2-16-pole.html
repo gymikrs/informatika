@@ -361,6 +361,16 @@ code{font-family:var(--mono);background:var(--surface2);border:1px solid var(--b
 .cloudbox .confirm{margin-top:10px}
 .pinnote{margin:6px 0 0;font-size:14px;color:#45556C}
 #pn{max-width:170px;letter-spacing:.25em;font-weight:700}
+
+/* ===== ODOVZDANIE úloh s programom ===== */
+.subbar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0 0}
+.subbtn{background:#1E7B34;color:#fff;border:0;border-radius:12px;padding:13px 26px;font-size:18px;font-weight:700;cursor:pointer;box-shadow:0 4px 0 #145524}
+.subbtn:hover:not(:disabled){background:#23903D}
+.subbtn:active:not(:disabled){transform:translateY(2px);box-shadow:0 2px 0 #145524}
+.subbtn:disabled{background:var(--track);color:var(--muted);box-shadow:none;cursor:not-allowed}
+.subhint{color:var(--muted);font-size:15px;flex:1 1 220px}
+.task2.subd{border-color:var(--ok);box-shadow:inset 5px 0 0 var(--ok)}
+.subtag{display:inline-block;margin-left:8px;font-size:13px;font-weight:700;color:var(--ok);background:var(--okSoft);border:1.5px solid var(--ok);border-radius:999px;padding:1px 10px;vertical-align:2px}
 </style>
 </head>
 <body>
@@ -712,10 +722,10 @@ function pyOut(r, src) { const e = r.err ? PY.fmtErr(r.err, src, "program.py") :
 function replHTML() { return `<div class="shell4" id="repl"><span style="color:#666">Python 3 (simulácia IDLE Shell). Napíš príkaz a stlač Enter.</span>\n${(S.repl || []).map(l => `<span class="p">&gt;&gt;&gt; </span>${esc(l.c)}\n${l.o ? `<span class="${l.e ? "e" : "o"}">${esc(l.o)}</span>` : ""}`).join("")}<span class="p">&gt;&gt;&gt; </span><input id="replin" autocomplete="off" spellcheck="false" aria-label="Príkaz pre Shell"></div>`; }
 function replExec(c) { S.repl = S.repl || []; S.replHist = S.replHist || []; const hist = S.replHist.join("\n"), pre = hist ? PY.execute(hist, { fs: {}, inputs: [] }).out : ""; const src = (hist ? hist + "\n" : "") + c, r = PY.execute(src, { fs: {}, inputs: [], echoLine: src.split("\n").length });
   let o = r.out.slice(pre.length); if (r.err) o += PY.fmtErr(r.err, src, "<pyshell>").replace(/File "<pyshell>", line \d+/, 'File "<pyshell>", line 1') + "\n"; else S.replHist.push(c); S.repl.push({ c, o, e: !!r.err }); S.repl = S.repl.slice(-40); return { o, err: r.err }; }
-function exHTML(id, n) { const e = EXE[id], code = S.code[id] !== undefined ? S.code[id] : (e.start || ""), D = S.done[id];
-  return `<div class="task2"><h4>${REVEAL() ? (D ? "✅" : "❌") : (S.psub || {})[id] ? "💾" : "📝"} Úloha ${n}: ${e.title}</h4><div>${e.text}</div>${e.sample ? `<div class="sample">${esc(e.sample)}</div>` : ""}
+function exHTML(id, n) { const e = EXE[id], SB = pySub(id), code = S.testLocked && SB && SB.code != null ? SB.code : (S.code[id] !== undefined ? S.code[id] : (e.start || "")), D = S.done[id];
+  return `<div class="task2${!REVEAL() && SB ? " subd" : ""}"><h4>${REVEAL() ? (D ? "✅" : "❌") : SB ? "✔" : "📝"} Úloha ${n}: ${e.title}${!REVEAL() && SB ? `<span class="subtag">odovzdaná</span>` : ""}</h4><div>${e.text}</div>${e.sample ? `<div class="sample">${esc(e.sample)}</div>` : ""}
     <div class="pide"><textarea data-pe="${id}" spellcheck="false" wrap="off" aria-label="Program">${esc(code)}</textarea><div class="pout" id="po-${id}">${S.lastOut[id] || `<span class="h">Tu sa zobrazí výstup programu.</span>`}</div></div>
-    <div class="pbtns"><button class="run" data-prun="${id}">▶ Spustiť (F5)</button><button class="chk" data-pchk="${id}" hidden>💾</button><button class="ghost" data-preset="${id}">↺ Pôvodný kód</button></div><div class="verdict">${REVEAL() ? S.verd[id] || "" : (S.psub || {})[id] ? `<div class="fb info">💾 Program je uložený. Vyhodnotí sa vždy, keď ho spustíš, upravovať ho môžeš až do záverečného testu.</div>` : ""}</div></div>`; }
+    <div class="pbtns"><button class="run" data-prun="${id}">▶ Spustiť (F5)</button><button class="ghost" data-preset="${id}">↺ Pôvodný kód</button></div>${pySubBar(id, n)}<div class="verdict">${REVEAL() ? S.verd[id] || "" : ""}</div></div>`; }
 function checkEx(id) { const e = EXE[id], src = S.code[id] !== undefined ? S.code[id] : (e.start || "");
   for (const t of e.tests) { const r1 = pyRun(src, t), r2 = pyRun(e.ref, t); if (r1.err) return `❌ Program skončil chybou (vstup: ${t.join(", ") || "—"}):<pre style="white-space:pre-wrap;color:#C0392B;font-size:13px">${esc(PY.fmtErr(r1.err, src, "program.py"))}</pre>`;
     if (e.custom) { const m = e.custom(r1.out, src); if (m !== true) return "❌ " + m; continue; }
@@ -723,14 +733,14 @@ function checkEx(id) { const e = EXE[id], src = S.code[id] !== undefined ? S.cod
   return true; }
 function pyClick(e) { const el = e.target.closest("button"); if (!el) return false; const ds = el.dataset;
   const grab = id => { const ta = document.querySelector(`[data-pe="${id}"]`); if (ta) S.code[id] = ta.value; };
-  if (ds.prun) { const id = ds.prun; grab(id); const src = S.code[id] !== undefined ? S.code[id] : (EXE[id].start || ""); const r = PY.execute(src, { fs: {}, limit: 500000 }); S.lastOut[id] = pyOut(r, src) || `<span class="h">(program nič nevypísal)</span>`; save(); render(false); return true; }
-  if (ds.pchk) { const id = ds.pchk; S.psub = S.psub || {}; if (RO() || S.testLocked) return true; grab(id); S.psub[id] = true; const m = checkEx(id); if (m !== true) { delete S.done[id]; const g0 = EXE[id].group; awardC(g0, Object.keys(EXE).filter(k => EXE[k].group === g0 && S.done[k]).length); } if (m === true) { S.done[id] = true; S.verd[id] = `<div class="fb ok">✅ Výborne! Program prešiel všetkými testami.</div>`; const g = EXE[id].group; awardC(g, Object.keys(EXE).filter(k => EXE[k].group === g && S.done[k]).length); } else S.verd[id] = `<div class="fb bad">${m}</div>`; save(); render(false); return true; }
-  if (ds.preset) { if (S.testLocked) return true; delete S.code[ds.preset]; S.lastOut[ds.preset] = ""; S.verd[ds.preset] = ""; save(); render(false); return true; }
+  if (ds.prun) { const id = ds.prun; grab(id); const src = S.code[id] !== undefined ? S.code[id] : (EXE[id].start || ""); const r = PY.execute(src, { fs: {}, limit: 500000 }); (S.prun = S.prun || {})[id] = { code: src, err: !!(r.err && r.err.type !== "SystemExit") }; S.lastOut[id] = pyOut(r, src) || `<span class="h">(program nič nevypísal)</span>`; save(); render(false); return true; }
+  if (ds.pchk) { const id = ds.pchk; S.psub = S.psub || {}; if (RO() || S.testLocked) return true; grab(id); if (!pyReady(id)) { render(false); return true; } S.psub[id] = { code: S.code[id] !== undefined ? S.code[id] : (EXE[id].start || ""), at: Date.now() }; const m = checkEx(id); if (m !== true) { delete S.done[id]; const g0 = EXE[id].group; awardC(g0, Object.keys(EXE).filter(k => EXE[k].group === g0 && S.done[k]).length); } if (m === true) { S.done[id] = true; S.verd[id] = `<div class="fb ok">✅ Výborne! Program prešiel všetkými testami.</div>`; const g = EXE[id].group; awardC(g, Object.keys(EXE).filter(k => EXE[k].group === g && S.done[k]).length); } else S.verd[id] = `<div class="fb bad">${m}</div>`; save(); render(false); return true; }
+  if (ds.preset) { if (S.testLocked) return true; delete S.code[ds.preset]; delete (S.prun || {})[ds.preset]; S.lastOut[ds.preset] = ""; S.verd[ds.preset] = ""; save(); render(false); return true; }
   return false; }
 document.addEventListener("keydown", e => { const t = e.target;
   if (t.id === "replin" && e.key === "Enter") { e.preventDefault(); const c = t.value; if (!c.trim()) return; replExec(c); if (typeof REPLGOAL === "function") REPLGOAL(c); save(); render(false); const n = document.getElementById("replin"); if (n) n.focus({ preventScroll: true }); const b = document.getElementById("repl"); if (b) b.scrollTop = b.scrollHeight; }
-  if (t.dataset && t.dataset.pe) { if (e.key === "F5") { e.preventDefault(); const b = document.querySelector(`[data-prun="${t.dataset.pe}"]`); if (b) b.click(); } if (e.key === "Tab") { e.preventDefault(); const s = t.selectionStart; t.value = t.value.slice(0, s) + "    " + t.value.slice(t.selectionEnd); t.selectionStart = t.selectionEnd = s + 4; S.code[t.dataset.pe] = t.value; save(); } } });
-function pyInput(e) { const t = e.target; if (t.dataset && t.dataset.pe) { S.code[t.dataset.pe] = t.value; save(); return true; } return false; }
+  if (t.dataset && t.dataset.pe) { if (e.key === "F5") { e.preventDefault(); const b = document.querySelector(`[data-prun="${t.dataset.pe}"]`); if (b) b.click(); } if (e.key === "Tab") { e.preventDefault(); const s = t.selectionStart; t.value = t.value.slice(0, s) + "    " + t.value.slice(t.selectionEnd); t.selectionStart = t.selectionEnd = s + 4; S.code[t.dataset.pe] = t.value; save(); pyLive(); } } });
+function pyInput(e) { const t = e.target; if (t.dataset && t.dataset.pe) { S.code[t.dataset.pe] = t.value; save(); pyLive(); return true; } return false; }
 
 const DEF = { key: "pole-r216-v1", lesson: "2.16 Premenná typu pole", brand: "2.16 Pole (zoznam)",
  start: { kicker: "Informatika, 3. ročník", lead: "Čo keď potrebuješ uložiť známky celej triedy alebo teploty za mesiac? Na to slúži pole, v Pythone zoznam (list). Naučíš sa zoznam vytvoriť, pridávať a odoberať prvky, zistiť dĺžku, súčet, minimum a maximum a prechádzať ho cyklom. Nakoniec napíšeš programy, ktoré načítajú a spracujú viac hodnôt. 3 zastávky, body a na konci výsledok.", guessQ: "Koľko prvkov má zoznam [1, 'dva', 3.0, True]?", guessNote: "Tip sa neboduje. Na prvej zastávke zistíš, či si mal pravdu.", guesses: ["1", "4", "chyba, rôzne typy", "3"], ok: 1, yes: "Presne tak! Zoznam v Pythone môže obsahovať hodnoty rôznych typov, tu sú 4.", no: "Má 4 prvky. Zoznam v Pythone môže obsahovať hodnoty rôznych typov." },
@@ -1505,8 +1515,7 @@ function testFooter(T) { const n = T.qs.filter(q => !tAnswered(q)).length;
 
 /* MILOSKO: po spustení programu (tlačidlo alebo F5) sa program hneď uloží a vyhodnotí pre vybranú úlohu */
 function autoChk(k) { if (S.testLocked) return; const C = [...document.querySelectorAll("[data-chk]")]; const hit = C.find(x => { const v = x.dataset.chk || ""; return v.endsWith("|" + k) || (v && k.startsWith(v + "_")) || (!v && C.length === 1); }); if (hit) hit.click(); }
-document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-run],[data-irun]"); if (b) autoChk(b.dataset.run || b.dataset.irun); });
-document.addEventListener("keydown", e => { if (e.key !== "F5") return; const t = e.target, k = t && t.dataset && (t.dataset.ed || t.dataset.ied); if (k) setTimeout(() => autoChk(k), 0); });
+/* ODOVZDANIE: Run/F5 program iba spustí, odovzdáva sa tlačidlom 📤 Odovzdať */
 /* MILOSKO: lepšie nesprávne možnosti pri otázkach Čo vypíše program? */
 (function () {
   const dec = t => t.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"');
@@ -1536,7 +1545,17 @@ document.addEventListener("keydown", e => { if (e.key !== "F5") return; const t 
 (function () { const F = {"px_zoznam": {"2": ["['a', 'b']", "['b', 'a']", "['ab']", "['a']"], "6": ["False", "True", "None", "0"], "8": ["[8, 1, 4, 2]", "[2, 8, 1, 4]", "[8, 1, 4]", "[8, 1, 3, 2]"]}, "px_prechadzanie": {"3": ["[0, 1, 4, 9, 16]", "[1, 4, 9, 16, 25]", "[0, 1, 4, 9, 16, 25]", "[0, 1, 2, 3, 4]"], "7": ["[0, 2, 4, 6, 8]", "[0, 2, 4, 6]", "[2, 4, 6, 8, 10]", "[0, 1, 2, 3, 4]"]}, "mc_zoznam": {"2": ["pridá 7 na koniec zoznamu", "pridá 7 na začiatok zoznamu", "vymaže prvok 7 zo zoznamu", "vráti siedmy prvok zoznamu"], "4": ["odoberie a vráti posledný prvok", "odoberie a vráti prvý prvok", "vymaže celý zoznam", "vráti posledný prvok bez odobratia"], "7": ["áno, napr. [1, 'a', 2.5]", "nie, iba čísla, napr. [1, 2, 3]", "nie, iba reťazce, napr. ['a', 'b']", "áno, ale iba int a float"]}, "mc_prechadzanie": {"2": ["for i in range(len(z)):", "for i in z:", "for i in len(z):", "for i in range(z):"], "4": ["['1', '2', '3']", "[1, 2, 3]", "['1 2 3']", "'123'"]}, "mc_programy": {"3": ["sorted vráti kópiu, sort zmení samotný zoznam", "sort vráti kópiu, sorted zmení samotný zoznam", "obe vrátia kópiu a zoznam nezmenia", "obe zmenia zoznam a nič nevrátia"], "4": ["cyklus, podmienka c % 2 == 0 a append", "cyklus, podmienka c % 2 == 1 a append", "z.remove() pre každé nepárne číslo", "výrez z[::2] z pôvodného zoznamu"], "5": ["[1, 2, 3]", "[1, 2, [3]]", "[4, 5]", "6"]}};
   for (const t in F) { const T = TASKS[t]; if (!T || !T.qs) { console.warn("MCFIX task", t); continue; } T.qs.forEach(q => { const o = F[t][q.id]; if (!o) return; if (o.length !== q.opts.length) { console.warn("MCFIX len", t, q.id); return; } const n = new Array(o.length); n[q.a] = o[0]; let j = 1; for (let i = 0; i < o.length; i++) if (i !== q.a) n[i] = o[j++]; q.opts = n; }); } })();
 function autoChk(k) { if (S.testLocked) return; const C = [...document.querySelectorAll("[data-chk]")]; const hit = C.find(x => { const v = x.dataset.chk || ""; return v.endsWith("|" + k) || (v && k.startsWith(v + "_")) || (!v && C.length === 1); }); if (hit) hit.click(); }
-document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-prun]"); if (!b || S.testLocked) return; const h = document.querySelector(`[data-pchk="${b.dataset.prun}"]`); if (h) h.click(); });
+
+
+/* ===== ODOVZDANIE: Spustiť/F5 program iba spustí, odovzdáva sa tlačidlom 📤 Odovzdať ===== */
+function subHint(ran, err, changed) { return !ran ? "Najprv program spusti (▶ Run alebo F5)." : err ? "Program skončil chybou. Oprav ho a spusti znova." : changed ? "Program si zmenil. Spusti ho znova (F5), až potom ho odovzdaj." : ""; }
+function pySub(id) { const v = (S.psub || {})[id]; return v ? (typeof v === "object" ? v : { code: null, at: null }) : null; }
+function pyCode(id) { return S.code[id] !== undefined ? S.code[id] : (EXE[id].start || ""); }
+function pyState(id) { const P = (S.prun || {})[id], code = pyCode(id); return { P, ready: !!P && !P.err && P.code === code, hint: subHint(!!P, P && P.err, P && P.code !== code) }; }
+function pyReady(id) { return pyState(id).ready; }
+function pySubBar(id, n) { if (S.testLocked) return ""; const st = pyState(id);
+  return `<div class="subbar"><button class="subbtn" data-pchk="${id}" ${st.ready ? "" : "disabled"}>📤 ${pySub(id) ? "Odovzdať znova" : "Odovzdať"} úlohu ${n}</button><span class="subhint" data-phint="${id}">${st.hint}</span></div>`; }
+function pyLive() { document.querySelectorAll("[data-pchk]").forEach(b => { const id = b.dataset.pchk, st = pyState(id); b.disabled = !st.ready; const h = document.querySelector(`[data-phint="${id}"]`); if (h) h.textContent = st.hint; }); }
 if (!S.started) S.cur = 0;
 if (S.testLocked && !S.t.test) S.cur = STEPS.findIndex(x => x.id === "test");
 render(true);
