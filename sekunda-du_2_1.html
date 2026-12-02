@@ -594,6 +594,9 @@ function gradeSave() {
 /* ===== ÚLOHA 11: skúšobný dokument ===== */
 const PAD0 = "Ježko Odrážka zbiera jablká, hrušky a slivky. Na zimu si ich odnesie do pelechu.";
 const PADG = [["jablká", "b", "Slovo <b>jablká</b> urob <b>tučné</b> (Ctrl + B)."], ["hrušky", "i", "Slovo <b>hrušky</b> napíš <i>kurzívou</i> (Ctrl + I)."], ["Odrážka", "u", "Slovo <b>Odrážka</b> <u>podčiarkni</u> (Ctrl + U)."]];
+/* priebežná spätná väzba: ciele sa vyhodnocujú pri úpravách */
+function padGoalsLi(r, done) { return PADG.map(([, , t], k) => `<li>${r[k] === true ? "✅" : done ? "❌" : "⬜"} ${t}${done && r[k] === "missing" ? " <span class='muted'>(slovo v texte chýba)</span>" : ""}</li>`).join(""); }
+function padLive() { const g = document.getElementById("padg"); if (g && S.d.pad != null) g.innerHTML = padGoalsLi(padCheck(S.d.pad), !!S.t.pad); }
 function padCheck(html) {
   const el = document.createElement("div"); el.style.cssText = "position:absolute;left:-9999px;top:0;font-weight:400;font-style:normal;text-decoration:none"; el.innerHTML = html; document.body.appendChild(el);
   const chars = [], Wk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n;
@@ -607,9 +610,9 @@ function padCheck(html) {
   el.remove(); return out;
 }
 function padHTML() {
-  const T = TASKS.pad, done = S.t.pad, html = S.d.pad != null ? S.d.pad : he(PAD0), r = done ? padCheck(html) : null;
+  const T = TASKS.pad, done = S.t.pad, html = S.d.pad != null ? S.d.pad : he(PAD0), r = padCheck(html);
   return `<p class="ins">Najprv slovo označ myšou (dvojklik) a potom stlač skratku. Na mobile použi tlačidlá B, I, U. Ak sa pomýliš, klikni na ↶ alebo začni odznova tlačidlom Pôvodný text. Za každé splnené zadanie získaš 1 ⭐.</p>
-    <ul class="goals">${PADG.map(([, , t], k) => `<li>${done ? (r[k] === true ? "✅" : "❌") : "⬜"} ${t}${done && r[k] === "missing" ? " <span class='muted'>(slovo v texte chýba)</span>" : ""}</li>`).join("")}</ul>
+    <ul class="goals" id="padg">${padGoalsLi(r, done)}</ul>
     ${done ? "" : `<div class="padtb" aria-label="Formátovanie">${[["bold", "<b>B</b>", "Tučné"], ["italic", "<i>I</i>", "Kurzíva"], ["underline", "<u>U</u>", "Podčiarknuté"], ["undo", "↶", "Späť"], ["redo", "↷", "Znova"]].map(([c, l, t]) => `<button type="button" data-fmt="${c}" title="${t}" aria-label="${t}" onmousedown="event.preventDefault()">${l}</button>`).join("")}<button type="button" class="sp" data-padreset>Pôvodný text</button></div>`}
     <div class="pad" id="pad" contenteditable="${done ? "false" : "true"}" spellcheck="false" lang="sk" role="textbox" aria-multiline="true" aria-label="Skúšobný dokument" style="${done ? "border-radius:10px" : ""}">${html}</div>` +
     checkBar(T, S.d.pad != null && S.d.pad !== he(PAD0), "Najprv naformátuj slová v texte.");
@@ -1004,7 +1007,7 @@ document.addEventListener("click", e => {
       d.saved = { loc: d.loc, name: d.name, typ: d.typ }; d.view = "doc"; d.msg = `💾 Uložené ako <b>${he(n)}.${d.typ}</b> do <b>${LOCS.find(l => l.id === d.loc).t}</b>. Ak chceš niečo zmeniť, ulož ho znova. Dokument môžeš meniť až do konca.`; d.msgc = "ok"; }
     return rr(); }
   /* skúšobný dokument */
-  if (ds.fmt) { const pd = document.getElementById("pad"); if (!pd || S.t.pad) return; pd.focus(); document.execCommand(ds.fmt); S.d.pad = pd.innerHTML; save(); const b = document.querySelector('[data-check="pad"]'); if (b) b.disabled = S.d.pad === he(PAD0); return; }
+  if (ds.fmt) { const pd = document.getElementById("pad"); if (!pd || S.t.pad) return; pd.focus(); document.execCommand(ds.fmt); S.d.pad = pd.innerHTML; save(); padLive(); const b = document.querySelector('[data-check="pad"]'); if (b) b.disabled = S.d.pad === he(PAD0); return; }
   if (ds.padreset !== undefined) { if (S.t.pad) return; S.d.pad = null; return rr(); }
   /* párovanie */
   if (ds.pk) { const d = S.d.pairs; if (S.t.pairs) return; d.sel = d.sel === ds.pk ? null : ds.pk; return rr(); }
@@ -1021,7 +1024,7 @@ document.addEventListener("keydown", e => {
 });
 document.addEventListener("input", e => {
   const t = e.target;
-  if (t.id === "pad") { S.d.pad = t.innerHTML; save(); const b = document.querySelector('[data-check="pad"]'); if (b) { b.disabled = false; const h = b.nextElementSibling; if (h) h.textContent = "💾 Odpovede sú uložené. Zmeniť ich môžeš, kým neukončíš domácu úlohu tlačidlom Zobraziť výsledok."; } return; }
+  if (t.id === "pad") { S.d.pad = t.innerHTML; save(); padLive(); const b = document.querySelector('[data-check="pad"]'); if (b) { b.disabled = false; const h = b.nextElementSibling; if (h) h.textContent = "💾 Odpovede sú uložené. Zmeniť ich môžeš, kým neukončíš domácu úlohu tlačidlom Zobraziť výsledok."; } return; }
   if (t.id === "sq") { S.d.search.q = t.value; save(); document.getElementById("sres").innerHTML = sresHTML(); return; }
   if (t.id === "svname") { S.d.saveas.name = t.value; save(); return; }
   const f = t.dataset.field; if (f) { S[f] = t.value; save(); const b = document.querySelector("[data-begin]"); if (b) b.disabled = S.name.trim().length < 3 || !S.cls; }
