@@ -567,8 +567,10 @@ function mixHTML() { const c = S.c, t = TG[S.ti], dist = Math.hypot(c[0] - t[1][
   return `<div class="mix"><div>${["R", "G", "B"].map((k, i) => `<div class="sl"><span style="color:${["#D32F2F", "#2E7D32", "#1565C0"][i]};font-weight:800">${k} (${["červená", "zelená", "modrá"][i]})</span><input type="range" min="0" max="255" value="${c[i]}" data-rgb="${i}" aria-label="${k}"><b>${c[i]}</b></div>`).join("")}
     <table class="ctab"><tr><th></th><th>R</th><th>G</th><th>B</th></tr><tr><td>desiatkovo</td>${c.map(v => `<td>${v}</td>`).join("")}</tr><tr><td>šestnástkovo</td>${c.map(v => `<td>${hx(v)}</td>`).join("")}</tr><tr><td>dvojkovo</td>${c.map(v => `<td style="font-family:var(--mono);font-size:12px">${b8(v)}</td>`).join("")}</tr></table></div>
     <div><div class="swatch" style="background:${hexOf(c)};color:${lum > 140 ? "#111" : "#fff"}">${hexOf(c)}</div><p style="margin:6px 0 0;font-family:var(--mono);font-size:13px">rgb(${c.join(", ")})</p></div></div>
-    <div class="tgt"><b>Namiešaj:</b>${TG.map((x, i) => `<button class="${i === S.ti ? "primary" : "ghost"}" data-ti="${i}">${TK(S.mg[i])} ${x[0]}</button>`).join("")}<span class="sq" style="background:rgb(${t[1].join(",")})"></span>${REVEAL() ? `<span>vzdialenosť: <b>${Math.round(dist)}</b></span>` : ""}</div>`; }
+    <div class="tgt"><b>Namiešaj:</b>${TG.map((x, i) => `<button class="${i === S.ti ? "primary" : "ghost"}" data-ti="${i}">${TKL(S.mg[i])} ${x[0]}</button>`).join("")}<span class="sq" style="background:rgb(${t[1].join(",")})"></span><span>vzdialenosť: <b>${Math.round(dist)}</b> ${dist < 40 ? "✅ výborne!" : "(treba menej ako 40)"}</span></div>`; }
 const TK = ok => REVEAL() ? (ok ? "✅" : "❌") : "🎯";
+/* priebežná spätná väzba (zastávka Model RGB): splnený cieľ ✅, nesplnený ⬜ */
+const TKL = ok => ok ? "✅" : "⬜";
 function vennHTML() { const add = !S.sub; return `<div class="row"><button class="${add ? "primary" : "ghost"}" data-venn="0">💡 Aditívne (svetlo, RGB)</button><button class="${!add ? "primary" : "ghost"}" data-venn="1">🖨️ Subtraktívne (atrament, CMY)</button></div>
   <div class="venn"><svg viewBox="0 0 240 220" style="background:${add ? "#000" : "#fff"};border:1px solid var(--border)">${(add ? [["#FF0000", 90, 85], ["#00FF00", 150, 85], ["#0000FF", 120, 138]] : [["#00FFFF", 90, 85], ["#FF00FF", 150, 85], ["#FFFF00", 120, 138]]).map(([c, x, y]) => `<circle cx="${x}" cy="${y}" r="62" fill="${c}" style="mix-blend-mode:${add ? "screen" : "multiply"}"/>`).join("")}</svg></div>
   <p style="text-align:center">${add ? "Svetlo sa sčítava: R + G = žltá, R + B = purpurová, G + B = azúrová, všetky spolu = <b>biela</b>." : "Atramenty pohlcujú svetlo: C + M = modrá, C + Y = zelená, M + Y = červená, všetky spolu ≈ <b>čierna</b> (preto sa pridáva K)."}</p>`; }
@@ -577,34 +579,34 @@ function vennHTML() { const add = !S.sub; return `<div class="row"><button class
 /* ===== interaktívne nastavovacie úlohy ===== */
 const sumOk = o => Object.keys(o).length;
 const lumOf = v => 0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2];
-const tgtBar = (list, cur, ok, attr) => `<div class="tgt"><b>Cieľ:</b>${list.map((x, i) => `<button class="${i === cur ? "primary" : "ghost"}" data-${attr}="${i}">${TK(ok[i])} ${x[0]}</button>`).join("")}</div>`;
+const tgtBar = (list, cur, ok, attr, live) => `<div class="tgt"><b>Cieľ:</b>${list.map((x, i) => `<button class="${i === cur ? "primary" : "ghost"}" data-${attr}="${i}">${(live ? TKL : TK)(ok[i])} ${x[0]}</button>`).join("")}</div>`;
 const scoreBar = (id, txt) => !S.t[id] ? SUBBAR(id) : !REVEAL() ? checkBar(TASKS[id], true, "") : S.t[id] ? `<div class="checkbar"><span class="score ${S.t[id].score < S.t[id].max ? "part" : ""}">${txt}: ${S.t[id].score} z ${S.t[id].max}</span></div>` : "";
 /* RGB: rozsvieť pixel */
 const PXT = [["biela", [1, 1, 1]], ["čierna", [0, 0, 0]], ["žltá", [1, 1, 0]], ["azúrová", [0, 1, 1]], ["purpurová", [1, 0, 1]], ["červená", [1, 0, 0]]];
 function pixHTML() { const o = S.pxo, t = PXT[S.pxi], col = o.map(v => v * 255), ok = o.every((v, i) => v === t[1][i]);
-  return `${tgtBar(PXT, S.pxi, S.pxok, "pxi")}<div class="pmix"><div><p class="lab">Zapni a vypni svetielka v pixeli:</p><div class="pixl">${["R", "G", "B"].map((k, i) => `<button class="led ${o[i] ? "on" : ""}" data-pxl="${i}" style="--c:${["#FF2020", "#20E020", "#2060FF"][i]}" aria-pressed="${!!o[i]}">${k}<small>${o[i] ? "svieti" : "nesvieti"}</small></button>`).join("")}</div></div>
-    <div><p class="lab">Tak vyzerá pixel z diaľky (cieľ: ${t[0]})</p><div class="swatch" style="background:rgb(${col.join(",")});color:${lumOf(col) > 140 ? "#111" : "#fff"}">rgb(${col.join(", ")})${ok && REVEAL() ? "<br>✅ správne!" : ""}</div></div></div>${scoreBar("pix", "Rozsvietené farby")}`; }
+  return `${tgtBar(PXT, S.pxi, S.pxok, "pxi", 1)}<div class="pmix"><div><p class="lab">Zapni a vypni svetielka v pixeli:</p><div class="pixl">${["R", "G", "B"].map((k, i) => `<button class="led ${o[i] ? "on" : ""}" data-pxl="${i}" style="--c:${["#FF2020", "#20E020", "#2060FF"][i]}" aria-pressed="${!!o[i]}">${k}<small>${o[i] ? "svieti" : "nesvieti"}</small></button>`).join("")}</div></div>
+    <div><p class="lab">Tak vyzerá pixel z diaľky (cieľ: ${t[0]})</p><div class="swatch" style="background:rgb(${col.join(",")});color:${lumOf(col) > 140 ? "#111" : "#fff"}">rgb(${col.join(", ")})${ok ? "<br>✅ správne!" : ""}</div></div></div>${scoreBar("pix", "Rozsvietené farby")}`; }
 /* HEX skladačka */
 const HXT = [["tmavomodrá", "000080"], ["oranžová", "FF8000"], ["purpurová", "FF00FF"], ["olivová", "808000"], ["sivá", "808080"]];
 function hxbHTML() { const h = S.hb, code = h.join(""), t = HXT[S.hbi], ok = code === t[1];
-  return `${tgtBar(HXT, S.hbi, S.hbok, "hbi")}<div class="pmix"><div><p class="lab">Cieľová farba: ${t[0]}</p><div class="swatch" style="background:#${t[1]}">?</div></div>
-    <div><p class="lab">Tvoj kód</p><div class="swatch" style="background:#${code};color:${lumOf([0, 2, 4].map(i => parseInt(code.slice(i, i + 2), 16))) > 140 ? "#111" : "#fff"}">#${code}${ok && REVEAL() ? "<br>✅ správne!" : ""}</div></div></div>
+  return `${tgtBar(HXT, S.hbi, S.hbok, "hbi", 1)}<div class="pmix"><div><p class="lab">Cieľová farba: ${t[0]}</p><div class="swatch" style="background:#${t[1]}">?</div></div>
+    <div><p class="lab">Tvoj kód</p><div class="swatch" style="background:#${code};color:${lumOf([0, 2, 4].map(i => parseInt(code.slice(i, i + 2), 16))) > 140 ? "#111" : "#fff"}">#${code}${ok ? "<br>✅ správne!" : ""}</div></div></div>
     ${["R", "G", "B"].map((k, i) => `<div class="hxrow"><b style="color:${["#D32F2F", "#2E7D32", "#1565C0"][i]}">${k}</b>${[["00", "nesvieti"], ["80", "polovica"], ["FF", "naplno"]].map(([v, l]) => `<button class="${h[i] === v ? "primary" : "ghost"}" data-hxb="${i}|${v}">${v} <small>${l}</small></button>`).join("")}</div>`).join("")}${scoreBar("hxb", "Poskladané farby")}`; }
 /* CMYK tlačiareň */
 const CMT = [["červená", [0, 100, 100, 0]], ["tmavomodrá", [100, 100, 0, 30]], ["hnedá", [0, 50, 100, 40]]];
 const cmyRgb = c => [0, 1, 2].map(i => Math.round(255 * (1 - c[i] / 100) * (1 - c[3] / 100)));
 function cmyHTML() { const c = S.cm, t = CMT[S.cmi], r = cmyRgb(c), tr = cmyRgb(t[1]), dist = Math.hypot(r[0] - tr[0], r[1] - tr[1], r[2] - tr[2]);
-  return `${tgtBar(CMT, S.cmi, S.cmok, "cmi")}<div class="pmix"><div><p class="lab">Cieľová tlačová farba: ${t[0]}</p><div class="swatch" style="background:rgb(${tr.join(",")})">?</div></div>
+  return `${tgtBar(CMT, S.cmi, S.cmok, "cmi", 1)}<div class="pmix"><div><p class="lab">Cieľová tlačová farba: ${t[0]}</p><div class="swatch" style="background:rgb(${tr.join(",")})">?</div></div>
     <div><p class="lab">Výtlačok s tvojím atramentom</p><div class="swatch" style="background:rgb(${r.join(",")});color:${lumOf(r) > 140 ? "#111" : "#fff"}">C ${c[0]} % M ${c[1]} %<br>Y ${c[2]} % K ${c[3]} %</div></div></div>
     ${["C", "M", "Y", "K"].map((k, i) => `<div class="sl"><span style="color:${["#0097A7", "#C2185B", "#B59A00", "#222"][i]};font-weight:800">${k} (${["azúrová", "purpurová", "žltá", "čierna"][i]})</span><input type="range" min="0" max="100" step="5" value="${c[i]}" data-cmy="${i}" aria-label="${k}"><b>${c[i]} %</b></div>`).join("")}
-    ${REVEAL() ? `<p>Rozdiel od cieľa: <b>${Math.round(dist)}</b></p>` : ""}${scoreBar("cmy", "Vytlačené farby")}`; }
+    <p>Rozdiel od cieľa: <b>${Math.round(dist)}</b> ${S.cmok[S.cmi] || dist < 45 ? "✅ zhoda!" : "(treba menej ako 45)"}</p>${scoreBar("cmy", "Vytlačené farby")}`; }
 /* HSL farebný kruh */
 const HUT = [["žltá", 60], ["azúrová", 180], ["fialová", 270]];
 function hslHTML() { const h = S.hu, t = HUT[S.hui], d = Math.min(Math.abs(h - t[1]), 360 - Math.abs(h - t[1]));
   const wheel = Array.from({ length: 36 }, (_, i) => { const a1 = (i * 10 - 90) * Math.PI / 180, a2 = ((i + 1) * 10 - 90) * Math.PI / 180; return `<path d="M60 60 L${60 + 55 * Math.cos(a1)} ${60 + 55 * Math.sin(a1)} A55 55 0 0 1 ${60 + 55 * Math.cos(a2)} ${60 + 55 * Math.sin(a2)}Z" fill="hsl(${i * 10 + 5},100%,50%)"/>`; }).join("");
   const a = (h - 90) * Math.PI / 180;
-  return `${tgtBar(HUT, S.hui, S.huok, "hui")}<div class="pmix"><div><p class="lab">Farebný kruh, odtieň H = ${h}°</p><svg viewBox="0 0 120 120" style="width:100%;max-width:200px;display:block;margin:auto" role="img" aria-label="Farebný kruh">${wheel}<circle cx="60" cy="60" r="22" fill="#fff"/><line x1="60" y1="60" x2="${60 + 52 * Math.cos(a)}" y2="${60 + 52 * Math.sin(a)}" stroke="#111" stroke-width="3" stroke-linecap="round"/><circle cx="60" cy="60" r="4" fill="#111"/></svg></div>
-    <div><p class="lab">Cieľ: ${t[0]}</p><div class="swatch" style="background:hsl(${h},100%,50%);color:#111">hsl(${h}°, 100 %, 50 %)${REVEAL() && (S.huok[S.hui] || d <= 12) ? "<br>✅ správne!" : ""}</div></div></div>
+  return `${tgtBar(HUT, S.hui, S.huok, "hui", 1)}<div class="pmix"><div><p class="lab">Farebný kruh, odtieň H = ${h}°</p><svg viewBox="0 0 120 120" style="width:100%;max-width:200px;display:block;margin:auto" role="img" aria-label="Farebný kruh">${wheel}<circle cx="60" cy="60" r="22" fill="#fff"/><line x1="60" y1="60" x2="${60 + 52 * Math.cos(a)}" y2="${60 + 52 * Math.sin(a)}" stroke="#111" stroke-width="3" stroke-linecap="round"/><circle cx="60" cy="60" r="4" fill="#111"/></svg></div>
+    <div><p class="lab">Cieľ: ${t[0]}</p><div class="swatch" style="background:hsl(${h},100%,50%);color:#111">hsl(${h}°, 100 %, 50 %)${S.huok[S.hui] || d <= 12 ? "<br>✅ správne!" : ""}</div></div></div>
     <div class="sl"><span style="font-weight:800">H (odtieň)</span><input type="range" min="0" max="359" value="${h}" data-hue aria-label="Odtieň"><b>${h}°</b></div>${scoreBar("hsl", "Nájdené odtiene")}`; }
 /* Farebná hĺbka: najmenšia, ktorá stačí */
 const HLT = [["podpis", "Naskenovaný podpis (iba čierna a biela)", 1], ["sivá fotka", "Čiernobiela fotka s jemnými prechodmi", 8], ["farebná fotka", "Farebná fotka západu slnka", 24]];
@@ -618,16 +620,16 @@ function hlImg(k, bits) { let px = ""; const W = 64, H = 24, cs = 5;
     px += `<rect x="${x * cs}" y="${y * cs}" width="${cs}" height="${cs}" fill="rgb(${col.map(Math.round).join(",")})"/>`; }
   return `<svg viewBox="0 0 ${W * cs} ${H * cs}" style="width:100%;max-width:440px;height:auto;display:block;border-radius:8px;border:1px solid var(--border)" shape-rendering="crispEdges" role="img" aria-label="Ukážka obrázka">${px}</svg>`; }
 function hlbHTML() { return HLT.map(([n, d, ok], k) => { const b = S.hlv[k];
-  return `<div class="hlcard"><h4 style="margin:0 0 4px">${REVEAL() ? (S.hlok[k] ? "✅" : "❌") : (S.hlans || {})[k] !== undefined ? "💾" : "⬜"} ${d}${REVEAL() && !S.hlok[k] ? ` <small class="muted">(stačí ${HLT[k][2]} ${HLT[k][2] === 1 ? "bit" : HLT[k][2] < 5 ? "bity" : "bitov"})</small>` : ""}</h4><div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">${HLB.map(v => `<button class="${v === b ? "primary" : "ghost"}" data-hlb="${k}|${v}">${v} ${v === 1 ? "bit" : v < 5 ? "bity" : "bitov"}</button>`).join("")}</div>${hlImg(k, b)}
-    <div class="row" style="margin-top:8px"><button class="ghost" data-hlok="${k}" ${S.t.hlb ? "disabled" : ""}>Toto je najmenej, čo stačí</button></div>${(S.hlans || {})[k] !== undefined && !REVEAL() ? `<div class="fb info">💾 Odpoveď je uložená, môžeš ju zmeniť (${S.hlans[k]} ${S.hlans[k] === 1 ? "bit" : S.hlans[k] < 5 ? "bity" : "bitov"}).</div>` : ""}</div>`; }).join("") + scoreBar("hlb", "Správne nastavené obrázky"); }
+  return `<div class="hlcard"><h4 style="margin:0 0 4px">${(S.hlans || {})[k] !== undefined ? (S.hlok[k] ? "✅" : "❌") : "⬜"} ${d}${REVEAL() && !S.hlok[k] ? ` <small class="muted">(stačí ${HLT[k][2]} ${HLT[k][2] === 1 ? "bit" : HLT[k][2] < 5 ? "bity" : "bitov"})</small>` : ""}</h4><div class="row" style="gap:6px;flex-wrap:wrap;margin:6px 0">${HLB.map(v => `<button class="${v === b ? "primary" : "ghost"}" data-hlb="${k}|${v}">${v} ${v === 1 ? "bit" : v < 5 ? "bity" : "bitov"}</button>`).join("")}</div>${hlImg(k, b)}
+    <div class="row" style="margin-top:8px"><button class="ghost" data-hlok="${k}" ${S.t.hlb ? "disabled" : ""}>Toto je najmenej, čo stačí</button></div>${S.hlmsg && S.hlmsg.k === k ? `<div class="fb ${S.hlmsg.c}">${S.hlmsg.t}</div>` : ""}</div>`; }).join("") + scoreBar("hlb", "Správne nastavené obrázky"); }
 /* Precvičovanie: namiešaj farbu */
 const PTG = [["ružová", [255, 150, 200]], ["olivová", [128, 128, 0]], ["tmavomodrá", [20, 30, 120]], ["svetlosivá", [200, 200, 200]]];
 function pmixHTML() { const c = S.pc, t = PTG[S.pti], dist = Math.hypot(c[0] - t[1][0], c[1] - t[1][1], c[2] - t[1][2]), lum = v => 0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2], done = S.t.pmix;
-  return `<div class="tgt"><b>Cieľ:</b>${PTG.map((x, i) => `<button class="${i === S.pti ? "primary" : "ghost"}" data-pti="${i}">${TK(S.pok[i])} ${x[0]}</button>`).join("")}</div>
+  return `<div class="tgt"><b>Cieľ:</b>${PTG.map((x, i) => `<button class="${i === S.pti ? "primary" : "ghost"}" data-pti="${i}">${TKL(S.pok[i])} ${x[0]}</button>`).join("")}</div>
   <div class="pmix"><div><p class="lab">Cieľová farba: ${t[0]}</p><div class="swatch" style="background:rgb(${t[1].join(",")});color:${lum(t[1]) > 140 ? "#111" : "#fff"}">?</div></div>
     <div><p class="lab">Tvoja farba</p><div class="swatch" style="background:${hexOf(c)};color:${lum(c) > 140 ? "#111" : "#fff"}">${hexOf(c)}<br>rgb(${c.join(", ")})</div></div></div>
   ${["R", "G", "B"].map((k, i) => `<div class="sl"><span style="color:${["#D32F2F", "#2E7D32", "#1565C0"][i]};font-weight:800">${k}</span><input type="range" min="0" max="255" value="${c[i]}" data-prgb="${i}" aria-label="${k}"><b>${c[i]}</b></div>`).join("")}
-  ${REVEAL() ? `<p>Rozdiel od cieľa: <b>${Math.round(dist)}</b></p>` : ""}
+  <p>Rozdiel od cieľa: <b>${Math.round(dist)}</b> ${S.pok[S.pti] || dist < 40 ? "✅ zhoda!" : "(treba menej ako 40)"}</p>
   ${!done ? SUBBAR("pmix") : !REVEAL() ? checkBar(TASKS.pmix, true, "") : done ? `<div class="checkbar"><span class="score ${done.score < 4 ? "part" : ""}">Namiešané farby: ${done.score} zo 4</span></div>` : ""}`; }
 const Q = (q, opts, a, why) => ({ q, opts, a, why });
 const SWO = (r, g, b, t) => `<span class="sw" style="background:rgb(${r},${g},${b})"></span>${t || `rgb(${r}, ${g}, ${b})`}`;
@@ -744,7 +746,7 @@ function CUSTOM_CLICK(e) { if (WPclick(e)) return true; const el = e.target.clos
   if (ds.cmi !== undefined) { S.cmi = +ds.cmi; save(); document.getElementById("cmybox").innerHTML = cmyHTML(); return true; }
   if (ds.hui !== undefined) { S.hui = +ds.hui; save(); document.getElementById("hslbox").innerHTML = hslHTML(); return true; }
   if (ds.hlb !== undefined) { const [k, v] = ds.hlb.split("|"); if (S.t.hlb || S.testLocked) return true; S.hlv[+k] = +v; S.hlmsg = null; save(); document.getElementById("hlbbox").innerHTML = hlbHTML(); return true; }
-  if (ds.hlok !== undefined) { const k = +ds.hlok, b = S.hlv[k], need = HLT[k][2]; S.hlans = S.hlans || {}; if (S.t.hlb || S.testLocked) return true; S.hlans[k] = b; if (b === need) S.hlok[k] = true; else delete S.hlok[k]; awardC("hlb", sumOk(S.hlok)); S.hlmsg = null; save(); document.getElementById("hlbbox").innerHTML = hlbHTML(); return true;
+  if (ds.hlok !== undefined) { const k = +ds.hlok, b = S.hlv[k], need = HLT[k][2]; S.hlans = S.hlans || {}; if (S.t.hlb || S.testLocked) return true; S.hlans[k] = b; if (b === need) S.hlok[k] = true; else delete S.hlok[k]; awardC("hlb", sumOk(S.hlok));
     if (b === need) { S.hlok[k] = true; S.hlmsg = { k, c: "ok", t: `✅ Správne. ${need === 1 ? "Dve farby rozlíši 1 bit." : need === 8 ? "256 odtieňov sivej (8 bitov) stačí na plynulé prechody." : "Farebná fotka potrebuje 24 bitov, inak vzniknú pruhy."}` }; }
     else S.hlmsg = { k, c: "bad", t: b < need ? "Pozri sa pozorne: obrázok ešte nevyzerá dobre, vidno pruhy alebo chýbajú odtiene." : "Obrázok vyzerá dobre, ale skús, či by nestačilo aj menej bitov." };
     save(); document.getElementById("hlbbox").innerHTML = hlbHTML(); return true; }
