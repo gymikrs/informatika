@@ -310,6 +310,15 @@ main.ro .task,main.ro .ws,main.ro .robo,main.ro .lab,main.ro .chal,main.ro .tsim
 .cloudbox .confirm{margin-top:10px}
 .pinnote{margin:6px 0 0;font-size:14px;color:#45556C}
 #pn{max-width:170px;letter-spacing:.25em;font-weight:700}
+/* ===== ODOVZDANIE kresby ===== */
+.targets button.sub{border-color:var(--ok);background:var(--okSoft);color:var(--ok)}
+.targets button.sub.on{box-shadow:inset 0 0 0 2px var(--ok)}
+.subbar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0 0}
+.subbtn{background:#1E7B34;color:#fff;border:0;border-radius:12px;padding:13px 26px;font-size:18px;font-weight:700;cursor:pointer;box-shadow:0 4px 0 #145524}
+.subbtn:hover:not(:disabled){background:#23903D}
+.subbtn:active:not(:disabled){transform:translateY(2px);box-shadow:0 2px 0 #145524}
+.subbtn:disabled{background:var(--track);color:var(--muted);box-shadow:none;cursor:not-allowed}
+.subhint{color:var(--muted);font-size:15px;flex:1 1 220px}
 </style>
 </head>
 <body>
@@ -406,7 +415,7 @@ function runLine(W, line) {
   for (const c of parts) { const r = execOne(W, c, W.hist.length); if (r.out) out.push(r.out); if (r.note) note = r.note; if (r.err) { err = r.err; break; } }
   return { out: out.join("\n"), err, note };
 }
-function world(k) { if (!S.sims[k]) S.sims[k] = newWorld(); return S.sims[k]; }
+function world(k) { if (!S.sims[k]) { S.sims[k] = newWorld(); if (/^draw_/.test(k) && Object.keys(S.sims).some(x => /^draw/.test(x) && x !== k && S.sims[x].imp)) S.sims[k].imp = true; } return S.sims[k]; } /* import z jedného Shellu kreslenia platí aj v ostatných */
 
 /* ---------- drawing ---------- */
 function turtleSVG(segs, x, y, h, vis, opt = {}) {
@@ -444,10 +453,10 @@ function matches(segs, target) { if (!segs.length) return false; const A = cells
 /* ---------- targets ---------- */
 const R = (n, arr) => Array.from({ length: n }, () => arr).flat();
 const TARGETS = {
-  stvorec: { n: "Štvorec", d: "strana 100", pts: 2, p: R(4, [["fd", 100], ["rt", 90]]) },
-  trojuholnik: { n: "Trojuholník", d: "rovnostranný, strana 100", pts: 2, p: R(3, [["fd", 100], ["rt", 120]]) },
-  schody: { n: "Schody", d: "3 schody po 40", pts: 3, p: R(3, [["fd", 40], ["lt", 90], ["fd", 40], ["rt", 90]]) },
-  sestuholnik: { n: "Šesťuholník", d: "pravidelný, strana 60, otáčaj o 60°", pts: 3, p: R(6, [["fd", 60], ["rt", 60]]) }
+  stvorec: { n: "Štvorec", a: "štvorec", g: ["odovzdaný", "neodovzdaný"], d: "strana 100", pts: 2, p: R(4, [["fd", 100], ["rt", 90]]) },
+  trojuholnik: { n: "Trojuholník", a: "trojuholník", g: ["odovzdaný", "neodovzdaný"], d: "rovnostranný, strana 100", pts: 2, p: R(3, [["fd", 100], ["rt", 120]]) },
+  schody: { n: "Schody", a: "schody", g: ["odovzdané", "neodovzdané"], d: "3 schody po 40", pts: 3, p: R(3, [["fd", 40], ["lt", 90], ["fd", 40], ["rt", 90]]) },
+  sestuholnik: { n: "Šesťuholník", a: "šesťuholník", g: ["odovzdaný", "neodovzdaný"], d: "pravidelný, strana 60, otáčaj o 60°", pts: 3, p: R(6, [["fd", 60], ["rt", 60]]) }
 };
 
 /* ---------- prediction ---------- */
@@ -762,7 +771,7 @@ const VIEWS = {
   },
   kreslime() {
     if (!TARGETS[S.dt.sel]) S.dt.sel = "stvorec";
-    const D = S.dt, T = TARGETS[D.sel], k = "draw";
+    const D = S.dt, T = TARGETS[D.sel], sub = dSub(D.sel), lock = !!S.testLocked, k = lock && sub && S.sims["dsub_" + D.sel] ? "dsub_" + D.sel : "draw_" + D.sel, W = world("draw_" + D.sel);
     return head() + `<h2>Kreslíme v Shelli</h2>
     <div class="theory tsplit"><div>
       <p>Každý útvar z rovných čiar nakreslíme ako striedanie dvoch príkazov: <b>strana</b> (<code>fd</code>) a <b>otočenie</b> v rohu (<code>rt</code> alebo <code>lt</code>).</p>
@@ -772,14 +781,13 @@ const VIEWS = {
     ${ltfigs(TFIG.osem)}
     ${VEDEL("Korytnačka v Pythone vie aj zrýchliť. Príkaz <code>speed(0)</code> nastaví najvyššiu rýchlosť a kresba sa objaví takmer okamžite.")}
     <h3>Úloha: nakresli útvary</h3>
-    <p>Nakresli príkazmi útvary podľa predlohy. Korytnačka začína v strede a pozerá sa doprava. Príkazy môžeš písať po jednom alebo viac naraz s bodkočiarkou.</p>
-    <div class="targets">${Object.keys(TARGETS).map(t => `<button class="${D.sel === t ? "on" : ""}" data-tg="${t}">${REVEAL() ? (D.done[t] ? "✅" : "❌") : (D.sub || {})[t] ? "💾" : "⬜"} ${TARGETS[t].n} <small>(${TARGETS[t].pts} b.)</small></button>`).join("")}</div>
+    <p>Nakresli príkazmi útvary podľa predlohy. Korytnačka začína v strede a pozerá sa doprava. Príkazy môžeš písať po jednom alebo viac naraz s bodkočiarkou. Každý útvar má vlastný Shell. Keď je kresba hotová, klikni na <b>📤 Odovzdať</b> a hore sa prepni na ďalší útvar. Odovzdať môžeš aj znova, platí posledná odovzdaná kresba.</p>
+    <div class="targets">${Object.keys(TARGETS).map(t => `<button class="${D.sel === t ? "on" : ""}${dSub(t) && !REVEAL() ? " sub" : ""}" data-dtg="${t}">${REVEAL() ? (D.done[t] ? "✅" : "❌") + " " + TARGETS[t].n : dSub(t) ? "✔ " + TARGETS[t].n + " · " + TARGETS[t].g[0] : "⬜ " + TARGETS[t].n + " · " + TARGETS[t].g[1]} <small>(${TARGETS[t].pts} b.)</small></button>`).join("")}</div>
     <div class="side dprev"><div class="tprev">${progSVG(T.p, { fit: 30, grid: false, color: "#1766C2", sw: 4 })}</div>
       <div><h4>Predloha: ${T.n}</h4><p class="muted" style="font-size:14.5px;margin:0 0 8px">${T.d}</p>
-        <div class="row">${S.testLocked ? "" : `<button class="primary" data-dcheck>💾 Uložiť kresbu</button><span class="hint" style="font-size:14px">Kresbu môžeš upraviť a uložiť znova až do záverečného testu.</span>`}</div>
-        ${S.msg.dc ? `<div class="fb ${S.msg.dc.k}">${S.msg.dc.t}</div>` : ""}
         ${D.sel === "schody" ? `<p class="muted" style="font-size:14px;margin-top:8px">Tip: dopredu, vľavo, dopredu, vpravo… a znova.</p>` : ""}</div></div>
     ${simHTML(k)}
+    ${lock ? "" : `<div class="subbar"><button class="subbtn" data-dsub="${D.sel}" ${W.segs.length ? "" : "disabled"}>📤 ${sub ? "Odovzdať znova" : "Odovzdať"} ${T.a}</button><span class="subhint">${W.segs.length ? "" : "Najprv nakresli útvar v Shelli."}</span></div>`}
     ${S.t.draw && !REVEAL() ? `<div class="checkbar">${S.t.draw.skip ? `<span class="score part">Úlohu si pred testom nevyriešil.</span>` : SUBMITTED}</div>` : S.t.draw ? `<div class="checkbar"><span class="score ${S.t.draw.score < 10 ? "part" : ""}">Body za útvary: ${S.t.draw.score} z 10</span></div>` : ""}` + nextBar();
   },
   chyby() {
@@ -1507,7 +1515,7 @@ function testFooter(T) { const n = T.qs.filter(q => !tAnswered(q)).length;
     : `<div class="checkbar"><button class="primary" data-tend>Zobraziť výsledok</button><span class="hint">${n ? `Nezodpovedané otázky: ${n} zo ${T.qs.length} (budú za 0 bodov).` : "Všetko máš zodpovedané."}</span></div>`; }
 
 function CUSTOM_SCORE(id) { if (id === "pred") return PRED.filter((_, i) => ((S.pred || {}).ans || {})[i] === 0).length; return null; }
-function CUSTOM_ANSWERED(id) { if (id === "pred") return Object.keys((S.pred || {}).ans || {}).length > 0; return null; }
+function CUSTOM_ANSWERED(id) { if (id === "draw") return Object.keys(TARGETS).every(t => dSub(t)); if (id === "pred") return Object.keys((S.pred || {}).ans || {}).length > 0; return null; }
 /* MILOSKO: po spustení programu (tlačidlo alebo F5) sa program hneď uloží a vyhodnotí pre vybranú úlohu */
 function autoChk(k) { if (S.testLocked) return; const C = [...document.querySelectorAll("[data-chk]")]; const hit = C.find(x => { const v = x.dataset.chk || ""; return v.endsWith("|" + k) || (v && k.startsWith(v + "_")) || (!v && C.length === 1); }); if (hit) hit.click(); }
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-run],[data-irun]"); if (b) autoChk(b.dataset.run || b.dataset.irun); });
@@ -1515,6 +1523,15 @@ document.addEventListener("keydown", e => { if (e.key !== "F5") return; const t 
 /* MILOSKO: možnosti rovnakej dĺžky, líšia sa v detaile */
 (function () { const F = {"pohq": {"1": ["Zmaže kresbu a vráti korytnačku do stredu", "Zmaže kresbu a nechá korytnačku na mieste", "Zmaže iba poslednú čiaru kresby", "Vráti korytnačku do stredu bez mazania"]}, "smer": {"5": ["Otočia korytnačku rovnako", "Otočia korytnačku opačne", "right(90) ju otočí viac", "left(-90) nie je povolené"]}, "chyby": {"1": ["Najprv treba zadať from turtle import *", "Najprv treba zadať reset()", "Najprv treba napísať FD(100)", "Pred zátvorkou chýba medzera"], "2": ["Chýbajú prázdne zátvorky: reset()", "Chýba číslo v zátvorkách: reset(1)", "Chýba import: from turtle import *", "Príkaz reset v Pythone neexistuje"], "3": ["Chýba počet krokov v zátvorke", "Chýba uhol otočenia v zátvorke", "Chýba bodkočiarka za zátvorkou", "fd sa píše bez zátvoriek"], "4": ["Python rozlišuje veľké a malé písmená", "Python nerozlišuje veľké a malé písmená", "Chýba import na začiatku", "100 nie je platné číslo"]}};
   for (const t in F) { const T = TASKS[t]; if (!T || !T.qs) { console.warn("MCFIX task", t); continue; } T.qs.forEach(q => { const o = F[t][q.id]; if (!o) return; if (o.length !== q.opts.length) return; const n = new Array(o.length); n[q.a] = o[0]; let j = 1; for (let i = 0; i < o.length; i++) if (i !== q.a) n[i] = o[j++]; q.opts = n; }); } })();
+/* ===== ODOVZDANIE kresby: každý útvar má vlastný Shell, tlačidlo 📤 Odovzdať ===== */
+function dSub(t) { return ((S.dt || {}).sub || {})[t] || null; }
+function dSubmit(t) {
+  if (RO() || S.testLocked || !TARGETS[t]) return; const W = world("draw_" + t); if (!W.segs.length) return;
+  S.dt.sub = S.dt.sub || {}; S.dt.sub[t] = { at: Date.now() }; S.sims["dsub_" + t] = JSON.parse(JSON.stringify(W));
+  if (matches(W.segs, run(TARGETS[t].p).segs)) S.dt.done[t] = true; else delete S.dt.done[t];
+  awardC("draw", Object.keys(S.dt.done).filter(x => TARGETS[x]).reduce((a, x) => a + TARGETS[x].pts, 0)); save(); render(false); }
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-dsub],[data-dtg]"); if (!b) return; e.stopPropagation(); e.preventDefault();
+  if (b.dataset.dsub) return dSubmit(b.dataset.dsub); S.dt.sel = b.dataset.dtg; save(); render(false); }, true);
 if (!S.started) S.cur = 0;
 render(true);
 clInit();

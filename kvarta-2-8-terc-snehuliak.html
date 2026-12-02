@@ -352,6 +352,15 @@ main.ro .task,main.ro .ws,main.ro .robo,main.ro .lab,main.ro .chal,main.ro .tsim
 .cloudbox .confirm{margin-top:10px}
 .pinnote{margin:6px 0 0;font-size:14px;color:#45556C}
 #pn{max-width:170px;letter-spacing:.25em;font-weight:700}
+/* ===== ODOVZDANIE úloh s programom ===== */
+.chal button.sub{border-color:var(--ok);background:var(--okSoft);color:var(--ok)}
+.chal button.sub.on{box-shadow:inset 0 0 0 2px var(--ok)}
+.subbar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0 0}
+.subbtn{background:#1E7B34;color:#fff;border:0;border-radius:12px;padding:13px 26px;font-size:18px;font-weight:700;cursor:pointer;box-shadow:0 4px 0 #145524}
+.subbtn:hover:not(:disabled){background:#23903D}
+.subbtn:active:not(:disabled){transform:translateY(2px);box-shadow:0 2px 0 #145524}
+.subbtn:disabled{background:var(--track);color:var(--muted);box-shadow:none;cursor:not-allowed}
+.subhint{color:var(--muted);font-size:15px;flex:1 1 220px}
 </style>
 </head>
 <body>
@@ -1504,11 +1513,40 @@ function testFooter(T) { const n = T.qs.filter(q => !tAnswered(q)).length;
 
 /* MILOSKO: po spustení programu (tlačidlo alebo F5) sa program hneď uloží a vyhodnotí pre vybranú úlohu */
 function autoChk(k) { if (S.testLocked) return; const C = [...document.querySelectorAll("[data-chk]")]; const hit = C.find(x => { const v = x.dataset.chk || ""; return v.endsWith("|" + k) || (v && k.startsWith(v + "_")) || (!v && C.length === 1); }); if (hit) hit.click(); }
-document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-run],[data-irun]"); if (b) autoChk(b.dataset.run || b.dataset.irun); });
-document.addEventListener("keydown", e => { if (e.key !== "F5") return; const t = e.target, k = t && t.dataset && (t.dataset.ed || t.dataset.ied); if (k) setTimeout(() => autoChk(k), 0); });
+/* ODOVZDANIE: Run Module / F5 program iba spustí, odovzdáva sa tlačidlom 📤 Odovzdať */
+
 /* MILOSKO: možnosti rovnakej dĺžky, líšia sa v detaile */
 (function () { const F = {"pxq": {"1": ["plný kruh s priemerom a", "plný kruh s polomerom a", "čiaru dĺžky a bez kruhu", "plný štvorec so stranou a"], "2": ["zdvihne pero, korytnačka sa presúva bez kreslenia", "položí pero, korytnačka sa presúva a kreslí čiaru", "zdvihne pero a korytnačka sa otočí o 90 stupňov", "zdvihne pero a vymaže všetko, čo korytnačka nakreslila"], "3": ["zmenou jedného čísla zmeníš celý obrázok", "zmenou jedného čísla zmeníš iba prvý kruh", "zmenou jedného čísla zmeníš farbu obrázka", "Python inak nedovolí nakresliť dva kruhy"]}};
   for (const t in F) { const T = TASKS[t]; if (!T || !T.qs) { console.warn("MCFIX task", t); continue; } T.qs.forEach(q => { const o = F[t][q.id]; if (!o) return; if (o.length !== q.opts.length) { console.warn("MCFIX len", t, q.id); return; } const n = new Array(o.length); n[q.a] = o[0]; let j = 1; for (let i = 0; i < o.length; i++) if (i !== q.a) n[i] = o[j++]; q.opts = n; }); } })();
+const CK = { def: null, tasks: Object.keys(CHS), list: t => CHS[t], sel: t => S.sel[t] || 0, key: (t, i) => t + "_" + (CHS[t][i].shared !== undefined ? CHS[t][i].shared : i), tid: t => t,
+  subs: t => { S.csub = S.csub || {}; return (S.csub[t] = S.csub[t] || {}); }, done: t => (S.done[t] = S.done[t] || {}), ok: (c, W, code) => c.ok(W, code) === true,
+  chs: (t, i) => t + "|" + i, setSel: v => { const [t, i] = v.split("|"); S.sel[t] = +i; }, label: (x, i) => x.n,
+  ws: (k, t, c) => wsHTML(k, c.file, c.start), note: c => `Súbor: <code>${c.file}</code>. Program spusti (F5) a pozri sa na kresbu.` };
+/* ===== ODOVZDANIE: každá úloha sa odovzdá tlačidlom 📤 Odovzdať (Run Module / F5 iba spúšťa) ===== */
+function ckSub(t, i) { const v = CK.subs(t)[i]; return v ? (typeof v === "object" ? v : { at: null }) : null; }
+function ckState(t) { const sel = Math.min(CK.sel(t), CK.list(t).length - 1), c = CK.list(t)[sel], k = CK.key(t, sel), w = S.ws[k], ran = !!w && w.ran != null;
+  const err = ran && !runProg(w.ran, c.file).ok, changed = ran && w.ran !== w.text;
+  return { sel, c, k, ready: ran && !err && !changed, hint: !ran ? "Najprv program spusti (Run Module alebo F5)." : err ? "Program skončil chybou. Oprav ho a spusti znova." : changed ? "Program si zmenil. Spusti ho znova (F5), až potom ho odovzdaj." : "" }; }
+function chalHTML(task) { task = task || CK.def;
+  const L = CK.list(task), st = ckState(task), c = st.c, D = CK.done(task), lock = !!S.testLocked, sk = "sub_" + task + "_" + st.sel, T = S.t[CK.tid(task)];
+  const tabs = L.map((x, i) => { const sb = ckSub(task, i), nm = CK.label(x, i); return `<button class="${i === st.sel ? "on" : ""}${sb && !REVEAL() ? " sub" : ""}" data-chs="${CK.chs(task, i)}">${REVEAL() ? (D[i] ? "✅" : "❌") + " " + nm : sb ? "✔ " + nm + " · odovzdaná" : "⬜ " + nm}</button>`; }).join("");
+  const ws = lock && ckSub(task, st.sel) && S.ws[sk] ? CK.ws(sk, task, c) : CK.ws(st.k, task, c);
+  const bar = lock ? "" : `<div class="subbar"><button class="subbtn" data-csub="${task}" ${st.ready ? "" : "disabled"}>📤 ${ckSub(task, st.sel) ? "Odovzdať znova" : "Odovzdať"}: ${CK.label(c, st.sel)}</button><span class="subhint" data-ckh="${task}">${st.hint}</span></div>`;
+  return `<div class="chal">${tabs}</div>
+    <div class="tgt"><div class="pv">${c.ref ? refSVG(c.ref) : ""}</div><div><p style="margin:0 0 6px">${c.t}</p><p class="muted" style="font-size:14px;margin:0 0 8px">${CK.note(c)} Keď si s ním spokojný, klikni na <b>📤 Odovzdať</b>. Odovzdať môžeš aj znova, platí posledné odovzdanie.</p></div></div>
+    ${ws}${bar}
+    ${T && !REVEAL() && (T.skip || L.every((_, i) => ckSub(task, i))) ? `<div class="checkbar">${T.skip ? `<span class="score part">Úlohu si pred testom nevyriešil.</span>` : SUBMITTED}</div>` : T && REVEAL() ? `<div class="checkbar"><span class="score ${T.score < T.max ? "part" : ""}">Splnené: ${T.score} z ${T.max}</span></div>` : ""}`; }
+function ckLive() { document.querySelectorAll("[data-csub]").forEach(b => { const t = b.dataset.csub, st = ckState(t); b.disabled = !st.ready; const h = document.querySelector(`[data-ckh="${t}"]`); if (h) h.textContent = st.hint; }); }
+function ckSubmit(t) { if (RO() || S.testLocked) return; let st = ckState(t); const ta = document.querySelector(`[data-ed="${st.k}"]`); if (ta && S.ws[st.k]) S.ws[st.k].text = ta.value; st = ckState(t);
+  if (!st.ready) { save(); return render(false); }
+  const w = S.ws[st.k], r = runProg(w.text, st.c.file); let ok = false; try { ok = CK.ok(st.c, r.W, w.text); } catch (er) {}
+  CK.subs(t)[st.sel] = { at: Date.now() }; S.ws["sub_" + t + "_" + st.sel] = { name: w.name, text: w.text, ran: w.text, shell: [] };
+  const D = CK.done(t); if (ok) D[st.sel] = true; else delete D[st.sel]; awardC(CK.tid(t), Object.keys(D).length); S.cmsg = null; save(); render(false); }
+function CUSTOM_ANSWERED(id) { const t = CK.tasks.find(x => CK.tid(x) === id); return t !== undefined ? CK.list(t).every((_, i) => ckSub(t, i)) : null; }
+window.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-csub]"); if (!b) return; e.stopPropagation(); e.preventDefault(); ckSubmit(b.dataset.csub); }, true);
+window.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-chs]"); if (!b || !S.testLocked) return; e.stopPropagation(); e.preventDefault(); CK.setSel(b.dataset.chs); save(); render(false); }, true);
+document.addEventListener("input", e => { if (e.target.dataset && e.target.dataset.ed) ckLive(); });
+document.addEventListener("keydown", e => { if (e.target.dataset && e.target.dataset.ed && e.key === "Tab") setTimeout(ckLive, 0); });
 if (!S.started) S.cur = 0;
 render(true);
 clInit();
