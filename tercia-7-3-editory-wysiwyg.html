@@ -353,11 +353,13 @@ function wysHTML() {
   <div class="wysed" id="wysed" contenteditable="${T ? "false" : "true"}" spellcheck="false">${S.wys}</div>
   <details class="wyscode" open><summary>Kód, ktorý editor vytvára (HTML)</summary><pre class="code" id="wyscode">${edEsc2(S.wys)}</pre></details>
   ${T ? "" : `<div class="row"><button data-wysreset>↺ Odznova</button></div>` + checkBar(TASKS.g_wys)}</div>
-  <ul class="goals">${WGOALS.map((g, i) => `<li>${r && REVEAL() ? (r[i] ? "✅" : "❌") : "•"} ${g[0]}</li>`).join("")}</ul>${T && !REVEAL() ? `<div class="checkbar">${SUBMITTED}</div>` : T ? `<div class="checkbar"><span class="score ${T.score < 4 ? "part" : ""}">Splnené: ${T.score} z 4</span></div><p class="why good"><b>Správny výsledok v kóde:</b></p><pre class="code">${edEsc2(WYS_OK)}</pre>` : ""}`;
+  <ul class="goals" id="wysg">${wysGoalsLi()}</ul>${T && !REVEAL() ? `<div class="checkbar">${SUBMITTED}</div>` : T ? `<div class="checkbar"><span class="score ${T.score < 4 ? "part" : ""}">Splnené: ${T.score} z 4</span></div><p class="why good"><b>Správny výsledok v kóde:</b></p><pre class="code">${edEsc2(WYS_OK)}</pre>` : ""}`;
 }
+/* priebežná spätná väzba: ciele sa vyhodnocujú pri úpravách */
+function wysGoalsLi() { const doc = new DOMParser().parseFromString(S.wys || WYS0, "text/html"); return WGOALS.map(g => { let ok = false; try { ok = !!g[1](doc); } catch (err) {} return `<li>${ok ? "✅" : "⬜"} ${g[0]}</li>`; }).join(""); }
 function edEsc2(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/(&lt;\/(p|h1|li|ul)&gt;)/g, "$1\n"); }
 document.addEventListener("mousedown", e => { if (e.target.closest && e.target.closest("[data-wcmd]")) e.preventDefault(); });
-function wysSync() { const el = document.getElementById("wysed"); if (!el) return; S.wys = el.innerHTML; save(); const c = document.getElementById("wyscode"); if (c) c.innerHTML = edEsc2(S.wys); }
+function wysSync() { const el = document.getElementById("wysed"); if (!el) return; S.wys = el.innerHTML; save(); const c = document.getElementById("wyscode"); if (c) c.innerHTML = edEsc2(S.wys); const g = document.getElementById("wysg"); if (g) g.innerHTML = wysGoalsLi(); }
 function wysClick(e) {
   const b = e.target.closest && e.target.closest("button"); if (!b) return false; const d = b.dataset;
   if (d.wcmd) {

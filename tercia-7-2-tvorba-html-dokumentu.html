@@ -276,9 +276,11 @@ function edHTML(k) {
   return `<div class="hed"><div class="hedp"><div class="hedt">📝 ${E.file || "index.html"}</div><textarea class="hedta" data-ed="${k}" spellcheck="false" autocomplete="off" autocapitalize="off">${edEsc(code)}</textarea>
   <div class="row">${S.testLocked ? "" : `<button data-edreset="${k}">${S.edArm === k ? "⚠ Naozaj? Klikni znova" : "↺ Pôvodný kód"}</button>`}${E.dl ? `<button data-eddl="${k}">⬇ Stiahnuť ${E.file}</button>` : ""}</div></div>
   <div class="hedp"><div class="hedt">🌐 Náhľad v prehliadači</div><iframe class="hedfr" id="edfr-${k}" sandbox="" title="Náhľad stránky" srcdoc="${edEsc(code)}"></iframe></div></div>
-  <ul class="goals">${E.goals.map((g, i) => `<li>${res && REVEAL() ? (res[i] ? "✅" : "❌") : "•"} ${g[0]}</li>`).join("")}</ul>
+  <ul class="goals" id="edg-${k}">${edGoalsLi(k)}</ul>
   ${T && !REVEAL() ? `<div class="checkbar">${T.skip ? `<span class="score part">Úlohu si pred testom nevyriešil.</span>` : SUBMITTED}</div>` : T ? `<div class="checkbar"><span class="score ${T.score < T.max ? "part" : ""}">Splnené: ${T.score} z ${T.max}</span></div>` : ""}`;
 }
+/* priebežná spätná väzba: ciele editora sa vyhodnocujú pri písaní */
+function edGoalsLi(k) { const E = EDGOALS[k], code = edCode(k), doc = new DOMParser().parseFromString(code, "text/html"); return E.goals.map(g => { let ok = false; try { ok = !!g[1](doc, code); } catch (err) {} return `<li>${ok ? "✅" : "⬜"} ${g[0]}</li>`; }).join(""); }
 function edCheck(k) {
   const E = EDGOALS[k], code = edCode(k), doc = new DOMParser().parseFromString(code, "text/html");
   const r = E.goals.map(g => { try { return !!g[1](doc, code); } catch (err) { return false; } });
@@ -302,7 +304,7 @@ let edTimer = null;
 function edInput(e) {
   const t = e.target; if (!t.dataset || !t.dataset.ed) return false;
   const k = t.dataset.ed; S.ed[k] = t.value; save();
-  clearTimeout(edTimer); edTimer = setTimeout(() => { const f = document.getElementById("edfr-" + k); if (f) f.srcdoc = t.value; }, 250);
+  clearTimeout(edTimer); edTimer = setTimeout(() => { const f = document.getElementById("edfr-" + k); if (f) f.srcdoc = t.value; const g = document.getElementById("edg-" + k); if (g) g.innerHTML = edGoalsLi(k); }, 250);
   return true;
 }
 document.addEventListener("keydown", e => {
