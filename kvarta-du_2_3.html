@@ -325,6 +325,16 @@ table.res td:last-child,table.res th:last-child{text-align:right}
 .cflock .checkbar,.cflock [data-check]{display:none!important}
 .cfmsg{margin-top:14px;padding:8px 14px;border-radius:10px;background:var(--amberSoft);font-weight:600;font-size:15.5px}
 .svd{color:#1E7B34;font-weight:600}
+</style><style>/* ===== ODOVZDANIE programov ===== */
+.subbar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:16px 0 0}
+.subbtn{background:#1E7B34;color:#fff;border:0;border-radius:12px;padding:13px 26px;font-size:18px;font-weight:700;cursor:pointer;box-shadow:0 4px 0 #145524}
+.subbtn:hover:not(:disabled){background:#23903D}
+.subbtn:active:not(:disabled){transform:translateY(2px);box-shadow:0 2px 0 #145524}
+.subbtn:disabled{background:var(--track);color:var(--muted);box-shadow:none;cursor:not-allowed}
+.subhint{color:var(--muted);font-size:15px;flex:1 1 220px}
+.subtag{display:inline-block;background:var(--okSoft);color:var(--ok);border:2px solid var(--ok);border-radius:999px;padding:4px 14px;font-weight:700;font-size:15px}
+.task.subd{border:2px solid var(--ok);box-shadow:inset 0 0 0 1px var(--ok)}
+.pystale{display:none}
 </style></head><body>
 <header class="top" id="top"></header><main id="main" tabindex="-1"></main>
 <script>
@@ -857,12 +867,12 @@ function doRun(k) {
   if (r.self) S.msg[k] = { c: "bad", t: "Program nefunguje, lebo súbor sa volá rovnako ako modul Pythonu. Ulož program pod iným menom (File → Save As)." };
   else if (!r.ok && noImp) S.msg[k] = { c: "bad", t: "Chýba riadok <b>from turtle import *</b> na začiatku programu! Pri spustení sa Python reštartuje a zabudne aj import zo Shellu." };
   else if (!r.ok) S.msg[k] = { c: "bad", t: "V Shelli je chyba (červený text). Prečítaj si, na ktorom riadku je, oprav ju a spusti program znova." };
-  else S.msg[k] = { c: "info", t: k === "prog" ? "▶ Program sa spustil bez chyby. Pozri sa, či korytnačka nakreslila obdĺžnik 100 × 50. Keď áno, úloha je hotová. Hodnotí sa posledné spustenie." : "▶ Program sa spustil. Porovnaj kresbu s predlohou. Keď je kresba hotová, úloha je hotová. Hodnotí sa posledné spustenie." };
+  else S.msg[k] = { c: "info", t: k === "prog" ? "▶ Program sa spustil bez chyby. Pozri sa, či korytnačka nakreslila obdĺžnik 100 × 50. Keď áno, odovzdaj ho." : "▶ Program sa spustil. Porovnaj kresbu s predlohou. Keď je kresba hotová, odovzdaj ju." };
 }
 /* M2 – vlastný program */
 function progHTML() {
   const T = TASKS.prog, done = S.t.prog, w = WS("prog"), G = (k, t) => `<li>${S.g[k] ? "✅" : "⬜"} ${t}</li>`;
-  return `<ul class="goals">${G("newfile", "Otvor nový súbor: <b>File → New File</b>.")}${G("saved", "Napíš program, ktorý nakreslí <b>obdĺžnik so stranami 100 a 50</b>, a ulož ho (<b>File → Save</b> alebo Ctrl + S). Názov vymysli podľa pravidiel z hodiny, číslo pracovného listu je <b>03</b>.")}${G("ran", "Spusti program (<b>Run → Run Module</b> alebo F5).")}<li>✔️ Keď je kresba hotová, klikni na <b>Skontrolovať</b> (len raz). Hodnotí sa posledné spustenie a názov uloženého súboru.</li></ul>
+  return `<ul class="goals">${G("newfile", "Otvor nový súbor: <b>File → New File</b>.")}${G("saved", "Napíš program, ktorý nakreslí <b>obdĺžnik so stranami 100 a 50</b>, a ulož ho (<b>File → Save</b> alebo Ctrl + S). Názov vymysli podľa pravidiel z hodiny, číslo pracovného listu je <b>03</b>.")}${G("ran", "Spusti program (<b>Run → Run Module</b> alebo F5).")}<li>📤 Keď je kresba hotová, klikni na <b>Odovzdať</b>. Hodnotí sa odovzdaný program a názov uloženého súboru. Odovzdať môžeš aj znova, platí posledné odovzdanie.</li></ul>
     ${wsHTML("prog", "full", !!done)}
     ${REVEAL() && w.W && w.W.win ? (p => `<div class="pctbar">zhoda s obdĺžnikom 100 × 50:<span class="readout">${p} %</span></div>`)(Math.max(matchPct(w.W.segs, RECT_A), matchPct(w.W.segs, RECT_B))) : ""}
     ${done ? `<div class="fb ${done.score === done.max ? "ok" : "bad"}"><b>Hodnotenie programu:</b>${S.res.prog || ""}</div>${done.score < done.max ? `<p class="why miss" style="margin-top:10px">Takto mohol vyzerať program <code>03obdlznik.py</code>:</p><div class="code">${esc("from turtle import *\nfd(100)\nlt(90)\nfd(50)\nlt(90)\nfd(100)\nlt(90)\nfd(50)")}</div>` : ""}` : ""}` +
@@ -880,7 +890,7 @@ function simHTML(id) {
   if (!w.ed) { w.ed = true; w.name = X.name; w.text = X.start || "from turtle import *\n"; w.saved = w.text; }
   const ran = !!(w.W && w.W.win), pct = ran ? matchPct(w.W.segs, X.segs) : 0;
   return `<div class="tgtbar"><div class="tprev">${targetSVG(X.segs, X.labels)}<div class="cap">predloha · zelená bodka = začiatok</div></div><div><p style="margin:0 0 8px">${X.t}</p>
-    <p class="muted" style="font-size:15px;margin:0">Povolené príkazy: <code>fd()</code>, <code>bk()</code>, <code>lt()</code>, <code>rt()</code> aj ich dlhé tvary. Program môžeš spúšťať (F5) koľkokrát chceš, skontrolovať ho môžeš <b>len raz</b>. Za úplnú zhodu s predlohou získaš ${maxOf(T)} ⭐, pri čiastočnej menej.</p>
+    <p class="muted" style="font-size:15px;margin:0">Povolené príkazy: <code>fd()</code>, <code>bk()</code>, <code>lt()</code>, <code>rt()</code> aj ich dlhé tvary. Program môžeš spúšťať (F5) koľkokrát chceš. Keď si s ním spokojný, klikni na <b>📤 Odovzdať</b>. Odovzdať môžeš aj znova, platí posledné odovzdanie. Za úplnú zhodu s predlohou získaš ${maxOf(T)} ⭐, pri čiastočnej menej.</p>
     ${X.pre || ""}
     ${done ? `<div class="fb ${done.score === done.max ? "ok" : "bad"}">${S.res[id] || ""}</div>${done.score < done.max ? `<p class="why miss" style="margin-top:8px">Jedno z možných riešení:</p><div class="code">${esc(X.sol)}</div>${X.solNote ? `<p class="why miss" style="margin-top:6px">${X.solNote}</p>` : ""}` : ""}` : ""}</div></div>
     ${wsHTML(id, full ? "full" : "simple", !!done)}
@@ -1233,6 +1243,54 @@ render(false);
   let raf = 0; const go = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(bal); };
   const main = document.getElementById("main"); if (main) new MutationObserver(go).observe(main, { childList: true });
   window.addEventListener("resize", go); if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); go();
+})();
+</script>
+<script>
+/* ===== ODOVZDANIE: každý program sa odovzdá tlačidlom 📤 Odovzdať; neodovzdaný = 0 bodov ===== */
+(function () {
+  const PS = typeof PYSPEC !== "undefined" ? PYSPEC : {};
+  const isPy = id => !!PS[id], isWs = id => TASKS[id] && (TASKS[id].type === "sim" || TASKS[id].type === "prog");
+  const isProg = id => isPy(id) || isWs(id);
+  const SUB = () => (S.psub = S.psub || {});
+  const cp = o => JSON.parse(JSON.stringify(o));
+  function state(id) { return isPy(id) ? (S.py && S.py[id]) : S.ws[id]; }
+  function ready(id) { const s = state(id);
+    if (isPy(id)) { const P = PS[id];
+      if (P.shell) { const ok = !!s && s.hist.length > (P.pre || []).length; return { ok, hint: ok ? "" : "Najprv zadaj príkazy do Shellu." }; }
+      const ran = !!s && s.ran != null, err = ran && !PYW.RUN(s.ran, P.file || "program.py").ok, ch = ran && s.ran !== s.text;
+      return { ok: ran && !err && !ch, hint: !ran ? "Najprv program spusti (▶ Run alebo F5)." : err ? "Program skončil chybou. Oprav ho a spusti znova." : ch ? "Program si zmenil. Spusti ho znova (F5), až potom ho odovzdaj." : "" }; }
+    const ran = !!s && s.ranText != null && !!s.W, err = ran && !s.lastOk, ch = ran && s.ranText !== s.text;
+    return { ok: ran && !err && !ch, hint: !ran ? "Najprv program spusti (▶ Run Module alebo F5)." : err ? "Program skončil chybou. Oprav ho a spusti znova." : ch ? "Program si zmenil. Spusti ho znova (F5), až potom ho odovzdaj." : "" }; }
+  function sync(id) { const ta = document.querySelector(isPy(id) ? `[data-pyed="${id}"]` : `[data-ed="${id}"]`), s = state(id); if (ta && s && !ta.readOnly) s.text = ta.value; }
+  /* pri hodnotení a po odoslaní sa namiesto rozpracovaného programu použije odovzdaný */
+  function withSub(id, fn) { const sub = SUB()[id], key = isPy(id) ? "py" : "ws"; if (isPy(id)) S.py = S.py || {};
+    const live = S[key][id]; let tmp;
+    if (sub) tmp = cp(sub.st); else if (isPy(id)) tmp = Object.assign(cp(live || { text: "", runs: 0 }), { ran: null, hist: PS[id].shell ? (PS[id].pre || []).slice() : null, tr: PS[id].shell ? (PS[id].pre || []).map(c => ({ c })) : null }); else tmp = Object.assign(cp(live || {}), { W: null, shell: [], runs: 0, lastOk: false });
+    S[key][id] = tmp; try { return fn(); } finally { S[key][id] = live; } }
+  if (typeof runProgram === "function") { const _rp = runProgram; runProgram = function (ws) { const r = _rp.apply(this, arguments); ws.ranText = ws.text; return r; }; }
+  Object.keys(PS).forEach(id => { const T = TASKS[id]; if (!T) return; const _h = T.html, _s = T.score;
+    T.score = function () { return SUB()[id] ? withSub(id, () => _s.apply(T, arguments)) : 0; };
+    T.html = function () { if (!S.finished) return _h.apply(T, arguments); const h = withSub(id, () => _h.apply(T, arguments)); return SUB()[id] ? h : h.replace(/❌ Výsledok: \d+ %/, "❌ Úloha nebola odovzdaná."); }; });
+  const _so = scoreOf; scoreOf = function (id) {
+    if (!isWs(id)) return _so(id);
+    if (!SUB()[id]) { if (TASKS[id].type === "prog") S.res.prog = "<ul><li>❌ Program nebol odovzdaný.</li></ul>"; else S.res[id] = "❌ Úloha nebola odovzdaná."; return 0; }
+    return withSub(id, () => _so(id)); };
+  if (typeof simHTML === "function") { const _sh = simHTML; simHTML = id => S.finished ? withSub(id, () => _sh(id)) : _sh(id); }
+  if (typeof progHTML === "function") { const _ph = progHTML; progHTML = () => S.finished ? withSub("prog", () => _ph()) : _ph(); }
+  const _cb = checkBar; checkBar = function (T, rdy) {
+    if (!T || !isProg(T.id) || S.finished) return _cb.apply(this, arguments);
+    const id = T.id, sub = SUB()[id], st = ready(id); READY[id] = !!sub;
+    return `<div class="subbar">${sub ? `<span class="subtag">✔ odovzdaná</span>` : ""}<button class="subbtn" data-psub="${id}" ${st.ok ? "" : "disabled"}>📤 ${sub ? "Odovzdať znova" : "Odovzdať"}</button><span class="subhint" data-psh="${id}">${st.hint}</span></div>`; };
+  function live() { document.querySelectorAll("[data-psub]").forEach(b => { const id = b.dataset.psub; sync(id); const st = ready(id); b.disabled = !st.ok; const h = document.querySelector(`[data-psh="${id}"]`); if (h) h.textContent = st.hint; }); }
+  function deco() { document.querySelectorAll(".subtag").forEach(t => { const k = t.closest(".task"); if (k) k.classList.add("subd"); }); }
+  window.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-psub]"); if (!b) return; e.stopPropagation(); e.preventDefault();
+    const id = b.dataset.psub; if (S.finished || S.viewOnly) return; sync(id); const st = ready(id); if (!st.ok) { save(); return render(false); }
+    const s = cp(state(id)); if (s.menu !== undefined) { s.menu = null; s.dlg = null; }
+    SUB()[id] = { at: Date.now(), st: s }; save(); render(false); }, true);
+  document.addEventListener("input", e => { const d = e.target.dataset; if (d && (d.pyed || d.ed)) live(); });
+  document.addEventListener("keydown", e => { const d = e.target.dataset; if (d && (d.pyed || d.ed) && (e.key === "Tab" || e.key === "Enter")) setTimeout(live, 0); });
+  const _r = render; render = function () { const r = _r.apply(this, arguments); deco(); return r; };
+  render(false);
 })();
 </script>
 </body></html>
