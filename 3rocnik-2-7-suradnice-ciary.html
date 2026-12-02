@@ -332,6 +332,16 @@ code{font-family:var(--mono);background:var(--surface2);border:1px solid var(--b
 .cloudbox .confirm{margin-top:10px}
 .pinnote{margin:6px 0 0;font-size:14px;color:#45556C}
 #pn{max-width:170px;letter-spacing:.25em;font-weight:700}
+/* ===== ODOVZDANIE úloh s programom ===== */
+.subbar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:14px 0 0}
+.subbtn{background:#1E7B34;color:#fff;border:0;border-radius:12px;padding:13px 26px;font-size:18px;font-weight:700;cursor:pointer;box-shadow:0 4px 0 #145524}
+.subbtn:hover:not(:disabled){background:#23903D}
+.subbtn:active:not(:disabled){transform:translateY(2px);box-shadow:0 2px 0 #145524}
+.subbtn:disabled{background:var(--track);color:var(--muted);box-shadow:none;cursor:not-allowed}
+.subhint{color:var(--muted);font-size:15px;flex:1 1 220px}
+.chal button.sub{border-color:var(--ok);background:var(--okSoft);color:var(--ok)}
+.chal button.sub.on{box-shadow:inset 0 0 0 2px var(--ok)}
+.chal button.on:not(.sub){box-shadow:inset 0 0 0 1px var(--acc)}
 </style>
 </head>
 <body>
@@ -475,8 +485,8 @@ function hl(code) {
     if (/[A-Za-z_]/.test(c)) { let j = i; while (j < line.length && /\w/.test(line[j])) j++; const w = line.slice(i, j); out += /^(import|from|as)$/.test(w) ? `<span class="k">${w}</span>` : w; i = j; continue; }
     out += esc(c); i++; } return out; }).join("\n");
 }
-function ideHTML(k, def, extra) {
-  const code = S.code[k] !== undefined ? S.code[k] : def, R = S.run[k];
+function ideHTML(k, def, extra, o) {
+  o = o || {}; const code = o.code !== undefined ? o.code : (S.code[k] !== undefined ? S.code[k] : def), R = o.run !== undefined ? o.run : S.run[k];
   const env = R ? tkRun(R, { file: "C:\\Users\\ziak\\" + k + ".py" }) : null;
   return `<div class="ide"><div class="win"><div class="wt">📝 ${k}.py – IDLE<span class="dots">— ▢ ✕</span></div><div class="tb"><button class="run" data-irun="${k}">▶ Run Module (F5)</button><button data-ireset="${k}">↺ Pôvodný kód</button></div>
     <textarea data-ied="${k}" spellcheck="false" wrap="off" aria-label="Program v Pythone">${esc(code)}</textarea>
@@ -487,13 +497,6 @@ function envOf(k) { return S.run[k] ? tkRun(S.run[k]) : null; }
 const near = (a, b, t = 6) => Math.abs(a - b) <= t;
 function hasShape(env, t, pts, f) { return env.shapes.some(s => s.t === t && s.pts.length === pts.length && s.pts.every((v, i) => near(v, pts[i])) && (!f || f(s))); }
 
-function chalHTML(task, k) {
-  const L = CH[task], sel = S.chsel[task] || 0, c = L[sel], D = S.ch[task] || {};
-  return `<div class="chal">${L.map((x, i) => `<button class="${i === sel ? "on" : ""}" data-chs="${task}|${i}">${REVEAL() ? (D[i] ? "✅" : "❌") : ((S.chsub || {})[task] || {})[i] ? "💾" : "⬜"} Úloha ${x.n}</button>`).join("")}</div>
-    <div class="box v"><p>${c.t}</p><div class="row"><button class="primary" data-chk="${task}|${k}" hidden>💾</button><span class="hint" style="font-size:14px">💾 Program sa uloží a vyhodnotí vždy, keď ho spustíš (F5). Upravovať ho môžeš až do záverečného testu.</span></div></div>
-    ${S.chmsg && S.chmsg.task === task ? `<div class="fb ${S.chmsg.k}">${S.chmsg.t}</div>` : ""}
-    ${S.t[task] && !REVEAL() && (S.t[task].skip || CH[task].every((_, i) => ((S.chsub || {})[task] || {})[i])) ? `<div class="checkbar">${S.t[task].skip ? `<span class="score part">Úlohu si pred testom nevyriešil.</span>` : SUBMITTED}</div>` : S.t[task] && REVEAL() ? `<div class="checkbar"><span class="score ${S.t[task].score < S.t[task].max ? "part" : ""}">Splnené: ${S.t[task].score} z ${S.t[task].max}</span></div>` : ""}`;
-}
 
 
 function runIde(k) { const ta = document.querySelector(`[data-ied="${k}"]`); if (ta) S.code[k] = ta.value; S.run[k] = S.code[k] !== undefined ? S.code[k] : ""; save(); render(false); const n = document.querySelector(`[data-ied="${k}"]`); if (n) n.focus({ preventScroll: true }); }
@@ -507,7 +510,7 @@ function tkClick(e) {
   if (ds.chs) { const [t, i] = ds.chs.split("|"); S.chsel[t] = +i; S.chmsg = null; save(); render(false); return true; }
   if (ds.chk) {
     const [t, k] = ds.chk.split("|"), ta = document.querySelector(`[data-ied="${k}"]`); if (ta) { S.code[k] = ta.value; S.run[k] = ta.value; }
-    const src = S.run[k] || "", env = tkRun(src), sel = S.chsel[t] || 0, c = CH[t][sel];
+    const src = S.run[k] || "", env = tkRun(src), sel = Math.min(S.chsel[t] || 0, CH[t].length - 1), c = CH[t][sel];
     S.chsub = S.chsub || {}; const SBt = S.chsub[t] = S.chsub[t] || {}; if (RO() || S.testLocked) return true;
     if (env.err) { S.ch[t] = S.ch[t] || {}; delete S.ch[t][sel]; awardC(t, Object.keys(S.ch[t]).length); S.chmsg = { task: t, k: "bad", t: "Program skončil chybou (pozri červený text pod editorom). Oprav ho." }; }
     else { SBt[sel] = true; let r = false; try { r = c.ok(env, S.run[k] || "") === true; } catch (er) {} S.ch[t] = S.ch[t] || {}; if (r) S.ch[t][sel] = true; else delete S.ch[t][sel]; awardC(t, Math.min(Object.keys(S.ch[t] || {}).length, CH[t].length)); S.chmsg = { task: t, k: "info", t: "💾 Program je uložený (" + new Date().toLocaleTimeString("sk-SK", { hour: "2-digit", minute: "2-digit" }) + ")." }; }
@@ -583,12 +586,6 @@ const CH = {
     { n: "A", t: "Nakresli <b>domček jedným ťahom</b> (každú čiaru presne raz, bez zdvihnutia ceruzky). Body: A(100, 280), B(300, 280), C(300, 140), D(100, 140), E(200, 50). Čiary: štvorec ABCD, obe uhlopriečky AC a BD a strecha DE, EC. Stačí jeden <code>create_line</code>.", ref: PRE + "canvas.create_line(100, 280, 300, 280, 300, 140, 100, 280, 100, 140, 300, 140, 200, 50, 100, 140, 300, 280, width=3)\n", ok: (e, src) => sameSegs(e, domSegs) || "Kresba nesedí. Treba presne 8 čiar: AB, BC, CD, DA, AC, BD, DE, EC." }
   ]
 };
-function chalHTML(task, k) {
-  const L = CH[task], sel = S.chsel[task] || 0, c = L[sel], D = S.ch[task] || {};
-  return `<div class="chal">${L.map((x, i) => `<button class="${i === sel ? "on" : ""}" data-chs="${task}|${i}">${REVEAL() ? (D[i] ? "✅" : "❌") : ((S.chsub || {})[task] || {})[i] ? "💾" : "⬜"} Úloha ${x.n}</button>`).join("")}</div>
-    <div class="tgt"><div class="pv">${tkSVG(tkRun(c.ref))}</div><div><p style="margin:0 0 8px">${c.t}</p><div class="row"><button class="primary" data-chk="${task}|${k}" hidden>💾</button><span class="hint" style="font-size:14px">💾 Program sa uloží a vyhodnotí vždy, keď ho spustíš (F5). Upravovať ho môžeš až do záverečného testu.</span></div>${S.chmsg && S.chmsg.task === task ? `<div class="fb ${S.chmsg.k}">${S.chmsg.t}</div>` : ""}</div></div>
-    ${S.t[task] && !REVEAL() && (S.t[task].skip || CH[task].every((_, i) => ((S.chsub || {})[task] || {})[i])) ? `<div class="checkbar">${S.t[task].skip ? `<span class="score part">Úlohu si pred testom nevyriešil.</span>` : SUBMITTED}</div>` : S.t[task] && REVEAL() ? `<div class="checkbar"><span class="score ${S.t[task].score < S.t[task].max ? "part" : ""}">Splnené: ${S.t[task].score} z ${S.t[task].max}</span></div>` : ""}`;
-}
 
 /* ---------- tasks ---------- */
 const Q = (q, opts, a, why) => ({ q, opts, a, why });
@@ -827,8 +824,8 @@ const VIEWS = {
     ${ltfigs(TFIG.hrubka, TFIG.sipky)}
     ${VEDEL("Obrazovka nevie nakresliť naozaj šikmú čiaru, iba vybrať pixely, ktoré jej ležia najbližšie. Rýchly spôsob, ako ich vybrať len sčítaním celých čísel, vymyslel v roku 1962 Jack Bresenham v IBM a používa sa dodnes.")}
     ${lxHTML()}
-    <h3>Úloha 1: kresli úsečky</h3><p>Pri každej úlohe si uprav program v editore, spusti ho, pozri sa na výsledok a potom ho odovzdaj (každý program iba raz). Obrázok vľavo ukazuje, ako má výsledok vyzerať.</p>
-    ${chalHTML("c_us", "usecka")}${ideHTML("usecka", D1)}
+    <h3>Úloha 1: kresli úsečky</h3><p>Každá úloha má vlastný program. Uprav ho v editore, spusti (▶ Run alebo F5) a pozri sa na výsledok. Obrázok vľavo ukazuje, ako má výsledok vyzerať. Keď je program hotový, odovzdaj ho tlačidlom 📤 Odovzdať. Odovzdať ho môžeš aj znova, kým nespustíš záverečný test.</p>
+    ${chalHTML("c_us", "usecka", D1)}
     <h3>Úloha 2: otázky</h3><div class="task">${taskHTML("usq")}</div>
     <h3>Úloha 3: aká je úsečka?</h3><div class="task"><div class="ins">Klikni na kartičku a potom na kôš.</div>${taskHTML("usort")}</div>` + nextBar(); },
   lomena() { const D = S.draw; return head() + `<h2>Lomená čiara</h2>
@@ -842,7 +839,7 @@ const VIEWS = {
     <h3>Kresliaci nástroj</h3><p>Klikaj na plochu a nástroj ti vytvorí príkaz <code>create_line</code> s týmito bodmi. Hodí sa na zistenie súradníc.</p>
     <div class="drawbox"><div>${drawSVG()}</div><div><div class="gen" id="gencode">${esc(drawCode())}</div><div class="fp"><label>Farba <select id="dfill">${["black", "red", "blue", "green", "orange", "purple", "gold", "brown"].map(c => `<option ${D.fill === c ? "selected" : ""}>${c}</option>`).join("")}</select></label><label>Hrúbka <select id="dwidth">${[1, 2, 3, 5, 8].map(w => `<option ${D.width === w ? "selected" : ""}>${w}</option>`).join("")}</select></label></div>
       <div class="row"><button class="ghost" data-dundo>↶ Späť</button><button class="ghost" data-dclr>Vymazať</button><button class="ghost" data-dclose ${D.pts.length > 2 ? "" : "disabled"}>Uzavrieť útvar</button><button class="primary" data-dcopy>⤵ Vložiť do editora</button></div></div></div>
-    <h3>Úloha 1: nakresli trojuholník</h3>${chalHTML("c_lom", "lomena")}${ideHTML("lomena", D1)}
+    <h3>Úloha 1: nakresli trojuholník</h3>${chalHTML("c_lom", "lomena", D1)}
     <h3>Úloha 2: počty a uzavretie</h3><div class="task"><div class="ins">Každý žiak má iné čísla. Vyber správnu odpoveď.</div>${taskHTML("lomq")}</div>` + nextBar(); },
   obrazky() { return head() + `<h2>Obrázky z čiar</h2>
     <div class="theory tsplit"><div><p>Zložitejšie obrázky skladáme z viacerých čiar. Niektoré útvary sa dajú nakresliť <b>jedným ťahom</b> (jednou lomenou čiarou), iné potrebujú <b>viac príkazov</b>.</p>
@@ -854,7 +851,7 @@ const VIEWS = {
       <p><b>Domček jedným ťahom</b> je známa hádanka: dá sa nakresliť bez zdvihnutia ceruzky, ak začneš v jednom z dolných rohov. Každá čiara sa pritom nakreslí práve raz.</p></div><div>${TFIG.postup}</div></div>
     ${ltfigs(TFIG.tah, TFIG.viac)}
     ${VEDEL("Pravidlo o kreslení jedným ťahom objavil Leonhard Euler v roku 1736, keď riešil hádanku o siedmich mostoch v meste Kráľovec. Dokázal, že prejsť každý most práve raz sa nedá, a tým založil <b>teóriu grafov</b>.")}
-    <h3>Úloha: domček jedným ťahom</h3>${chalHTML("c_obr", "obrazky")}${ideHTML("obrazky", D1)}` + nextBar(); },
+    <h3>Úloha: domček jedným ťahom</h3>${chalHTML("c_obr", "obrazky", D1)}` + nextBar(); },
   chyby() { return head() + `<h2>Časté chyby</h2>
     <div class="theory tsplit"><div><p>Niektoré chyby Python <b>ohlási</b> červeným textom, iné uvidíš až na <b>obrázku</b>.</p>
       <table class="rtab"><thead><tr><th>Chyba</th><th>Čo sa stane</th></tr></thead><tbody>
@@ -1597,6 +1594,49 @@ document.addEventListener("keydown", e => { if (e.key !== "F5") return; const t 
 /* MILOSKO: možnosti rovnakej dĺžky, líšia sa v detaile */
 (function () { const F = {"usq": {"3": ["pridá hroty na oba konce čiary", "pridá hrot iba na koniec čiary", "nakreslí dve čiary vedľa seba", "zdvojnásobí hrúbku celej čiary"], "4": ["zvislá", "vodorovná", "šikmá doprava", "šikmá doľava"]}, "chq": {"1": ["Súradníc musí byť párny počet (x a y pre každý bod)", "Súradníc musí byť nepárny počet (x, y a farba)", "Súradníc musí byť presne štyri (dva body)", "Súradnice musia byť väčšie ako 50 (okraj plochy)"], "2": ["pomýlil som os y: malé y je hore", "pomýlil som os y: veľké y je hore", "pomýlil som os x: malé x je hore", "pomýlil som width: hrúbka posúva čiaru"], "3": ["SyntaxError: chýba čiarka", "SyntaxError: chýba zátvorka", "TclError: chýba čiarka", "nakreslí čiaru bez chyby"], "4": ["na konci znova prvý bod", "na konci znova druhý bod", "na začiatku posledný bod", "parameter close=True"]}};
   for (const t in F) { const T = TASKS[t]; if (!T || !T.qs) { console.warn("MCFIX task", t); continue; } T.qs.forEach(q => { const o = F[t][q.id]; if (!o) return; if (o.length !== q.opts.length) { console.warn("MCFIX len", t, q.id); return; } const n = new Array(o.length); n[q.a] = o[0]; let j = 1; for (let i = 0; i < o.length; i++) if (i !== q.a) n[i] = o[j++]; q.opts = n; }); } })();
+/* ===== ODOVZDANIE: každá úloha má vlastný program, Run/F5 iba spúšťa, tlačidlo 📤 Odovzdať ===== */
+const CH_CHAIN = {}, CH_DEF = {};
+function subHint(ran, err, changed) { return !ran ? "Najprv program spusti (▶ Run alebo F5)." : err ? "Program skončil chybou. Oprav ho a spusti znova." : changed ? "Program si zmenil. Spusti ho znova (F5), až potom ho odovzdaj." : ""; }
+function chName(x) { return x.n && x.n.length <= 2 ? "Úloha " + x.n : (x.n || "Úloha"); }
+function chKey(task, base, sel) { return CH[task].length > 1 ? base + "_" + (CH[task][sel].n || sel) : base; }
+function chSub(t, i) { const v = ((S.chsub || {})[t] || {})[i]; return v ? (typeof v === "object" ? v : { code: null, at: null }) : null; }
+function chState(task, base) {
+  const sel = Math.min(S.chsel[task] || 0, CH[task].length - 1), k = chKey(task, base, sel);
+  let def = CH_DEF[task] !== undefined ? CH_DEF[task] : "";
+  if (k !== base && sel === 0 && S.code[base] !== undefined) def = S.code[base];
+  if (CH_CHAIN[task] && sel > 0) { const pk = chKey(task, base, sel - 1); if (S.code[pk] !== undefined) def = S.code[pk]; }
+  const code = S.code[k] !== undefined ? S.code[k] : def, R = S.run[k], env = R !== undefined ? tkRun(R) : null;
+  return { sel, k, def, code, R, env, ready: !!env && !env.err && R === code, sub: chSub(task, sel) }; }
+const chHint = st => subHint(!!st.env, st.env && st.env.err, st.R !== st.code);
+function chalHTML(task, base, def) {
+  if (def !== undefined) CH_DEF[task] = def;
+  const L = CH[task], st = chState(task, base), c = L[st.sel], D = S.ch[task] || {}, lock = !!S.testLocked, multi = L.length > 1;
+  const tabs = L.map((x, i) => { const sb = chSub(task, i); const lab = REVEAL() ? `${D[i] ? "✅" : "❌"} ${chName(x)}` : sb ? `✔ ${chName(x)} · odovzdaná` : `⬜ ${chName(x)} · neodovzdaná`;
+    return `<button class="${i === st.sel ? "on" : ""}${sb && !REVEAL() ? " sub" : ""}" data-chs="${task}|${i}">${lab}</button>`; }).join("");
+  const txt = `${multi ? `<b>${chName(c)}:</b> ` : ""}${c.t}`;
+  const box = c.ref ? `<div class="tgt"><div class="pv">${tkSVG(tkRun(c.ref))}</div><div><p style="margin:0 0 8px">${txt}</p></div></div>` : `<div class="box v"><p>${txt}</p></div>`;
+  const ide = lock ? ideHTML(st.k, st.def, "", st.sub && st.sub.code != null ? { code: st.sub.code, run: st.sub.code } : {}) : ideHTML(st.k, st.def);
+  const bar = lock ? "" : `<div class="subbar"><button class="subbtn" data-chsub="${task}|${base}" ${st.ready ? "" : "disabled"}>📤 ${st.sub ? "Odovzdať znova" : "Odovzdať"} ${multi ? (c.n && c.n.length <= 2 ? "úlohu " + c.n : chName(c).toLowerCase()) : "úlohu"}</button><span class="subhint" data-chhint="${task}">${chHint(st)}</span></div>`;
+  return `<div class="chal">${tabs}</div>${box}${ide}${bar}
+    ${S.chmsg && S.chmsg.task === task ? `<div class="fb ${S.chmsg.k}">${S.chmsg.t}</div>` : ""}
+    ${S.t[task] && !REVEAL() && (S.t[task].skip || CH[task].every((_, i) => chSub(task, i))) ? `<div class="checkbar">${S.t[task].skip ? `<span class="score part">Úlohu si pred testom nevyriešil.</span>` : SUBMITTED}</div>` : S.t[task] && REVEAL() ? `<div class="checkbar"><span class="score ${S.t[task].score < S.t[task].max ? "part" : ""}">Splnené: ${S.t[task].score} z ${S.t[task].max}</span></div>` : ""}`;
+}
+function chLive() { document.querySelectorAll("[data-chsub]").forEach(b => { const [t, base] = b.dataset.chsub.split("|"), st = chState(t, base);
+  b.disabled = !st.ready; const h = document.querySelector(`[data-chhint="${t}"]`); if (h) h.textContent = chHint(st); }); }
+function chSubmit(t, base) {
+  if (RO() || S.testLocked) return;
+  const st = chState(t, base), ta = document.querySelector(`[data-ied="${st.k}"]`), code = ta ? ta.value : st.code; S.code[st.k] = code;
+  if (S.run[st.k] !== code) { S.chmsg = { task: t, k: "bad", t: "Program si po spustení zmenil. Spusti ho znova (F5) a až potom ho odovzdaj." }; save(); return render(false); }
+  const env = tkRun(code); if (env.err) { S.chmsg = { task: t, k: "bad", t: "Program skončil chybou, takýto sa odovzdať nedá. Oprav ho a spusti znova." }; save(); return render(false); }
+  S.chsub = S.chsub || {}; (S.chsub[t] = S.chsub[t] || {})[st.sel] = { code, at: Date.now() };
+  let r = false; try { r = CH[t][st.sel].ok(env, code) === true; } catch (er) {}
+  S.ch[t] = S.ch[t] || {}; if (r) S.ch[t][st.sel] = true; else delete S.ch[t][st.sel]; awardC(t, Math.min(Object.keys(S.ch[t]).length, CH[t].length));
+  S.chmsg = null; save(); render(false); }
+function CUSTOM_ANSWERED(id) { return typeof CH !== "undefined" && CH[id] ? CH[id].every((_, i) => chSub(id, i)) : null; }
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-chsub]"); if (!b) return; e.stopPropagation(); const [t, base] = b.dataset.chsub.split("|"); chSubmit(t, base); }, true);
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-chs]"); if (!b || !S.testLocked) return; const [t, i] = b.dataset.chs.split("|"); S.chsel[t] = +i; save(); render(false); });
+document.addEventListener("input", e => { if (e.target.dataset && e.target.dataset.ied) chLive(); });
+document.addEventListener("keydown", e => { if (e.key === "Tab" && e.target.dataset && e.target.dataset.ied) setTimeout(chLive, 0); });
 if (!S.started) S.cur = 0;
 if (S.testLocked && !S.t.test) S.cur = STEPS.findIndex(x => x.id === "test");
 render(true);
