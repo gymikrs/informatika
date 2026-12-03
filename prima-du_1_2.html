@@ -357,6 +357,19 @@ table.res td:last-child,table.res th:last-child{text-align:right}
 @keyframes dvin{from{opacity:0}to{opacity:1}}
 @keyframes sink{0%{transform:translateY(-40px) rotate(-4deg)}50%{transform:translateY(0) rotate(3deg)}100%{transform:translateY(34px) rotate(-2deg)}}
 @keyframes rise{0%{transform:translateY(0);opacity:0}25%{opacity:1}100%{transform:translateY(-300px);opacity:0}}
+/* ===== rozloženie: možnosti 2 × 2 vľavo, obrázok vpravo ===== */
+.opts.two{grid-template-columns:1fr 1fr}
+.qwrap{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:14px;align-items:center}
+.qwrap .qpic{display:flex;align-items:center;justify-content:center}
+.qwrap .qpic svg{width:100%;height:auto;max-height:200px;display:block}
+.qwrap>.fgrid{margin-top:0}
+.fgrid.n4{grid-template-columns:1fr 1fr}
+.comic .panel:not(.choice){max-width:none;justify-self:stretch}
+.locks.lgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.locks.lgrid .chal{margin-bottom:0}
+.locks.lgrid .lpic{display:flex;align-items:center;justify-content:center}
+.locks.lgrid .lpic svg{width:100%;max-width:300px;height:auto}
+.scnrow{display:grid;grid-template-columns:minmax(0,560px) minmax(180px,300px);justify-content:start;gap:14px;align-items:center;margin-bottom:10px}.scnrow .lpic{display:flex;justify-content:center}.scnrow .lpic svg{width:100%;max-width:300px;height:auto}
+@media (max-width:700px){.scnrow{grid-template-columns:1fr}.scnrow .lpic{display:none}.qwrap{grid-template-columns:1fr}.qwrap .qpic{order:-1;max-width:280px;width:100%;margin:0 auto}.opts.two{grid-template-columns:1fr}.fgrid.n4{grid-template-columns:1fr}.locks.lgrid{grid-template-columns:1fr}.locks.lgrid .lpic{order:-1}}
 </style></head><body>
 <header class="top" id="top"></header><main id="main" tabindex="-1"></main>
 <script>
@@ -609,6 +622,34 @@ const FTP_LOCAL = [
 const FTP_SERVER0 = { "/": [{ id: "www", dir: 1 }, { id: "navod.pdf", e: "📕" }], "/www": [{ id: "stara_verzia.html", e: "📄" }] };
 
 /* ===== ÚLOHY ===== */
+/* obrázky k otázkam a úlohám */
+const PE = (x, y, e, fs = 24) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${fs}">${e}</text>`;
+const PF = (x, y, nm, c = "#2F5BEA", e = "", fs = 12) => `<g transform="translate(${x},${y})"><path d="M0 0 H34 L46 12 V58 H0z" fill="#fff" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/><path d="M34 0 V12 H46" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/>${e ? PE(23, 42, e, 20) : ""}</g>${T(x + 23, y + 76, nm, { fs, a: "middle", b: 1, mono: 1 })}`;
+const PBG = (w, h, c1, c2) => `<defs><linearGradient id="pg${c1.slice(1)}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="${w}" height="${h}" rx="14" fill="url(#pg${c1.slice(1)})"/>`;
+const PQQ = (x, y, r = 16) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#F2C230" stroke="#16213A" stroke-width="2"/>${T(x, y + r * .42, "?", { fs: r * 1.25, a: "middle", b: 1 })}`;
+const PFD = (x, y, nm, c = "#E3A82B", fs = 12) => `<path d="M${x} ${y + 8} q0-6 6-6 h16 l6 6 h26 q6 0 6 6 v30 q0 6-6 6 h-48 q-6 0-6-6z" fill="${c}" stroke="#16213A" stroke-width="2"/>${T(x + 30, y + 64, nm, { fs, a: "middle", b: 1 })}`;
+const PBW = (x, y, w, h, url) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#fff" stroke="#9AA9BF" stroke-width="1.6"/><rect x="${x}" y="${y}" width="${w}" height="26" rx="8" fill="#E8EEF7"/><rect x="${x + 8}" y="${y + 6}" width="${w - 16}" height="14" rx="7" fill="#fff" stroke="#C9D3E3"/>${T(x + 16, y + 17, url, { fs: 10, c: "#3A4A66" })}`;
+const PPH = (x, y, s = 1) => `<g transform="translate(${x},${y}) scale(${s})"><rect width="54" height="96" rx="10" fill="#16213A"/><rect x="4" y="10" width="46" height="76" rx="4" fill="#fff"/></g>`;
+const PPAL = { blue: ["#EAF2FF", "#D6E4FB", "#1F3A8A"], green: ["#EAF7EE", "#D4EEDC", "#24584A"], purple: ["#F3EEFF", "#E3D9FB", "#4A3A80"], orange: ["#FFF1E6", "#FFE0CC", "#7A3A1A"], yellow: ["#FFF8DC", "#FBECB2", "#6B4A10"], red: ["#FDECEC", "#F9D8D6", "#7A1F1F"], gray: ["#EEF1F6", "#DDE3EE", "#3A4A66"], teal: ["#E3F6F8", "#C8EBF0", "#0F4F5A"], pink: ["#FDEEF5", "#F8D7E7", "#7A1F4A"] };
+/* rýchla scéna: PS("blue", [["📧", "popis"], ["📎"]], "popisok dole", otáznik?) */
+const PS = (pal, items, cap, q, w = 220, h = 170) => { const [c1, c2, tc] = PPAL[pal], n = items.length, fs = n === 1 ? 64 : n === 2 ? 52 : n === 3 ? 42 : 34;
+  const body = PBG(w, h, c1, c2) + items.map(([e, l], i) => { const x = w / (n + 1) * (i + 1); return PE(x, l ? 90 : 98, e, fs) + (l ? T(x, 124, l, { fs: n > 3 ? 10.5 : 12, a: "middle", b: 1, c: tc }) : ""); }).join("") +
+    (cap ? T(w / 2, h - 16, cap, { fs: 12.5, a: "middle", c: tc }) : "") + (q ? PQQ(w - 24, 28, 13) : "");
+  return SV(w, h, body, cap || items.map(x => x[1] || "").join(", ") || "ilustrácia"); };
+const PST = (pal, items, cap, q) => PS(pal, items, cap, q, 220, 190);
+
+var QPIC = {
+  "hist:1": PS("gray", [["💻"], ["🔀"], ["💻"]], "siete s viacerými cestami", 0),
+  "hist:2": PS("blue", [["🖥️"], ["🤝"], ["📱"]], "rôzne počítače a siete", 0),
+  "webq:1": PS("teal", [["🌍"], ["🌊"]], "oceán ako internet", 0),
+  "urlq:1": PS("yellow", [["🍾"], ["📜"]], "fľašková pošta s adresou", 0),
+  "ftpq:1": PS("orange", [["📸", "50 fotiek"], ["🏗️"], ["🖥️", "server"]], "fotky treba dostať na server", 0)
+};
+var TPIC = {
+
+};
+var LPIC = {};
+
 const TASKS = {
   seq: { id: "seq", type: "seq", max: 3 },
   hist: { id: "hist", type: "mc", bub: 1, qs: [
@@ -709,7 +750,7 @@ function mcHTML(T) {
   const done = S.t[T.id], d = S.d[T.id] || {}, Q = T.qs;
   const qs = ord(T.id + ":q", Q.map(q => q.id)).map(id => Q.find(q => q.id === id));
   return qs.map((q, qi) => { const o = ord(T.id + ":" + q.id, q.opts.map((_, i) => i));
-    return `<fieldset class="q"><legend><span class="qn">${qi + 1}</span><span>${q.q}</span></legend><div class="opts${T.wide ? " one" : ""}${T.pics ? " pics" : ""}${T.bub ? " bub" : ""}">${o.map(i => `<button class="${optCls(done, d[q.id], i, q.a)}" data-mc="${T.id}|${q.id}|${i}" ${done ? "disabled" : ""}>${q.opts[i]}</button>`).join("")}</div>${done && q.why ? `<p class="why ${d[q.id] === q.a ? "good" : "miss"}">${q.why}</p>` : ""}</fieldset>`; }).join("") + checkBar(T, Q.every(q => d[q.id] !== undefined), Q.length > 1 ? "Odpovedz na všetky otázky." : "Vyber odpoveď.");
+    return `<fieldset class="q"><legend><span class="qn">${qi + 1}</span><span>${q.q}</span></legend>${((P, pics) => { const ob = `<div class="opts${T.wide ? " one" : ""}${T.pics ? " pics" : ""}${T.bub ? " bub" : ""}${!pics && (P || q.opts.length === 4 && q.opts.some(x => String(x).replace(/<[^>]+>/g, "").length > 22)) ? " two" : ""}">${o.map(i => `<button class="${optCls(done, d[q.id], i, q.a)}" data-mc="${T.id}|${q.id}|${i}" ${done ? "disabled" : ""}>${q.opts[i]}</button>`).join("")}</div>`; return P && !pics ? `<div class="qwrap">${ob}<div class="qpic">${P}</div></div>` : ob; })(q.pic || QPIC[T.id + ":" + q.id], T.pics || q.pics)}${done && q.why ? `<p class="why ${d[q.id] === q.a ? "good" : "miss"}">${q.why}</p>` : ""}</fieldset>`; }).join("") + checkBar(T, Q.every(q => d[q.id] !== undefined), Q.length > 1 ? "Odpovedz na všetky otázky." : "Vyber odpoveď.");
 }
 /* triedenie do stĺpcov */
 function sortHTML(T) {
