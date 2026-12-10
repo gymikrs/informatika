@@ -281,6 +281,9 @@ code{font-family:var(--mono);background:var(--surface2);border:1px solid var(--b
 @media (max-width:560px){.ptbits button{width:38px;height:46px;font-size:18px}.ptdig .dg b{width:30px}.ptdig button{width:30px}}
 .ztab button.sub{border-color:#12805A;background:#E6F4EE;color:#0B5E3F;font-weight:600}.ztab button.sub.cur{background:#12805A;color:#fff}
 .ptsub{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0 4px}.ptsubbtn{background:#12805A;color:#fff;border:0;border-radius:10px;padding:11px 20px;font:inherit;font-size:16px;font-weight:700;cursor:pointer}.ptsubbtn:disabled{background:#B9C7BF;cursor:default}.ptsubok{color:#0B5E3F;font-weight:700;background:#E6F4EE;border:1.5px solid #12805A;border-radius:10px;padding:8px 14px}
+.ptoff{opacity:.55;cursor:not-allowed}
+.ptlock .ptsub,.ptlock .ptsub *{pointer-events:auto}
+@media (max-width:560px){div[style*="grid-template-columns:1fr 2"]{grid-template-columns:1fr!important}main select{max-width:100%}}
 .ptlock{pointer-events:none;opacity:.72;filter:grayscale(.25)}
 .pxsol ul{margin:4px 0 0;padding-left:20px}.pxsol li{margin:3px 0}
 </style>
@@ -307,6 +310,8 @@ const THEORY = {
   precvic: ["＋ Nový, Zdieľať, Kôš, História verzií, offline prístup, vyhľadávanie.", "Google Disk, OneDrive a iCloud fungujú veľmi podobne.", "Neznámy odkaz s prihlásením: najprv over odosielateľa."]
 };
 const KEY = "t64-v2-mk";
+/* ===== MILOSKO: nová karta alebo nové spustenie prehliadača = hodina od začiatku (ďalší žiak na tom istom počítači); obnovenie stránky (F5) odpovede nechá; pokračovať sa dá cez meno + triedu + PIN ===== */
+(() => { try { if (sessionStorage.getItem(KEY + ":live") !== "1") { [KEY, KEY + ":rn", "pt_seed:" + location.pathname].forEach(k => localStorage.removeItem(k)); sessionStorage.setItem(KEY + ":live", "1"); } } catch (e) {} })();
 const LESSON = "6.4 Praktická ukážka (Google Disk, iCloud)";
 const BRAND = "6.4 Google Disk a iCloud";
 const CLASS_DEFAULT = "Tercia";
@@ -672,8 +677,9 @@ function ptHTML(id) { const D = PTD[id], st = ptS(id), L = ptZL(id, st.z || 0);
   else body = `<div class="ptfields">${z.f.map(f => ptField(id, st.z, f, v[f.k])).join("")}</div>${z.prev ? `<div class="ptprev">${z.prev(v)}</div>` : ""}`;
   return `${ptTabs(id)}<div class="ptz"><div class="ptic">${z.ic || "📋"}</div><p class="zad" style="margin:0">${z.t}</p></div>${body}${ptSubBar(id, st.z)}${ptBar(id)}${ptSolBox(id)}`; }
 function ptTouch(id) { const st = ptS(id); st.tc = 1; save(); }
-const PTX = new Set(); function ptX(...ids) { ids.forEach(i => PTX.add(i)); }   /* pôvodné úlohy hodiny s odovzdávaním */
-{ const CS0 = typeof CUSTOM_SCORE === "function" ? CUSTOM_SCORE : null; window.CUSTOM_SCORE = function (id) { if (PTD[id]) return ptScore(id); if (PTX.has(id) && !ptSX(id)) return 0; const v = CS0 ? CS0(id) : null; return v === undefined ? null : v; }; }
+const PTX = new Set(); function ptX(...ids) { ids.forEach(i => PTX.add(i)); }
+const PTXS = {}, PTXH = {}; function ptXS(id, fn) { PTX.add(id); PTXS[id] = fn; } function ptXH(id, fn) { PTXH[id] = fn; }   /* vlastné bodovanie / akcia pri odovzdaní */   /* pôvodné úlohy hodiny s odovzdávaním */
+{ const CS0 = typeof CUSTOM_SCORE === "function" ? CUSTOM_SCORE : null; window.CUSTOM_SCORE = function (id) { if (PTD[id]) return ptScore(id); if (PTX.has(id) && !ptSX(id)) return 0; if (PTXS[id]) return PTXS[id](); const v = CS0 ? CS0(id) : null; return v === undefined ? null : v; }; }
 { const CA0 = typeof CUSTOM_ANSWERED === "function" ? CUSTOM_ANSWERED : null; window.CUSTOM_ANSWERED = function (id) { if (PTX.has(id)) return ptSX(id); if (PTD[id]) { const st = S.pt && S.pt[id] ? ptS(id) : null; return !!st && (PTD[id].type === "mark" ? !!st.sub : st.sub.some(Boolean)); } return CA0 ? CA0(id) : null; }; }
 function ptRefresh(id) { const y = window.scrollY; render(false); window.scrollTo(0, y); }
 document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-ptz],[data-ptn],[data-ptd],[data-pto],[data-ptm],[data-ptb],[data-ptp],[data-ptu],[data-ptc],[data-ptk],[data-pts],[data-pte]"); if (!b) return; const d = b.dataset;
@@ -702,14 +708,29 @@ document.addEventListener("change", e => { const d = e.target.dataset || {}; if 
 function ptSubX(id, ready, what, hint) { S.subx = S.subx || {}; if (S.testLocked) return "";
   if (ptSX(id)) return `<div class="ptsub"><span class="ptsubok">✔ Úloha je odovzdaná</span><button class="ghost" data-pxe="${id}">✏️ Upraviť</button></div>`;
   return `<div class="ptsub"><button class="ptsubbtn" data-pxs="${id}" ${ready ? "" : "disabled"}>📤 Odovzdať ${what || "úlohu"}</button>${ready ? "" : `<span class="hint">${hint || "Najprv úlohu vyrieš."}</span>`}</div>`; }
-const ptSX = id => { const v = S.subx && S.subx[id]; if (v !== undefined) return !!v; const t = S.t && S.t[id]; return !!(PTX.has(id) && !S.testLocked && t && !t.skip); };
-const ptWrap = (id, html) => `<div class="${ptSX(id) && !S.testLocked ? "ptlock" : ""}">${html}</div>`;
-document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-pxs],[data-pxe]"); if (!b || S.testLocked) return; S.subx = S.subx || {}; const id = b.dataset.pxs || b.dataset.pxe; S.subx[id] = !!b.dataset.pxs; if (!b.dataset.pxs && S.t[id]) delete S.t[id]; if (b.dataset.pxs && typeof SUBMIT_HOOK === "function") { try { if (S.pend) delete S.pend[id]; SUBMIT_HOOK(id); } catch (x) {} } save(); ptRefresh(id); });
+const ptSX = id => { if (id.indexOf(",") >= 0) return id.split(",").every(ptSX); const v = S.subx && S.subx[id]; if (v !== undefined) return !!v; const t = S.t && S.t[id]; return !!(PTX.has(id) && !S.testLocked && t && !t.skip); };
+const ptWrap = (id, html) => `<div data-ptx="${id}" class="${ptSX(id) && !S.testLocked ? "ptlock" : ""}">${html}</div>`;
+const ptT = id => id.split(",").some(i => !!(S.ptt && S.ptt[i])) || ptSX(id);
+function ptTouch1(ids) { S.ptt = S.ptt || {}; let nw = false; ids.forEach(i => { if (!S.ptt[i]) { S.ptt[i] = true; nw = true; } }); if (!nw) return;
+  setTimeout(() => document.querySelectorAll("[data-pxs][disabled]").forEach(b => { if (!b.dataset.pxs.split(",").some(x => ids.includes(x))) return; if (!ptT(b.dataset.pxs)) return; b.disabled = false; const h = b.nextElementSibling; if (h && h.classList.contains("hint")) h.remove(); }), 0); }
+/* zámok pôvodných nástrojov bez obalu: prvky podľa selektora sa po odovzdaní zamknú (klik aj písanie) */
+const PTGD = {}; function ptGuard(id, sel) { id.split(",").forEach(i => PTX.add(i)); PTGD[id] = sel; }
+["click", "input", "change", "keydown", "pointerdown"].forEach(ev => document.addEventListener(ev, e => { const t = e.target; if (!t.closest || S.testLocked) return;
+  for (const id in PTGD) { if (!t.closest(PTGD[id])) continue; if (ptSX(id)) { e.stopImmediatePropagation(); e.preventDefault(); return; } if (ev !== "pointerdown" && ev !== "keydown") ptTouch1(id.split(",")); } }, true));
+{ let q = 0; const mark = () => { q = 0; document.querySelectorAll(".ptoff").forEach(el => el.classList.remove("ptoff")); if (S.testLocked) return; for (const id in PTGD) if (ptSX(id)) document.querySelectorAll(PTGD[id]).forEach(el => el.classList.add("ptoff")); };
+  new MutationObserver(() => { if (!q) q = requestAnimationFrame(mark); }).observe(document.documentElement, { childList: true, subtree: true }); }           /* žiak už v nástroji niečo urobil */
+const ptSubT = (id, what, hint) => ptSubX(id, ptT(id), what, hint || "Najprv úlohu vyrieš.");
+const ptW = (id, html, what, hint) => ptWrap(id, html) + ptSubT(id, what, hint);
+["click", "input", "change"].forEach(ev => document.addEventListener(ev, e => { const w = e.target.closest && e.target.closest("[data-ptx]"); if (!w || S.testLocked) return; const id = w.dataset.ptx; if (ptSX(id)) return; ptTouch1([id]); }, true));
+/* jednorazové voľby v pôvodných nástrojoch (award) sa pri úlohách s odovzdávaním dajú meniť až do odovzdania */
+{ const A0 = award; award = function (id, sc) { if (PTX.has(id) && id !== "test" && !S.testLocked) return awardC(id, sc); return A0.apply(this, arguments); }; }
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-pxs],[data-pxe]"); if (!b || S.testLocked) return; S.subx = S.subx || {}; const on = !!b.dataset.pxs, ids = (b.dataset.pxs || b.dataset.pxe).split(",");
+  ids.forEach(id => { S.subx[id] = on; if (on && PTXH[id]) { try { PTXH[id](); } catch (x) {} } if (!on && S.t[id]) delete S.t[id]; if (on && typeof SUBMIT_HOOK === "function") { try { SUBMIT_HOOK(id); } catch (x) {} } }); save(); ptRefresh(ids[0]); });
 
 /* výberové úlohy: po prvej vybranej odpovedi sa zapne Odovzdať */
 function ptPxReady() { if (S.testLocked || !document.querySelector("[data-pxs][disabled]")) return; setTimeout(() => { if (document.querySelector("[data-pxs][disabled]")) ptRefresh(); }, 0); }
-document.addEventListener("change", () => ptPxReady());
-document.addEventListener("click", e => { const t = e.target; if (!t.closest || t.closest("[data-go],[data-pxs],[data-pxe],select,input,option,textarea")) return; ptPxReady(); });
+document.addEventListener("change", () => ptPxReady(), true);
+document.addEventListener("click", e => { const t = e.target; if (!t.closest || t.closest("[data-go],[data-pxs],[data-pxe],select,input,option,textarea")) return; ptPxReady(); }, true);
 
 {
 
@@ -1201,7 +1222,7 @@ const STD_T = ["mc", "sort", "order", "input", "itest", "mix", "build", "pz"];
 function scoreOf(id) { const T = TASKS[id], d = S.d[id] || (T.type === "order" ? [] : {});
   if (!STD_T.includes(T.type)) {
     if (typeof CUSTOM_SCORE === "function") { const v = CUSTOM_SCORE(id); if (v != null) return Math.min(v, maxOf(T)); }
-    const sd = SELDEFS(); for (const k in sd) if (sd[k][1] === id) return sd[k][0].filter((x, i) => (S[k] || {})[i] === x[1]).length;
+    const sd = SELDEFS(); for (const k in sd) if (sd[k][1] === id) { const n = sd[k][0].filter((x, i) => (S[k] || {})[i] === x[1]).length, L = sd[k][0].length, M = maxOf(T); return L > M ? Math.round(n * M / L) : n; }
     if (typeof SUBMIT_HOOK === "function") { try { SUBMIT_HOOK(id); } catch (e) {} }
     if (S.pend && S.pend[id] != null) return Math.min(S.pend[id], maxOf(T));
     if (/^f_/.test(id) && typeof XS === "function") { try { return Math.min((XS(id.slice(2)).res || []).filter(Boolean).length, maxOf(T)); } catch (e) {} }
