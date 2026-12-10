@@ -456,6 +456,68 @@ function sameShape(a, b) { const A = cellsNorm(a), B = cellsNorm(b); if (Math.ab
 const E8 = [[0, 0, 50, 0], [50, 0, 50, 100], [50, 100, 0, 100], [0, 100, 0, 0], [0, 50, 50, 50]].map(p => ({ p }));
 
 
+/* ===== NOVÉ OBRÁZKY K TEÓRII (na celú šírku) ===== */
+const NFG = (() => {
+  const C = { ink: "#1A1530", mut: "#5E5877", ok: "#12805A", okS: "#E6F4EE", bad: "#C0392B", badS: "#FDECEA", amb: "#B07400", ambS: "#FFF6E0", blue: "#1E6FD9", blueS: "#E3EEFC", line: "#DAD6E6", bg: "#F6F5FA", A: "#1766C2", AS: "#DCE8F8" };
+  const FF = `font-family="Rubik,Segoe UI,Arial,sans-serif"`;
+  const esc = s => String(s).replace(/&(?!(amp|lt|gt|quot|#\d+);)/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.fs || 12}"${o.a ? ` text-anchor="${o.a}"` : ""} fill="${o.c || C.ink}" font-weight="${o.b ? 700 : 400}"${o.mono ? ` font-family="Consolas,Menlo,monospace" xml:space="preserve" style="white-space:pre"` : ""}${o.i ? ` font-style="italic"` : ""}>${esc(s)}</text>`;
+  const wrap = (s, n) => { const w = String(s).split(" "), L = []; let l = ""; w.forEach(x => { if ((l + " " + x).trim().length > n) { if (l.trim()) L.push(l.trim()); l = x; } else l += " " + x; }); if (l.trim()) L.push(l.trim()); return L; };
+  const TW = (x, y, s, n, o = {}) => wrap(s, n).map((t, i) => T(x, y + i * (o.lh || Math.round((o.fs || 12) * 1.4)), t, o)).join("");
+  const box = (x, y, w, h, f, s, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r == null ? 10 : r}" fill="${f}"${s ? ` stroke="${s}" stroke-width="1.5"` : ""}/>`;
+  const EM = (x, y, e, fs) => `<text x="${x}" y="${y}" font-size="${fs || 22}" text-anchor="middle">${e}</text>`;
+  let uid = 0;
+  const arrow = (x1, y1, x2, y2, c, anim) => { const id = "nfa" + (++uid); return `<defs><marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker></defs><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="2.5" marker-end="url(#${id})"/>${anim === false ? "" : `<circle r="4" fill="#F0B429"><animateMotion dur="1.6s" repeatCount="indefinite" path="M${x1} ${y1} L${x2} ${y2}"/></circle>`}`; };
+  const tone = k => ({ ok: [C.okS, C.ok], bad: [C.badS, C.bad], blue: [C.blueS, C.blue], amb: [C.ambS, C.amb], acc: [C.AS, C.A], plain: ["#fff", C.line], bg: [C.bg, C.line] })[k || "acc"];
+  /* --- bloky: každý vráti { h, svg: y => "" } --- */
+  const B = {
+    /* rad krabičiek so šípkami: [[emoji, názov, popis?], …] */
+    flow: (items, o = {}) => { const n = items.length, gap = 26, w = (412 - gap * (n - 1)) / n, nt = Math.floor(w / 7.2), ns = Math.floor(w / 6.3);
+      const TL = items.map(it => wrap(it[1], nt)), SL = items.map(it => it[2] ? wrap(it[2], ns) : []), mt = Math.max(...TL.map(x => x.length)), ms = Math.max(...SL.map(x => x.length));
+      const h = o.h || 44 + mt * 14 + ms * 13 + 6;
+      return { h: h + 8, svg: y => items.map((it, i) => { const x = 14 + i * (w + gap), [f, s] = tone(it[3] || (i === n - 1 && o.last ? o.last : o.tone)); const cx = x + w / 2;
+        return box(x, y, w, h, f, s, 10) + EM(cx, y + 30, it[0], 22) + TL[i].map((t, k) => T(cx, y + 50 + k * 14, t, { a: "middle", fs: 11.5, b: 1 })).join("") + SL[i].map((t, k) => T(cx, y + 50 + mt * 14 + 2 + k * 13, t, { a: "middle", fs: 10.5, c: C.mut })).join("") + (i < n - 1 ? arrow(x + w + 2, y + h / 2, x + w + gap - 2, y + h / 2, C.A) : ""); }).join("") }; },
+    /* očíslované kroky, postupne sa rozsvecujú: ["text", …] */
+    steps: (items, o = {}) => { const n = items.length, rh = 30, d = n * 1.2;
+      return { h: n * rh + 4, svg: y => items.map((t, i) => { const yy = y + i * rh; const kt = []; for (let j = 0; j < n; j++) kt.push(j === i ? 1 : 0.4);
+        return `<g>${box(14, yy, 412, rh - 5, C.AS, C.A, 8)}<circle cx="30" cy="${yy + 12.5}" r="9" fill="${C.A}"/>${T(30, yy + 17, i + 1, { a: "middle", fs: 11, b: 1, c: "#fff" })}${T(46, yy + 17, t, { fs: 11.5 })}<animate attributeName="opacity" values="${kt.join(";")};${kt[0]}" dur="${d}s" calcMode="discrete" repeatCount="indefinite"/></g>`; }).join("") }; },
+    /* porovnanie dvoch panelov: {t, e, l:[riadky], k:"bad"/"ok"/…} */
+    cmp: (L, R, o = {}) => { const rows = Math.max(L.l.length, R.l.length), h = o.h || ((L.e || R.e) ? 70 : 38) + rows * 17;
+      const pan = (x, P) => { const [f, s] = tone(P.k); return box(x, 0, 202, h, f, s, 10) + T(x + 101, 20, P.t, { a: "middle", fs: 12, b: 1, c: s === C.line ? C.ink : s }) + (P.e ? EM(x + 101, 50, P.e, 24) : "") + P.l.map((t, i) => T(x + 101, (P.e ? 76 : 44) + i * 17, t, { a: "middle", fs: 11, mono: P.mono })).join(""); };
+      return { h: h + 4, svg: y => `<g transform="translate(0 ${y})">${pan(14, L)}${pan(224, R)}</g>` }; },
+    /* mriežka kartičiek: [[emoji, názov, popis?, tón?], …], cols */
+    cards: (items, o = {}) => { const cols = o.cols || Math.min(items.length, 4), rows = Math.ceil(items.length / cols), gap = 8, w = (412 - gap * (cols - 1)) / cols;
+      const TL = items.map(it => wrap(it[1], Math.floor(w / 7))), mt = Math.max(...TL.map(x => x.length)), hs = items.some(x => x[2]), ch = o.ch || (40 + mt * 14 + (hs ? 14 : 0) + 4);
+      return { h: rows * (ch + gap), svg: y => items.map((it, i) => { const c = i % cols, r = Math.floor(i / cols), x = 14 + c * (w + gap), yy = y + r * (ch + gap), [f, s] = tone(it[3] || o.tone || "plain"), cx = x + w / 2;
+        return `<g>${box(x, yy, w, ch, f, s, 9)}${EM(cx, yy + 27, it[0], 20)}${TL[i].map((t, k) => T(cx, yy + 46 + k * 14, t, { a: "middle", fs: 11.5, b: 1 })).join("")}${it[2] ? T(cx, yy + 46 + mt * 14 + 2, it[2], { a: "middle", fs: 10.5, c: C.mut }) : ""}${o.still ? "" : `<animateTransform attributeName="transform" type="translate" values="0 0;0 -3;0 0" dur="2.4s" begin="${(i * 0.3).toFixed(1)}s" repeatCount="indefinite"/>`}</g>`; }).join("") }; },
+    /* kód v tmavom okne: ["riadok", …] ; riadok začínajúci # je komentár */
+    code: (lines, o = {}) => { const h = 22 + lines.length * 18;
+      return { h: h + 8, svg: y => `${box(14, y, 412, h, "#1E1B2E", null, 10)}<circle cx="28" cy="${y + 11}" r="3.5" fill="#FF5F57"/><circle cx="40" cy="${y + 11}" r="3.5" fill="#FEBC2E"/><circle cx="52" cy="${y + 11}" r="3.5" fill="#28C840"/>${o.title ? T(420, y + 15, o.title, { a: "end", fs: 10.5, c: "#B9B4D0" }) : ""}` + lines.map((t, i) => T(26, y + 34 + i * 18, t, { fs: 12, mono: 1, c: /^\s*#/.test(t) ? "#8FD19E" : /^>>>|^\$/.test(t) ? "#FFD479" : /^(Traceback|\w*Error)/.test(t) ? "#FF8A80" : "#F3F1FA" })).join("") + `<rect x="${26 + (lines[lines.length - 1].length) * 7.2}" y="${y + 22 + (lines.length - 1) * 18}" width="7" height="15" fill="#F3F1FA"><animate attributeName="opacity" values="1;0;1" dur="1s" repeatCount="indefinite"/></rect>` }; },
+    /* vodorovné pásiky: [[popis, hodnota 0..1, text], …] */
+    bars: (items, o = {}) => { const rh = 26;
+      return { h: items.length * rh + 4, svg: y => items.map((it, i) => { const yy = y + i * rh, W = 186 * it[1], c = it[3] ? tone(it[3])[1] : C.A;
+        return `${T(14, yy + 16, it[0], { fs: 11.5, b: 1 })}${box(150, yy + 3, 188, 18, C.bg, C.line, 5)}<rect x="151" y="${yy + 4}" width="${W.toFixed(1)}" height="16" rx="4" fill="${c}" opacity=".85"><animate attributeName="width" values="0;${W.toFixed(1)};${W.toFixed(1)}" keyTimes="0;.4;1" dur="4s" repeatCount="indefinite"/></rect>${T(426, yy + 16, it[2], { a: "end", fs: 11, b: 1, c: C.mut })}`; }).join("") }; },
+    /* poznámka v rámčeku; tón */
+    note: (t, k) => { const L = wrap(t, 66), [f, s] = tone(k || "bg"); return { h: 16 + L.length * 16 + 6, svg: y => box(14, y, 412, 12 + L.length * 16, f, null, 8) + L.map((x, i) => T(220, y + 22 + i * 16, x, { a: "middle", fs: 11.5, b: 1, c: k && k !== "bg" ? s : C.ink })).join("") }; },
+    /* riadky "kľúč → hodnota": [[vľavo, vpravo], …] */
+    pairs: (items, o = {}) => { const rh = 24;
+      return { h: items.length * rh + 4, svg: y => items.map((it, i) => { const yy = y + i * rh; return `${box(14, yy, 150, rh - 4, C.AS, C.A, 6)}${T(89, yy + 14, it[0], { a: "middle", fs: 11.5, b: 1, mono: o.mono })}${arrow(168, yy + 10, 196, yy + 10, C.mut, false)}${box(200, yy, 226, rh - 4, "#fff", C.line, 6)}${T(210, yy + 14, it[1], { fs: 11.5 })}`; }).join("") }; },
+    /* vlastné SVG s výškou */
+    raw: (h, f) => ({ h, svg: f }),
+    gap: h => ({ h, svg: () => "" })
+  };
+  const F = (title, blocks, cap) => { let y = 36, body = T(220, 22, title, { a: "middle", fs: 13, b: 1, c: C.A }); blocks.forEach(b => { body += b.svg(y); y += b.h + 4; }); const H = y + 4;
+    return `<figure class="tfig nfg"><svg viewBox="0 0 440 ${H}" role="img" aria-label="${esc(title)}" ${FF}>${body}</svg><figcaption>${cap}</figcaption></figure>`; };
+  return { C, T, TW, box, EM, arrow, B, F, wrap,
+jednamiesto: F("Zmeníš jedno číslo, zmení sa všetko", [B.code(["s = 60", "fd(s)", "rt(120)", "fd(s)", "rt(120)", "fd(s)"], { title: "trojuholnik.py" })], "Stačí zmeniť hodnotu <b>s</b> na začiatku a trojuholník bude iný."),
+  skat: F("Škatuľka s menom", [B.raw(110, y => box(150, y + 30, 140, 70, C.AS, C.A, 6) + `<path d="M150 ${y + 30} l20 -22 h140 l-20 22z" fill="${C.A}" opacity=".35"/>` + T(220, y + 72, "75", { a: "middle", fs: 22, b: 1, mono: 1 }) + T(220, y + 95, "meno: dlzka", { a: "middle", fs: 11, b: 1, c: C.A }) + `<g>${T(60, y + 70, "dlzka = 75", { fs: 13, b: 1, mono: 1 })}<animateTransform attributeName="transform" type="translate" values="-10 0;20 0;-10 0" dur="2.5s" repeatCount="indefinite"/></g>`)], "Príkaz <b>dlzka = 75</b> vloží do škatuľky s menom dlzka číslo 75."),
+  pravidla: F("Mená premenných", [B.cmp({ t: "✅ dobré mená", l: ["strana", "vyska_domu", "a2"], k: "ok", mono: 1 }, { t: "❌ zlé mená", l: ["2a", "výška domu", "for"], k: "bad", mono: 1 })], "Meno premennej <b>nezačína číslicou</b>, nemá medzeru a nie je kľúčové slovo."),
+  poradie: F("Najprv priraď, potom použi", [B.cmp({ t: "✅ správne", l: ["d = 50", "fd(d)"], k: "ok", mono: 1 }, { t: "❌ NameError", l: ["fd(d)", "d = 50"], k: "bad", mono: 1 })], "Premenná musí mať hodnotu <b>skôr</b>, ako ju použiješ."),
+  tabulka: F("Trasovacia tabuľka", [B.raw(120, y => { const rows = [["x = 4", "4", "–"], ["y = x + 1", "4", "5"], ["x = y * 2", "10", "5"]]; let o = box(14, y, 412, 26, C.AS, C.A, 0) + T(110, y + 18, "riadok", { a: "middle", fs: 12, b: 1 }) + T(270, y + 18, "x", { a: "middle", fs: 12, b: 1 }) + T(370, y + 18, "y", { a: "middle", fs: 12, b: 1 }); rows.forEach((r, i) => { const yy = y + 26 + i * 28; o += `<g>${box(14, yy, 412, 28, "#fff", C.line, 0)}${T(110, yy + 19, r[0], { a: "middle", fs: 12, mono: 1 })}${T(270, yy + 19, r[1], { a: "middle", fs: 13, b: 1, c: C.A })}${T(370, yy + 19, r[2], { a: "middle", fs: 13, b: 1, c: C.A })}<animate attributeName="opacity" values="0;0;1;1" keyTimes="0;${(i * .25).toFixed(2)};${(i * .25 + .05).toFixed(2)};1" dur="5s" repeatCount="indefinite"/></g>`; }); return o; })], "Po každom riadku si zapíš <b>aktuálne hodnoty</b> všetkých premenných."),
+  hladaj: F("Kde hľadať chybu s premennou", [B.cards([["🔤", "meno", "Strana ≠ strana"], ["⏱️", "poradie", "použitá skôr"], ["🚫", "kľúčové slovo", "for, if, import"], ["➖", "zlé znaky", "medzera, -, ?"]], { cols: 2 })], "Väčšina chýb s premennými patrí do <b>pár skupín</b>."),
+/*FIGS*/
+  };
+})();
 const KEY = "python-k25-v3-mk";
 /* ===== MILOSKO: nová karta alebo nové spustenie prehliadača = hodina od začiatku (ďalší žiak na tom istom počítači); obnovenie stránky (F5) odpovede nechá; pokračovať sa dá cez meno + triedu + PIN ===== */
 (() => { try { if (sessionStorage.getItem(KEY + ":live") !== "1") { [KEY, KEY + ":rn", "pt_seed:" + location.pathname].forEach(k => localStorage.removeItem(k)); sessionStorage.setItem(KEY + ":live", "1"); } } catch (e) {} })();
@@ -706,7 +768,7 @@ const VIEWS = {
     <div class="theory tsplit"><div><p>Štvorec so stranou 100 nakreslíme štyrikrát rovnakými príkazmi <code>fd(100)</code> a <code>rt(90)</code>. Čo keď chceme štvorec menší? Číslo 100 musíme opraviť na <b>štyroch</b> miestach a ľahko na jedno zabudneme.</p>
       <p>Riešením je <b>premenná</b>. </p><p>Z matematiky poznáš premenné v rovniciach, napríklad x alebo a. Podobne v programe môžeme hodnotu <b>pomenovať</b> a potom pracovať s jej menom: <code>a = 100</code> a ďalej iba <code>fd(a)</code>. Keď chceme iný štvorec, zmeníme <b>jediné číslo</b>.</p>
       <p>Premenné v programoch <b>uchovávajú údaje</b> a pomáhajú <b>zovšeobecniť</b> riešenie: ten istý program nakreslí štvorec ľubovoľnej veľkosti.</p></div><div>${TFIG.bez}</div></div>
-    ${ltfigs(TFIG.vseob)}
+    ${ltfigs(TFIG.vseob, NFG.jednamiesto)}
     ${VEDEL("Číslu, ktoré je v programe napísané bez mena a nevieš, čo znamená, programátori hovoria <b>magické číslo</b>. Dobrí programátori sa im vyhýbajú a hodnoty pomenúvajú premennými.")}
     <h3>Vyskúšaj</h3><p>Posuvníkom meníš iba hodnotu premennej <b>a</b>. Príkazy na kreslenie zostávajú rovnaké.</p>
     <div class="scr2"><div class="win twin"><div class="wt">🐢 Python Turtle Graphics<span class="dots">— ▢ ✕</span></div><div id="sqv">${sqSVG(S.sq)}</div></div>
@@ -731,7 +793,7 @@ rt(90)</div><div class="sl"><span>a =</span><input type="range" min="10" max="15
       <p>vytvorí škatuľku s menom <b>a</b> a vloží do nej číslo <b>100</b>. Hovoríme mu <b>priradenie</b>. Znak <code>=</code> tu <b>neporovnáva</b>, ale priraďuje: vľavo je meno premennej, vpravo hodnota.</p>
       <p>Keď neskôr napíšeš meno premennej, Python sa pozrie do škatuľky a použije uloženú hodnotu. V Shelli ti ju vypíše.</p>
       <p>Ak priradíš do tej istej premennej novú hodnotu, <b>stará sa prepíše</b>. Ak použiješ premennú, ktorú si ešte nevytvoril, Python vypíše chybu <b>NameError</b>.</p></div><div>${TFIG.skatulka}</div></div>
-    ${ltfigs(TFIG.smer, ...(S.t.skq ? [TFIG.prepis] : []))}
+    ${ltfigs(TFIG.smer, NFG.skat, ...(S.t.skq ? [TFIG.prepis] : []))}
     ${VEDEL("Do premennej v Pythone nemusíš ukladať iba čísla. Môžeš do nej uložiť aj text, napríklad <code>meno = 'Eva'</code>, a s takými premennými sa ešte stretneš.")}
     <h3>Vyskúšaj v Shelli</h3>
     <div class="scr2" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><div>${shellHTML()}</div><div><b>Pamäť počítača:</b>${boxesHTML(S.sh.vars, S.sh.fresh)}
@@ -749,7 +811,7 @@ rt(90)</div><div class="sl"><span>a =</span><input type="range" min="10" max="15
         <tr><td>nie <b>kľúčové slovo</b></td><td><code>moje_if</code></td><td><code>import</code></td></tr></tbody></table>
       <p>Kľúčové slová Pythonu sú napríklad <code>for</code>, <code>if</code>, <code>import</code>, <code>from</code>. Python rozlišuje <b>veľké a malé písmená</b>: <code>strana</code> a <code>Strana</code> sú dve rôzne premenné.</p>
       <p>Dobré meno je <b>výstižné</b>: <code>strana</code>, <code>velkost</code>, <code>priemer</code> povie viac ako <code>x</code>. Diakritiku Python síce dovolí, ale radšej ju nepoužívaj.</p></div><div>${TFIG.pravidla}</div></div>
-    ${ltfigs(TFIG.velke)}
+    ${ltfigs(TFIG.velke, NFG.pravidla)}
     ${VEDEL("Python má asi 35 <b>kľúčových slov</b>, napríklad <code>for</code>, <code>if</code>, <code>while</code>, <code>def</code> či <code>import</code>. V editore IDLE ich spoznáš podľa oranžovej farby.")}
     <h3>Úloha: je meno správne?</h3><div class="task"><div class="ins">Klikni na kartičku a potom na kôš.</div>${taskHTML("msort")}</div>` + nextBar();
   },
@@ -757,7 +819,7 @@ rt(90)</div><div class="sl"><span>a =</span><input type="range" min="10" max="15
     return head() + `<h2>Kreslíme s premennými</h2>
     <div class="theory tsplit"><div><p>Premennú môžeš použiť všade, kde by si inak napísal číslo: vo <code>fd(a)</code>, <code>bk(a)</code>, v <code>pensize(p)</code>… </p><p>Najprv premennej hodnotu <b>priraď</b>, až potom ju <b>použi</b>. Priradenie píšeme na začiatok programu, hneď za <code>from turtle import *</code>.</p>
       <p>Na obdĺžnik potrebujeme dve rôzne dĺžky strán, preto použijeme <b>dve premenné</b>: <code>a</code> a <code>b</code>. Keď potom meníš iba ich hodnoty, program kreslí rôzne obdĺžniky bez zmeny ostatných príkazov.</p></div><div>${TFIG.kriz}</div></div>
-    ${ltfigs(TFIG.stavba)}
+    ${ltfigs(TFIG.stavba, NFG.poradie)}
     ${VEDEL("Hodnotu, ktorá sa počas behu programu nemení, programátori volajú <b>konštanta</b>. V Pythone sa jej meno podľa zvyku píše veľkými písmenami, napríklad <code>MAX_RYCHLOST</code>.")}
     <h3>Úlohy</h3>${chalHTML()}` + nextBar();
   },
@@ -765,7 +827,7 @@ rt(90)</div><div class="sl"><span>a =</span><input type="range" min="10" max="15
     return head() + `<h2>Sledovanie hodnôt premenných</h2>
     <div class="theory tsplit"><div><p>Program sa vykonáva <b>riadok po riadku</b>. Aby sme vedeli, čo program urobí, musíme sledovať, akú hodnotu má každá premenná po každom riadku. Tomu sa hovorí <b>trasovanie</b> (krokovanie).</p><p>Na papieri si nakresli škatuľky a pri každom priradení prepíš hodnotu.</p>
       <p>Pozor na zápis <code>c = a</code>: do <b>c</b> sa uloží <b>hodnota</b>, ktorú má <b>a</b> práve teraz. Ak sa <b>a</b> neskôr zmení, <b>c</b> sa už nezmení.</p></div><div>${TFIG.tabulka}</div></div>
-    ${ltfigs(TFIG.papier, ...(S.t.trin ? [TFIG.kopia] : []))}
+    ${ltfigs(TFIG.papier, NFG.tabulka, ...(S.t.trin ? [TFIG.kopia] : []))}
     ${VEDEL("Aj profesionáli krokujú programy. Pomáha im nástroj <b>debugger</b>, ktorý vykonáva program po riadkoch a ukazuje hodnoty premenných. IDLE ho má v menu Debug → Debugger.")}
     <h3>Krokuj program</h3><p>Skús najprv v hlave odhadnúť výsledok, potom si to over krokovaním.</p>
     <div class="task">${traceHTML()}</div>
@@ -773,7 +835,7 @@ rt(90)</div><div class="sl"><span>a =</span><input type="range" min="10" max="15
   },
   precvic: () => head() + `<h2>Precvičovanie: nájdi chybu</h2>
     <div class="theory tsplit"><div><p>Väčšina chýb s premennými patrí do niekoľkých skupín: <b>neplatné meno</b> (číslica na začiatku, medzera, znaky - + ?), <b>kľúčové slovo</b> (for, if, import…), <b>preklep vo veľkých a malých písmenách</b> (strana a Strana sú dve rôzne premenné) a <b>použitie pred priradením</b> (NameError).</p><p>Keď Python hlási chybu, prečítaj si jej typ a číslo riadka. Hlásenie ti napovie, kde hľadať. Pamätaj aj, že premenná si drží vždy <b>poslednú priradenú hodnotu</b>.</p><p>Pri každom kúsku programu urči, čo je zle (alebo že je správny).</p></div><div>${TFIG.chyby4}</div></div>
-    ${ltfigs(TFIG.posledna)}
+    ${ltfigs(TFIG.posledna, NFG.hladaj)}
     ${VEDEL("Novšie verzie Pythonu sa pri chybe <b>NameError</b> snažia pomôcť a často navrhnú správne meno, napríklad <code>Did you mean: 'strana'?</code>")}
     <h3>Úloha: čo urobíš?</h3>${S.t.g_sit && !REVEAL() ? `<div class="checkbar">${S.t.g_sit.skip ? `<span class="score part">Úlohu si pred testom nevyriešil.</span>` : SUBMITTED}</div>` : S.t.g_sit ? `<div class="checkbar"><span class="score ${S.t.g_sit.score < 8 ? "part" : ""}">Správne: ${S.t.g_sit.score} z 8</span></div>` : ""}<div class="tool">${selBlock("px", PX_I, PX_O)}</div>` + nextBar(),
   test() { return head() + `<h2>Záverečný test</h2><p>Odpovedz na otázky. Keď budeš hotový, klikni na Zobraziť výsledok.</p><div class="task">${taskHTML("test")}</div>` + nextBar(); }

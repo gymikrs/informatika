@@ -701,6 +701,65 @@ function genHTML() { const G = S.mgen; return `<div class="calc"><label>Dátum<i
     <p class="muted" style="font-size:14px;margin:6px 0 0">Diakritika zmizne, medzery a zvláštne znaky nahradí podčiarkovník, dátum na začiatku zoradí súbory podľa času.</p>`; }
 function genInput(e) { const id = e.target.id; if (!["mgd", "mgp", "mgt", "mge"].includes(id)) return false; S.mgen[{ mgd: "d", mgp: "p", mgt: "t", mge: "e" }[id]] = e.target.value; save(); const o = document.getElementById("mgout"); if (o) o.textContent = genName(); return true; }
 
+/* ===== NOVÉ OBRÁZKY K TEÓRII (na celú šírku) ===== */
+const NFG = (() => {
+  const C = { ink: "#1A1530", mut: "#5E5877", ok: "#12805A", okS: "#E6F4EE", bad: "#C0392B", badS: "#FDECEA", amb: "#B07400", ambS: "#FFF6E0", blue: "#1E6FD9", blueS: "#E3EEFC", line: "#DAD6E6", bg: "#F6F5FA", A: "#6A3FD0", AS: "#E9E2FB" };
+  const FF = `font-family="Rubik,Segoe UI,Arial,sans-serif"`;
+  const esc = s => String(s).replace(/&(?!(amp|lt|gt|quot|#\d+);)/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.fs || 12}"${o.a ? ` text-anchor="${o.a}"` : ""} fill="${o.c || C.ink}" font-weight="${o.b ? 700 : 400}"${o.mono ? ` font-family="Consolas,Menlo,monospace" xml:space="preserve" style="white-space:pre"` : ""}${o.i ? ` font-style="italic"` : ""}>${esc(s)}</text>`;
+  const wrap = (s, n) => { const w = String(s).split(" "), L = []; let l = ""; w.forEach(x => { if ((l + " " + x).trim().length > n) { if (l.trim()) L.push(l.trim()); l = x; } else l += " " + x; }); if (l.trim()) L.push(l.trim()); return L; };
+  const TW = (x, y, s, n, o = {}) => wrap(s, n).map((t, i) => T(x, y + i * (o.lh || Math.round((o.fs || 12) * 1.4)), t, o)).join("");
+  const box = (x, y, w, h, f, s, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r == null ? 10 : r}" fill="${f}"${s ? ` stroke="${s}" stroke-width="1.5"` : ""}/>`;
+  const EM = (x, y, e, fs) => `<text x="${x}" y="${y}" font-size="${fs || 22}" text-anchor="middle">${e}</text>`;
+  let uid = 0;
+  const arrow = (x1, y1, x2, y2, c, anim) => { const id = "nfa" + (++uid); return `<defs><marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker></defs><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="2.5" marker-end="url(#${id})"/>${anim === false ? "" : `<circle r="4" fill="#F0B429"><animateMotion dur="1.6s" repeatCount="indefinite" path="M${x1} ${y1} L${x2} ${y2}"/></circle>`}`; };
+  const tone = k => ({ ok: [C.okS, C.ok], bad: [C.badS, C.bad], blue: [C.blueS, C.blue], amb: [C.ambS, C.amb], acc: [C.AS, C.A], plain: ["#fff", C.line], bg: [C.bg, C.line] })[k || "acc"];
+  /* --- bloky: každý vráti { h, svg: y => "" } --- */
+  const B = {
+    /* rad krabičiek so šípkami: [[emoji, názov, popis?], …] */
+    flow: (items, o = {}) => { const n = items.length, gap = 26, w = (412 - gap * (n - 1)) / n, nt = Math.floor(w / 7.2), ns = Math.floor(w / 6.3);
+      const TL = items.map(it => wrap(it[1], nt)), SL = items.map(it => it[2] ? wrap(it[2], ns) : []), mt = Math.max(...TL.map(x => x.length)), ms = Math.max(...SL.map(x => x.length));
+      const h = o.h || 44 + mt * 14 + ms * 13 + 6;
+      return { h: h + 8, svg: y => items.map((it, i) => { const x = 14 + i * (w + gap), [f, s] = tone(it[3] || (i === n - 1 && o.last ? o.last : o.tone)); const cx = x + w / 2;
+        return box(x, y, w, h, f, s, 10) + EM(cx, y + 30, it[0], 22) + TL[i].map((t, k) => T(cx, y + 50 + k * 14, t, { a: "middle", fs: 11.5, b: 1 })).join("") + SL[i].map((t, k) => T(cx, y + 50 + mt * 14 + 2 + k * 13, t, { a: "middle", fs: 10.5, c: C.mut })).join("") + (i < n - 1 ? arrow(x + w + 2, y + h / 2, x + w + gap - 2, y + h / 2, C.A) : ""); }).join("") }; },
+    /* očíslované kroky, postupne sa rozsvecujú: ["text", …] */
+    steps: (items, o = {}) => { const n = items.length, rh = 30, d = n * 1.2;
+      return { h: n * rh + 4, svg: y => items.map((t, i) => { const yy = y + i * rh; const kt = []; for (let j = 0; j < n; j++) kt.push(j === i ? 1 : 0.4);
+        return `<g>${box(14, yy, 412, rh - 5, C.AS, C.A, 8)}<circle cx="30" cy="${yy + 12.5}" r="9" fill="${C.A}"/>${T(30, yy + 17, i + 1, { a: "middle", fs: 11, b: 1, c: "#fff" })}${T(46, yy + 17, t, { fs: 11.5 })}<animate attributeName="opacity" values="${kt.join(";")};${kt[0]}" dur="${d}s" calcMode="discrete" repeatCount="indefinite"/></g>`; }).join("") }; },
+    /* porovnanie dvoch panelov: {t, e, l:[riadky], k:"bad"/"ok"/…} */
+    cmp: (L, R, o = {}) => { const rows = Math.max(L.l.length, R.l.length), h = o.h || ((L.e || R.e) ? 70 : 38) + rows * 17;
+      const pan = (x, P) => { const [f, s] = tone(P.k); return box(x, 0, 202, h, f, s, 10) + T(x + 101, 20, P.t, { a: "middle", fs: 12, b: 1, c: s === C.line ? C.ink : s }) + (P.e ? EM(x + 101, 50, P.e, 24) : "") + P.l.map((t, i) => T(x + 101, (P.e ? 76 : 44) + i * 17, t, { a: "middle", fs: 11, mono: P.mono })).join(""); };
+      return { h: h + 4, svg: y => `<g transform="translate(0 ${y})">${pan(14, L)}${pan(224, R)}</g>` }; },
+    /* mriežka kartičiek: [[emoji, názov, popis?, tón?], …], cols */
+    cards: (items, o = {}) => { const cols = o.cols || Math.min(items.length, 4), rows = Math.ceil(items.length / cols), gap = 8, w = (412 - gap * (cols - 1)) / cols;
+      const TL = items.map(it => wrap(it[1], Math.floor(w / 7))), mt = Math.max(...TL.map(x => x.length)), hs = items.some(x => x[2]), ch = o.ch || (40 + mt * 14 + (hs ? 14 : 0) + 4);
+      return { h: rows * (ch + gap), svg: y => items.map((it, i) => { const c = i % cols, r = Math.floor(i / cols), x = 14 + c * (w + gap), yy = y + r * (ch + gap), [f, s] = tone(it[3] || o.tone || "plain"), cx = x + w / 2;
+        return `<g>${box(x, yy, w, ch, f, s, 9)}${EM(cx, yy + 27, it[0], 20)}${TL[i].map((t, k) => T(cx, yy + 46 + k * 14, t, { a: "middle", fs: 11.5, b: 1 })).join("")}${it[2] ? T(cx, yy + 46 + mt * 14 + 2, it[2], { a: "middle", fs: 10.5, c: C.mut }) : ""}${o.still ? "" : `<animateTransform attributeName="transform" type="translate" values="0 0;0 -3;0 0" dur="2.4s" begin="${(i * 0.3).toFixed(1)}s" repeatCount="indefinite"/>`}</g>`; }).join("") }; },
+    /* kód v tmavom okne: ["riadok", …] ; riadok začínajúci # je komentár */
+    code: (lines, o = {}) => { const h = 22 + lines.length * 18;
+      return { h: h + 8, svg: y => `${box(14, y, 412, h, "#1E1B2E", null, 10)}<circle cx="28" cy="${y + 11}" r="3.5" fill="#FF5F57"/><circle cx="40" cy="${y + 11}" r="3.5" fill="#FEBC2E"/><circle cx="52" cy="${y + 11}" r="3.5" fill="#28C840"/>${o.title ? T(420, y + 15, o.title, { a: "end", fs: 10.5, c: "#B9B4D0" }) : ""}` + lines.map((t, i) => T(26, y + 34 + i * 18, t, { fs: 12, mono: 1, c: /^\s*#/.test(t) ? "#8FD19E" : /^>>>|^\$/.test(t) ? "#FFD479" : /^(Traceback|\w*Error)/.test(t) ? "#FF8A80" : "#F3F1FA" })).join("") + `<rect x="${26 + (lines[lines.length - 1].length) * 7.2}" y="${y + 22 + (lines.length - 1) * 18}" width="7" height="15" fill="#F3F1FA"><animate attributeName="opacity" values="1;0;1" dur="1s" repeatCount="indefinite"/></rect>` }; },
+    /* vodorovné pásiky: [[popis, hodnota 0..1, text], …] */
+    bars: (items, o = {}) => { const rh = 26;
+      return { h: items.length * rh + 4, svg: y => items.map((it, i) => { const yy = y + i * rh, W = 186 * it[1], c = it[3] ? tone(it[3])[1] : C.A;
+        return `${T(14, yy + 16, it[0], { fs: 11.5, b: 1 })}${box(150, yy + 3, 188, 18, C.bg, C.line, 5)}<rect x="151" y="${yy + 4}" width="${W.toFixed(1)}" height="16" rx="4" fill="${c}" opacity=".85"><animate attributeName="width" values="0;${W.toFixed(1)};${W.toFixed(1)}" keyTimes="0;.4;1" dur="4s" repeatCount="indefinite"/></rect>${T(426, yy + 16, it[2], { a: "end", fs: 11, b: 1, c: C.mut })}`; }).join("") }; },
+    /* poznámka v rámčeku; tón */
+    note: (t, k) => { const L = wrap(t, 66), [f, s] = tone(k || "bg"); return { h: 16 + L.length * 16 + 6, svg: y => box(14, y, 412, 12 + L.length * 16, f, null, 8) + L.map((x, i) => T(220, y + 22 + i * 16, x, { a: "middle", fs: 11.5, b: 1, c: k && k !== "bg" ? s : C.ink })).join("") }; },
+    /* riadky "kľúč → hodnota": [[vľavo, vpravo], …] */
+    pairs: (items, o = {}) => { const rh = 24;
+      return { h: items.length * rh + 4, svg: y => items.map((it, i) => { const yy = y + i * rh; return `${box(14, yy, 150, rh - 4, C.AS, C.A, 6)}${T(89, yy + 14, it[0], { a: "middle", fs: 11.5, b: 1, mono: o.mono })}${arrow(168, yy + 10, 196, yy + 10, C.mut, false)}${box(200, yy, 226, rh - 4, "#fff", C.line, 6)}${T(210, yy + 14, it[1], { fs: 11.5 })}`; }).join("") }; },
+    /* vlastné SVG s výškou */
+    raw: (h, f) => ({ h, svg: f }),
+    gap: h => ({ h, svg: () => "" })
+  };
+  const F = (title, blocks, cap) => { let y = 36, body = T(220, 22, title, { a: "middle", fs: 13, b: 1, c: C.A }); blocks.forEach(b => { body += b.svg(y); y += b.h + 4; }); const H = y + 4;
+    return `<figure class="tfig nfg"><svg viewBox="0 0 440 ${H}" role="img" aria-label="${esc(title)}" ${FF}>${body}</svg><figcaption>${cap}</figcaption></figure>`; };
+  return { C, T, TW, box, EM, arrow, B, F, wrap,
+priponapoz: F("Zobrazenie prípon", [B.cmp({ t: "prípony skryté", l: ["fotka", "fotka", "fotka"], k: "plain", mono: 1 }, { t: "prípony zobrazené", l: ["fotka.jpg", "fotka.png", "fotka.exe ⚠️"], k: "blue", mono: 1 }), B.note("Prieskumník › Zobraziť › Zobraziť › Prípony názvov súborov.")], "Zapnuté prípony ti hneď prezradia <b>typ súboru</b>."),
+  hladaj: F("Vyhľadávanie v Prieskumníkovi", [B.pairs([["*.pdf", "všetky súbory PDF"], ["foto??.jpg", "foto01.jpg, foto02.jpg …"], ["referat*", "všetko, čo začína referat"]], { mono: 1 })], "Zástupné znaky použiješ v <b>poli Hľadať</b> vpravo hore."),
+  vlastnosti: F("Veľkosť a veľkosť na disku", [B.cmp({ t: "Veľkosť", e: "📄", l: ["skutočné bajty", "v súbore"], k: "blue" }, { t: "Veľkosť na disku", e: "💽", l: ["celé klastre", "vždy trochu viac"], k: "acc" })], "Disk ukladá súbory po <b>klastroch</b>, preto zaberú trochu viac miesta."),
+/*FIGS*/
+  };
+})();
 const KEY = "subory-m21-v3-mk";
 /* ===== MILOSKO: nová karta alebo nové spustenie prehliadača = hodina od začiatku (ďalší žiak na tom istom počítači); obnovenie stránky (F5) odpovede nechá; pokračovať sa dá cez meno + triedu + PIN ===== */
 (() => { try { if (sessionStorage.getItem(KEY + ":live") !== "1") { [KEY, KEY + ":rn", "pt_seed:" + location.pathname].forEach(k => localStorage.removeItem(k)); sessionStorage.setItem(KEY + ":live", "1"); } } catch (e) {} })();
@@ -797,7 +856,7 @@ const VIEWS = {
       <p>Typ súboru vidíš v Prieskumníkovi v stĺpci <b>Typ</b>, ak máš zapnuté zobrazenie <i>Podrobnosti</i>.</p>
       ${VEDEL("Mnohé súbory prezradia svoj typ aj bez prípony. Na ich začiatku je „podpis“: každý súbor PNG začína bajtmi so slovom PNG a súbory ZIP písmenami PK podľa autora formátu Phila Katza.")}
     </div><div>${TFIG.asoc}${TFIG.dvojita}</div></div>
-    ${ltfigs(TFIG.textbin)}
+    ${ltfigs(TFIG.textbin, NFG.priponapoz)}
     <h3>Úloha 1: roztrieď prípony</h3><div class="task"><div class="ins">Klikni na kartičku a potom na kôš.</div>${taskHTML("tsort")}</div>
     <h3>Úloha 2: asociácie a prípony</h3><div class="task"><div class="ins">Pri každej zákazke naklikaj postup v správnom poradí.</div>${ptHTML("p_typ")}</div>` + nextBar(); },
   strom() { return head() + `<h2>Priečinky a cesty</h2>
@@ -815,7 +874,7 @@ const VIEWS = {
     <div class="theory tsplit"><div><p>Súbory spravujeme v <b>Prieskumníkovi</b> (Win + E). Základné operácie: <b>kopírovanie</b> (Ctrl + C, Ctrl + V, originál zostane), <b>presun</b> (Ctrl + X, Ctrl + V), <b>premenovanie</b> (F2), <b>odstránenie</b> (Delete, do Koša; Shift + Delete natrvalo) a <b>vytvorenie priečinka</b> (Ctrl + Shift + N).</p>
       <p>Pri ťahaní myšou v rámci jedného disku sa súbor <b>presúva</b>, na iný disk <b>kopíruje</b>. Pri <b>vyhľadávaní</b> pomáhajú zástupné znaky: <code>*</code> ľubovoľný počet znakov (<code>*.docx</code>), <code>?</code> jeden znak (<code>foto?.jpg</code>). <b>Vlastnosti</b> súboru otvoríš cez Alt + Enter.</p>
     </div><div>${TFIG.kopia}</div></div>
-    ${ltfigs(TFIG.zast, ...(S.t.p_op ? [TFIG.kos] : []))}
+    ${ltfigs(TFIG.zast, NFG.hladaj, ...(S.t.p_op ? [TFIG.kos] : []))}
     ${VEDEL("Kôš mal počítač Apple Macintosh už v roku 1984. Do Windows sa dostal až vo Windows 95. Súbory z USB kľúča však do Koša nejdú, mažú sa hneď.")}
     <h3>Úloha 1: uprac plochu</h3><p>Vytvor priečinky a presuň súbory tak, aby vznikla štruktúra: <b>Škola</b> (s podpriečinkami <b>Matematika</b> a <b>Informatika</b>), <b>Fotky</b>, <b>Hudba</b>.</p>
     <div class="task"><ul class="goals">${G(g.dirs, "Všetkých 5 priečinkov")}${G(g["skola/matematika"], "Matematika: zlomky, rovnice")}${G(g["skola/informatika"], "Informatika: python, prezentácia")}${G(g.fotky, "Fotky: 3 obrázky")}${G(g.hudba, "Hudba: 2 pesničky")}</ul>${S.t.upr && !REVEAL() ? `<div class="checkbar">${S.t.upr.skip ? `<span class="score part">Úlohu si pred testom nevyriešil.</span>` : SUBMITTED}</div>` : S.t.upr ? `<div class="checkbar"><span class="score ${S.t.upr.score < 5 ? "part" : ""}">Splnené: ${S.t.upr.score} z 5</span></div>` : ptSubT("upr", "úlohu")}</div>
@@ -1121,7 +1180,7 @@ VIEWS.detektiv = function () { return head() + `<h2>Súborový detektív</h2>
     <p>Disk ukladá údaje po blokoch, ktorým hovoríme <b>klastre</b>. Na bežnom disku NTFS má klaster <b>4 096 bajtov</b>. Súbor vždy zaberie celé klastre, preto je veľkosť na disku zaokrúhlená nahor. Aj súbor s jediným bajtom môže zabrať celých 4 096 bajtov.</p>
     <p>Detektív sa pozerá na <b>poslednú príponu</b>, typ a umiestnenie. Tak odhalí aj program, ktorý sa tvári ako dokument.</p>
   </div><div>${TFIG.cesta2}${TFIG.klaster}</div></div>
-  ${ltfigs(TFIG.postup)}
+  ${ltfigs(TFIG.postup, NFG.vlastnosti)}
   ${VEDEL("Veľmi malé súbory (približne do 700 bajtov) uloží systém NTFS priamo do svojej tabuľky súborov MFT. Vo Vlastnostiach potom uvidíš Veľkosť na disku 0 bajtov.")}
   <h3>Úloha 1: uprac priečinok Stiahnuté</h3><div class="task"><div class="ins">Klikni na kartičku a potom na priečinok.</div>${taskHTML("detsort")}</div>
   <h3>Úloha 2: súborový detektív</h3><div class="task"><div class="ins">Pri každej zákazke vypočítaj alebo nastav odpoveď.</div>${ptHTML("p_det")}</div>` + nextBar(); };

@@ -350,6 +350,67 @@ function typo(root) { if (!root) return; const W = document.createTreeWalker(roo
     if (t !== o) n.nodeValue = t; }); }
 
 const THEORY = {"rezimy": ["<b>Príkazový režim</b> (Shell): príkaz sa vykoná hneď po Enter, hodí sa na skúšanie.", "<b>Programovací režim</b> (editor): napíšeš celý program a spustíš ho klávesom <b>F5</b>.", "Po spustení sa príkazy vykonajú všetky, jeden po druhom zhora nadol.", "Pracuješ s tromi oknami: <b>editor</b>, okno <b>korytnačky</b> a <b>Shell</b> so správami a chybami.", "Program s korytnačkou musí vždy začínať riadkom <b>from turtle import *</b>."], "program": ["<b>Program</b> je postupnosť príkazov uložená v súbore s príponou <b>.py</b>.", "Nový program: <b>File → New File</b> (Ctrl + N).", "Uloženie: <b>File → Save</b> (Ctrl + S). Spustenie: <b>Run → Run Module</b> (F5).", "Otvorenie uloženého programu: <b>File → Open</b> (Ctrl + O).", "Hviezdičky v názve okna znamenajú neuložené zmeny."], "nazvy": ["Uloženie: Ctrl + S. Prvýkrát IDLE vypýta názov súboru.", "Otvorenie: pravým tlačidlom → <b>Edit with IDLE</b>, alebo File → Open.", "Názov programu má vystihovať, čo program robí.", "Na začiatok názvu daj číslo pracovného listu.", "Nepoužívaj mená modulov (napr. math.py), medzery ani diakritiku."], "pismena": ["Zložitejšie obrázky skladáme z <b>rovných čiar</b> a <b>otočení</b>.", "Korytnačka môže prejsť po tej istej čiare viackrát, napríklad späť príkazom <b>bk()</b>.", "Pred programovaním si obrázok načrtni na papier.", "Označ si začiatok, poradie čiar a ich dĺžky."], "cislice": ["Digitálna číslica sa skladá zo <b>7 segmentov</b>.", "Naša číslica je 50 široká a 100 vysoká.", "Kreslenie začni aj skonči v <b>ľavom dolnom rohu</b>.", "Vďaka tomu sa dajú číslice ľahko kresliť vedľa seba.", "Korytnačka smie ísť po tej istej čiare viackrát."]};
+/* ===== NOVÉ OBRÁZKY K TEÓRII (na celú šírku) ===== */
+const NFG = (() => {
+  const C = { ink: "#1A1530", mut: "#5E5877", ok: "#12805A", okS: "#E6F4EE", bad: "#C0392B", badS: "#FDECEA", amb: "#B07400", ambS: "#FFF6E0", blue: "#1E6FD9", blueS: "#E3EEFC", line: "#DAD6E6", bg: "#F6F5FA", A: "#1766C2", AS: "#DCE8F8" };
+  const FF = `font-family="Rubik,Segoe UI,Arial,sans-serif"`;
+  const esc = s => String(s).replace(/&(?!(amp|lt|gt|quot|#\d+);)/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.fs || 12}"${o.a ? ` text-anchor="${o.a}"` : ""} fill="${o.c || C.ink}" font-weight="${o.b ? 700 : 400}"${o.mono ? ` font-family="Consolas,Menlo,monospace" xml:space="preserve" style="white-space:pre"` : ""}${o.i ? ` font-style="italic"` : ""}>${esc(s)}</text>`;
+  const wrap = (s, n) => { const w = String(s).split(" "), L = []; let l = ""; w.forEach(x => { if ((l + " " + x).trim().length > n) { if (l.trim()) L.push(l.trim()); l = x; } else l += " " + x; }); if (l.trim()) L.push(l.trim()); return L; };
+  const TW = (x, y, s, n, o = {}) => wrap(s, n).map((t, i) => T(x, y + i * (o.lh || Math.round((o.fs || 12) * 1.4)), t, o)).join("");
+  const box = (x, y, w, h, f, s, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r == null ? 10 : r}" fill="${f}"${s ? ` stroke="${s}" stroke-width="1.5"` : ""}/>`;
+  const EM = (x, y, e, fs) => `<text x="${x}" y="${y}" font-size="${fs || 22}" text-anchor="middle">${e}</text>`;
+  let uid = 0;
+  const arrow = (x1, y1, x2, y2, c, anim) => { const id = "nfa" + (++uid); return `<defs><marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker></defs><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="2.5" marker-end="url(#${id})"/>${anim === false ? "" : `<circle r="4" fill="#F0B429"><animateMotion dur="1.6s" repeatCount="indefinite" path="M${x1} ${y1} L${x2} ${y2}"/></circle>`}`; };
+  const tone = k => ({ ok: [C.okS, C.ok], bad: [C.badS, C.bad], blue: [C.blueS, C.blue], amb: [C.ambS, C.amb], acc: [C.AS, C.A], plain: ["#fff", C.line], bg: [C.bg, C.line] })[k || "acc"];
+  /* --- bloky: každý vráti { h, svg: y => "" } --- */
+  const B = {
+    /* rad krabičiek so šípkami: [[emoji, názov, popis?], …] */
+    flow: (items, o = {}) => { const n = items.length, gap = 26, w = (412 - gap * (n - 1)) / n, nt = Math.floor(w / 7.2), ns = Math.floor(w / 6.3);
+      const TL = items.map(it => wrap(it[1], nt)), SL = items.map(it => it[2] ? wrap(it[2], ns) : []), mt = Math.max(...TL.map(x => x.length)), ms = Math.max(...SL.map(x => x.length));
+      const h = o.h || 44 + mt * 14 + ms * 13 + 6;
+      return { h: h + 8, svg: y => items.map((it, i) => { const x = 14 + i * (w + gap), [f, s] = tone(it[3] || (i === n - 1 && o.last ? o.last : o.tone)); const cx = x + w / 2;
+        return box(x, y, w, h, f, s, 10) + EM(cx, y + 30, it[0], 22) + TL[i].map((t, k) => T(cx, y + 50 + k * 14, t, { a: "middle", fs: 11.5, b: 1 })).join("") + SL[i].map((t, k) => T(cx, y + 50 + mt * 14 + 2 + k * 13, t, { a: "middle", fs: 10.5, c: C.mut })).join("") + (i < n - 1 ? arrow(x + w + 2, y + h / 2, x + w + gap - 2, y + h / 2, C.A) : ""); }).join("") }; },
+    /* očíslované kroky, postupne sa rozsvecujú: ["text", …] */
+    steps: (items, o = {}) => { const n = items.length, rh = 30, d = n * 1.2;
+      return { h: n * rh + 4, svg: y => items.map((t, i) => { const yy = y + i * rh; const kt = []; for (let j = 0; j < n; j++) kt.push(j === i ? 1 : 0.4);
+        return `<g>${box(14, yy, 412, rh - 5, C.AS, C.A, 8)}<circle cx="30" cy="${yy + 12.5}" r="9" fill="${C.A}"/>${T(30, yy + 17, i + 1, { a: "middle", fs: 11, b: 1, c: "#fff" })}${T(46, yy + 17, t, { fs: 11.5 })}<animate attributeName="opacity" values="${kt.join(";")};${kt[0]}" dur="${d}s" calcMode="discrete" repeatCount="indefinite"/></g>`; }).join("") }; },
+    /* porovnanie dvoch panelov: {t, e, l:[riadky], k:"bad"/"ok"/…} */
+    cmp: (L, R, o = {}) => { const rows = Math.max(L.l.length, R.l.length), h = o.h || ((L.e || R.e) ? 70 : 38) + rows * 17;
+      const pan = (x, P) => { const [f, s] = tone(P.k); return box(x, 0, 202, h, f, s, 10) + T(x + 101, 20, P.t, { a: "middle", fs: 12, b: 1, c: s === C.line ? C.ink : s }) + (P.e ? EM(x + 101, 50, P.e, 24) : "") + P.l.map((t, i) => T(x + 101, (P.e ? 76 : 44) + i * 17, t, { a: "middle", fs: 11, mono: P.mono })).join(""); };
+      return { h: h + 4, svg: y => `<g transform="translate(0 ${y})">${pan(14, L)}${pan(224, R)}</g>` }; },
+    /* mriežka kartičiek: [[emoji, názov, popis?, tón?], …], cols */
+    cards: (items, o = {}) => { const cols = o.cols || Math.min(items.length, 4), rows = Math.ceil(items.length / cols), gap = 8, w = (412 - gap * (cols - 1)) / cols;
+      const TL = items.map(it => wrap(it[1], Math.floor(w / 7))), mt = Math.max(...TL.map(x => x.length)), hs = items.some(x => x[2]), ch = o.ch || (40 + mt * 14 + (hs ? 14 : 0) + 4);
+      return { h: rows * (ch + gap), svg: y => items.map((it, i) => { const c = i % cols, r = Math.floor(i / cols), x = 14 + c * (w + gap), yy = y + r * (ch + gap), [f, s] = tone(it[3] || o.tone || "plain"), cx = x + w / 2;
+        return `<g>${box(x, yy, w, ch, f, s, 9)}${EM(cx, yy + 27, it[0], 20)}${TL[i].map((t, k) => T(cx, yy + 46 + k * 14, t, { a: "middle", fs: 11.5, b: 1 })).join("")}${it[2] ? T(cx, yy + 46 + mt * 14 + 2, it[2], { a: "middle", fs: 10.5, c: C.mut }) : ""}${o.still ? "" : `<animateTransform attributeName="transform" type="translate" values="0 0;0 -3;0 0" dur="2.4s" begin="${(i * 0.3).toFixed(1)}s" repeatCount="indefinite"/>`}</g>`; }).join("") }; },
+    /* kód v tmavom okne: ["riadok", …] ; riadok začínajúci # je komentár */
+    code: (lines, o = {}) => { const h = 22 + lines.length * 18;
+      return { h: h + 8, svg: y => `${box(14, y, 412, h, "#1E1B2E", null, 10)}<circle cx="28" cy="${y + 11}" r="3.5" fill="#FF5F57"/><circle cx="40" cy="${y + 11}" r="3.5" fill="#FEBC2E"/><circle cx="52" cy="${y + 11}" r="3.5" fill="#28C840"/>${o.title ? T(420, y + 15, o.title, { a: "end", fs: 10.5, c: "#B9B4D0" }) : ""}` + lines.map((t, i) => T(26, y + 34 + i * 18, t, { fs: 12, mono: 1, c: /^\s*#/.test(t) ? "#8FD19E" : /^>>>|^\$/.test(t) ? "#FFD479" : /^(Traceback|\w*Error)/.test(t) ? "#FF8A80" : "#F3F1FA" })).join("") + `<rect x="${26 + (lines[lines.length - 1].length) * 7.2}" y="${y + 22 + (lines.length - 1) * 18}" width="7" height="15" fill="#F3F1FA"><animate attributeName="opacity" values="1;0;1" dur="1s" repeatCount="indefinite"/></rect>` }; },
+    /* vodorovné pásiky: [[popis, hodnota 0..1, text], …] */
+    bars: (items, o = {}) => { const rh = 26;
+      return { h: items.length * rh + 4, svg: y => items.map((it, i) => { const yy = y + i * rh, W = 186 * it[1], c = it[3] ? tone(it[3])[1] : C.A;
+        return `${T(14, yy + 16, it[0], { fs: 11.5, b: 1 })}${box(150, yy + 3, 188, 18, C.bg, C.line, 5)}<rect x="151" y="${yy + 4}" width="${W.toFixed(1)}" height="16" rx="4" fill="${c}" opacity=".85"><animate attributeName="width" values="0;${W.toFixed(1)};${W.toFixed(1)}" keyTimes="0;.4;1" dur="4s" repeatCount="indefinite"/></rect>${T(426, yy + 16, it[2], { a: "end", fs: 11, b: 1, c: C.mut })}`; }).join("") }; },
+    /* poznámka v rámčeku; tón */
+    note: (t, k) => { const L = wrap(t, 66), [f, s] = tone(k || "bg"); return { h: 16 + L.length * 16 + 6, svg: y => box(14, y, 412, 12 + L.length * 16, f, null, 8) + L.map((x, i) => T(220, y + 22 + i * 16, x, { a: "middle", fs: 11.5, b: 1, c: k && k !== "bg" ? s : C.ink })).join("") }; },
+    /* riadky "kľúč → hodnota": [[vľavo, vpravo], …] */
+    pairs: (items, o = {}) => { const rh = 24;
+      return { h: items.length * rh + 4, svg: y => items.map((it, i) => { const yy = y + i * rh; return `${box(14, yy, 150, rh - 4, C.AS, C.A, 6)}${T(89, yy + 14, it[0], { a: "middle", fs: 11.5, b: 1, mono: o.mono })}${arrow(168, yy + 10, 196, yy + 10, C.mut, false)}${box(200, yy, 226, rh - 4, "#fff", C.line, 6)}${T(210, yy + 14, it[1], { fs: 11.5 })}`; }).join("") }; },
+    /* vlastné SVG s výškou */
+    raw: (h, f) => ({ h, svg: f }),
+    gap: h => ({ h, svg: () => "" })
+  };
+  const F = (title, blocks, cap) => { let y = 36, body = T(220, 22, title, { a: "middle", fs: 13, b: 1, c: C.A }); blocks.forEach(b => { body += b.svg(y); y += b.h + 4; }); const H = y + 4;
+    return `<figure class="tfig nfg"><svg viewBox="0 0 440 ${H}" role="img" aria-label="${esc(title)}" ${FF}>${body}</svg><figcaption>${cap}</figcaption></figure>`; };
+  return { C, T, TW, box, EM, arrow, B, F, wrap,
+dvarezimy: F("Shell, alebo editor?", [B.cmp({ t: "⌨️ Shell", l: [">>> príkaz", "vykoná sa hneď", "na skúšanie"], k: "blue", mono: 0 }, { t: "📝 editor", l: ["celý program", "uložíš do .py", "spustíš F5"], k: "acc" })], "<b>Shell</b> na skúšanie, <b>editor</b> na programy, ktoré si chceš uložiť."),
+  hlavicka: F("Každý program začína rovnako", [B.code(["from turtle import *", "", "fd(100)", "rt(90)"], { title: "stvorec.py" })], "Prvý riadok <b>import</b> načíta korytnačku, bez neho by príkazy nefungovali."),
+  nazvy: F("Dobré a zlé názvy súborov", [B.cmp({ t: "✅ dobre", l: ["pl3_stvorec.py", "pismeno_E.py"], k: "ok", mono: 1 }, { t: "❌ zle", l: ["turtle.py", "môj program.py"], k: "bad", mono: 1 })], "Program nepomenúvaj ako <b>modul</b> a nepoužívaj medzery ani diakritiku."),
+  spat: F("Po tej istej čiare späť", [B.code(["fd(100)    # hore", "bk(50)     # späť do stredu", "rt(90)", "fd(40)     # vodorovná čiara"], { title: "písmeno" })], "Príkaz <b>bk</b> vráti korytnačku po nakreslenej čiare bez novej stopy navyše."),
+  sedem: F("7 segmentov digitálnej číslice", [B.raw(130, y => { const X = 180, Y = y + 8, w = 60, h = 52; const seg = [[X, Y, X + w, Y], [X + w, Y, X + w, Y + h], [X + w, Y + h, X + w, Y + 2 * h], [X, Y + 2 * h, X + w, Y + 2 * h], [X, Y + h, X, Y + 2 * h], [X, Y, X, Y + h], [X, Y + h, X + w, Y + h]]; return seg.map((s, i) => `<line x1="${s[0]}" y1="${s[1]}" x2="${s[2]}" y2="${s[3]}" stroke="${C.A}" stroke-width="8" stroke-linecap="round"><animate attributeName="opacity" values="1;.15;1" dur="3.5s" begin="${(i * .5).toFixed(1)}s" repeatCount="indefinite"/></line>` + T((s[0] + s[2]) / 2 + (s[0] === s[2] ? (s[0] === X ? -14 : 14) : 0), (s[1] + s[3]) / 2 + (s[1] === s[3] ? -8 : 4), "abcdefg"[i], { a: "middle", fs: 11, b: 1, c: C.mut })).join("") + T(330, y + 60, "číslica = zapnuté", { fs: 11, b: 1 }) + T(330, y + 76, "segmenty", { fs: 11, b: 1 }); })], "Každá číslica sa dá poskladať zo <b>siedmich</b> úsečiek."),
+/*FIGS*/
+  };
+})();
 const KEY = "python-k23-v3-mk";
 /* ===== MILOSKO: nová karta alebo nové spustenie prehliadača = hodina od začiatku (ďalší žiak na tom istom počítači); obnovenie stránky (F5) odpovede nechá; pokračovať sa dá cez meno + triedu + PIN ===== */
 (() => { try { if (sessionStorage.getItem(KEY + ":live") !== "1") { [KEY, KEY + ":rn", "pt_seed:" + location.pathname].forEach(k => localStorage.removeItem(k)); sessionStorage.setItem(KEY + ":live", "1"); } } catch (e) {} })();
@@ -685,7 +746,7 @@ const VIEWS = {
       <div class="box v" style="margin:0"><p><b>📝 Programovací režim</b> (editor)<br>Napíšeš celý program, uložíš ho a spustíš klávesom <b>F5</b>. Príkazy sa vykonajú <b>všetky naraz</b>, až po spustení.</p><div class="code" style="font-family:var(--mono);background:#0F1A2E;color:#DCE7FF;border-radius:10px;padding:8px 12px;white-space:pre">from turtle import *\nfd(100)\nrt(90)</div></div></div>
     <p>V programovacom režime pracuješ s <b>tromi oknami</b>: editor s programom, okno s korytnačkou a Shell, kde Python píše správy a chyby.</p>
     </div><div>${TFIG.okna}</div></div>
-    ${ltfigs(TFIG.poradie, ...(S.t.rq ? [TFIG.restart] : []))}
+    ${ltfigs(TFIG.poradie, NFG.dvarezimy, ...(S.t.rq ? [TFIG.restart] : []))}
     ${VEDEL("Okno Shell sa odborne volá aj <b>REPL</b>, z anglického Read, Eval, Print, Loop: prečítaj príkaz, vyhodnoť ho, vypíš výsledok a opakuj.")}
     <h3>Úloha 1: ktorý režim?</h3><div class="task"><div class="ins">Klikni na kartičku a potom na kôš.</div>${taskHTML("rsort")}</div>
     <h3>Úloha 2: otázky</h3><div class="task">${taskHTML("rq")}</div>` + nextBar();
@@ -702,7 +763,7 @@ const VIEWS = {
         <tr><td>Ctrl + O</td><td>otvoriť uložený</td><td>File → Open</td></tr></tbody></table>
       <p>Program musí začínať riadkom <code>from turtle import *</code>.</p>
     </div><div>${TFIG.editor}</div></div>
-    ${ltfigs(TFIG.klavesy)}
+    ${ltfigs(TFIG.klavesy, NFG.hlavicka)}
     ${VEDEL("Veľké programy majú obrovské množstvo riadkov. Operačný systém Windows obsahuje desiatky miliónov riadkov kódu, na ktorých pracovali tisíce programátorov.")}
     <h3>Vyskúšaj: prvý program</h3>
     <p>Vyskúšaj celý postup ako v skutočnom IDLE. Menu <b>File</b> a <b>Run</b> fungujú. Ctrl + S uloží program a F5 ho spustí, keď píšeš v editore.</p>
@@ -724,7 +785,7 @@ const VIEWS = {
         <tr><td>nikdy nie mená modulov: <code>turtle</code>, <code>random</code>, <code>math</code></td></tr>
         <tr><td>bez medzier a diakritiky</td></tr></tbody></table>
     </div><div>${TFIG.priecinok}</div></div>
-    ${ltfigs(TFIG.modul)}
+    ${ltfigs(TFIG.modul, NFG.nazvy)}
     ${VEDEL("Okrem prípony <b>.py</b> existuje aj <b>.pyw</b>. Program s touto príponou sa vo Windows spustí bez čierneho okna konzoly, čo sa hodí pre programy s vlastným oknom.")}
     <h3>Úloha: dobrý, alebo zlý názov?</h3><div class="task"><div class="ins">Klikni na kartičku a potom na kôš.</div>${taskHTML("nsort")}</div>
     <h3>Úloha 2: poskladaj názov súboru</h3><div class="task"><div class="ins">Klikaj na dieliky v správnom poradí. Dielik vrátiš kliknutím naň.</div>${taskHTML("nbuild")}</div>` + nextBar();
@@ -739,7 +800,7 @@ const VIEWS = {
       <p>Korytnačka smie prejsť po tej istej čiare aj <b>viackrát</b>, napríklad späť príkazom <code>bk()</code>. Tak sa dostane na miesto, odkiaľ pokračuje ďalšia čiara.</p>
       <p>Pred písaním programu si písmeno načrtni: kde začneš, v akom poradí pôjdeš a aké dlhé sú čiary.</p>
     </div><div>${TFIG.pismenoT}</div></div>
-    ${ltfigs(TFIG.plan)}
+    ${ltfigs(TFIG.plan, NFG.spat)}
     ${VEDEL("Aj písma v počítači sú uložené ako čiary a krivky, nie ako obrázky z bodov. Preto sa písmená v textovom editore dajú zväčšiť na ľubovoľnú veľkosť a ostanú ostré. Takým písmam hovoríme <b>vektorové</b>.")}
     <h3>Úloha: písmená</h3>
     <p>Úloha z pracovného listu: nakresli písmená <b>L, E, H</b>. Každé písmeno je samostatný program. Korytnačka začína na <b>zelenej bodke</b> a pozerá sa doprava. Na konci nemusí stáť na zelenej bodke. Po napísaní programu stlač <b>Run Module</b>. Keď je písmeno hotové, klikni na <b>📤 Odovzdať</b> a hore sa prepni na ďalšie. Odovzdať môžeš aj znova, platí posledné odovzdanie.</p>
@@ -757,7 +818,7 @@ const VIEWS = {
       <p>Pravidlo z pracovného listu: číslicu začni kresliť v <b>ľavom dolnom rohu</b> (zelená bodka) a na konci vráť korytnačku späť do ľavého dolného rohu. Nevadí, ak korytnačka ide viackrát po tej istej čiare.</p>
       <p>Vďaka tomuto pravidlu sa dajú číslice ľahko kresliť <b>vedľa seba</b>.</p>
     </div><div>${TFIG.segment}</div></div>
-    ${ltfigs(TFIG.vedla)}
+    ${ltfigs(TFIG.vedla, NFG.sedem)}
     ${VEDEL("Sedemsegmentový displej nájdeš na mikrovlnke, budíku aj na čerpacej stanici. Sedem segmentov sa dá rozsvietiť 2<sup>7</sup> = 128 rôznymi spôsobmi, číslic je však iba 10.")}
     <h3>Rozsvieť segmenty</h3><p>Klikaj na segmenty displeja a skús zložiť rôzne číslice. Neboduje sa.</p><div id="segbox">${segHTML()}</div>
     <h3>Úloha: digitálne číslice</h3>
