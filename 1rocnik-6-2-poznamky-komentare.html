@@ -392,6 +392,65 @@ const STYN = { n: "Normálny", t: "Názov", h1: "Nadpis 1", h2: "Nadpis 2", h3: 
 function wNums(ps) { const c = [0, 0, 0]; return ps.map(p => { const L = { h1: 1, h2: 2, h3: 3 }[p.s]; if (!L) return ""; c[L - 1]++; for (let i = L; i < 3; i++) c[i] = 0; return c.slice(0, L).join(".") + (L === 1 ? "" : ""); }); }
 function wRibbon(tabs, on, inner) { return `<div class="wrib"><div class="wtabs">${tabs.map(t => `<span class="${t === on ? "on" : ""}">${t}</span>`).join("")}</div><div class="wgrp">${inner}</div></div>`; }
 
+/* ===== NOVÉ OBRÁZKY K TEÓRII (na celú šírku) ===== */
+const NFG = (() => {
+  const C = { ink: "#1A1530", mut: "#5E5877", ok: "#12805A", okS: "#E6F4EE", bad: "#C0392B", badS: "#FDECEA", amb: "#B07400", ambS: "#FFF6E0", blue: "#1E6FD9", blueS: "#E3EEFC", line: "#DAD6E6", bg: "#F6F5FA", A: "#6A3FD0", AS: "#E9E2FB" };
+  const FF = `font-family="Rubik,Segoe UI,Arial,sans-serif"`;
+  const esc = s => String(s).replace(/&(?!(amp|lt|gt|quot|#\d+);)/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.fs || 12}"${o.a ? ` text-anchor="${o.a}"` : ""} fill="${o.c || C.ink}" font-weight="${o.b ? 700 : 400}"${o.mono ? ` font-family="Consolas,Menlo,monospace" xml:space="preserve" style="white-space:pre"` : ""}${o.i ? ` font-style="italic"` : ""}>${esc(s)}</text>`;
+  const wrap = (s, n) => { const w = String(s).split(" "), L = []; let l = ""; w.forEach(x => { if ((l + " " + x).trim().length > n) { if (l.trim()) L.push(l.trim()); l = x; } else l += " " + x; }); if (l.trim()) L.push(l.trim()); return L; };
+  const TW = (x, y, s, n, o = {}) => wrap(s, n).map((t, i) => T(x, y + i * (o.lh || Math.round((o.fs || 12) * 1.4)), t, o)).join("");
+  const box = (x, y, w, h, f, s, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r == null ? 10 : r}" fill="${f}"${s ? ` stroke="${s}" stroke-width="1.5"` : ""}/>`;
+  const EM = (x, y, e, fs) => `<text x="${x}" y="${y}" font-size="${fs || 22}" text-anchor="middle">${e}</text>`;
+  let uid = 0;
+  const arrow = (x1, y1, x2, y2, c, anim) => { const id = "nfa" + (++uid); return `<defs><marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker></defs><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="2.5" marker-end="url(#${id})"/>${anim === false ? "" : `<circle r="4" fill="#F0B429"><animateMotion dur="1.6s" repeatCount="indefinite" path="M${x1} ${y1} L${x2} ${y2}"/></circle>`}`; };
+  const tone = k => ({ ok: [C.okS, C.ok], bad: [C.badS, C.bad], blue: [C.blueS, C.blue], amb: [C.ambS, C.amb], acc: [C.AS, C.A], plain: ["#fff", C.line], bg: [C.bg, C.line] })[k || "acc"];
+  /* --- bloky: každý vráti { h, svg: y => "" } --- */
+  const B = {
+    /* rad krabičiek so šípkami: [[emoji, názov, popis?], …] */
+    flow: (items, o = {}) => { const n = items.length, gap = n > 4 ? 20 : 26, w = (412 - gap * (n - 1)) / n, fs = n > 4 ? 10.5 : 11.5, nt = Math.floor(w / (fs * .62)), ns = Math.floor(w / 6.3);
+      const TL = items.map(it => wrap(it[1], nt)), SL = items.map(it => it[2] ? wrap(it[2], ns) : []), mt = Math.max(...TL.map(x => x.length)), ms = Math.max(...SL.map(x => x.length));
+      const h = o.h || 44 + mt * 14 + ms * 13 + 6;
+      return { h: h + 8, svg: y => items.map((it, i) => { const x = 14 + i * (w + gap), [f, s] = tone(it[3] || (i === n - 1 && o.last ? o.last : o.tone)); const cx = x + w / 2;
+        return box(x, y, w, h, f, s, 10) + EM(cx, y + 30, it[0], 22) + TL[i].map((t, k) => T(cx, y + 50 + k * 14, t, { a: "middle", fs, b: 1 })).join("") + SL[i].map((t, k) => T(cx, y + 50 + mt * 14 + 2 + k * 13, t, { a: "middle", fs: 10.5, c: C.mut })).join("") + (i < n - 1 ? arrow(x + w + 2, y + h / 2, x + w + gap - 2, y + h / 2, C.A) : ""); }).join("") }; },
+    /* očíslované kroky, postupne sa rozsvecujú: ["text", …] */
+    steps: (items, o = {}) => { const n = items.length, rh = 30, d = n * 1.2;
+      return { h: n * rh + 4, svg: y => items.map((t, i) => { const yy = y + i * rh; const kt = []; for (let j = 0; j < n; j++) kt.push(j === i ? 1 : 0.4);
+        return `<g>${box(14, yy, 412, rh - 5, C.AS, C.A, 8)}<circle cx="30" cy="${yy + 12.5}" r="9" fill="${C.A}"/>${T(30, yy + 17, i + 1, { a: "middle", fs: 11, b: 1, c: "#fff" })}${T(46, yy + 17, t, { fs: 11.5 })}<animate attributeName="opacity" values="${kt.join(";")};${kt[0]}" dur="${d}s" calcMode="discrete" repeatCount="indefinite"/></g>`; }).join("") }; },
+    /* porovnanie dvoch panelov: {t, e, l:[riadky], k:"bad"/"ok"/…} */
+    cmp: (L, R, o = {}) => { const rows = Math.max(L.l.length, R.l.length), h = o.h || ((L.e || R.e) ? 70 : 38) + rows * 17;
+      const pan = (x, P) => { const [f, s] = tone(P.k); return box(x, 0, 202, h, f, s, 10) + T(x + 101, 20, P.t, { a: "middle", fs: 12, b: 1, c: s === C.line ? C.ink : s }) + (P.e ? EM(x + 101, 50, P.e, 24) : "") + P.l.map((t, i) => T(x + 101, (P.e ? 76 : 44) + i * 17, t, { a: "middle", fs: 11, mono: P.mono })).join(""); };
+      return { h: h + 4, svg: y => `<g transform="translate(0 ${y})">${pan(14, L)}${pan(224, R)}</g>` }; },
+    /* mriežka kartičiek: [[emoji, názov, popis?, tón?], …], cols */
+    cards: (items, o = {}) => { const cols = o.cols || Math.min(items.length, 4), rows = Math.ceil(items.length / cols), gap = 8, w = (412 - gap * (cols - 1)) / cols;
+      const TL = items.map(it => wrap(it[1], Math.floor(w / 7))), mt = Math.max(...TL.map(x => x.length)), hs = items.some(x => x[2]), ch = o.ch || (40 + mt * 14 + (hs ? 14 : 0) + 4);
+      return { h: rows * (ch + gap), svg: y => items.map((it, i) => { const c = i % cols, r = Math.floor(i / cols), x = 14 + c * (w + gap), yy = y + r * (ch + gap), [f, s] = tone(it[3] || o.tone || "plain"), cx = x + w / 2;
+        return `<g>${box(x, yy, w, ch, f, s, 9)}${EM(cx, yy + 27, it[0], 20)}${TL[i].map((t, k) => T(cx, yy + 46 + k * 14, t, { a: "middle", fs: 11.5, b: 1 })).join("")}${it[2] ? T(cx, yy + 46 + mt * 14 + 2, it[2], { a: "middle", fs: 10.5, c: C.mut }) : ""}${o.still ? "" : `<animateTransform attributeName="transform" type="translate" values="0 0;0 -3;0 0" dur="2.4s" begin="${(i * 0.3).toFixed(1)}s" repeatCount="indefinite"/>`}</g>`; }).join("") }; },
+    /* kód v tmavom okne: ["riadok", …] ; riadok začínajúci # je komentár */
+    code: (lines, o = {}) => { const h = 22 + lines.length * 18;
+      return { h: h + 8, svg: y => `${box(14, y, 412, h, "#1E1B2E", null, 10)}<circle cx="28" cy="${y + 11}" r="3.5" fill="#FF5F57"/><circle cx="40" cy="${y + 11}" r="3.5" fill="#FEBC2E"/><circle cx="52" cy="${y + 11}" r="3.5" fill="#28C840"/>${o.title ? T(420, y + 15, o.title, { a: "end", fs: 10.5, c: "#B9B4D0" }) : ""}` + lines.map((t, i) => T(26, y + 34 + i * 18, t, { fs: 12, mono: 1, c: /^\s*#/.test(t) ? "#8FD19E" : /^>>>|^\$/.test(t) ? "#FFD479" : /^(Traceback|\w*Error)/.test(t) ? "#FF8A80" : "#F3F1FA" })).join("") + `<rect x="${26 + (lines[lines.length - 1].length) * 7.2}" y="${y + 22 + (lines.length - 1) * 18}" width="7" height="15" fill="#F3F1FA"><animate attributeName="opacity" values="1;0;1" dur="1s" repeatCount="indefinite"/></rect>` }; },
+    /* vodorovné pásiky: [[popis, hodnota 0..1, text], …] */
+    bars: (items, o = {}) => { const rh = 26;
+      return { h: items.length * rh + 4, svg: y => items.map((it, i) => { const yy = y + i * rh, W = 186 * it[1], c = it[3] ? tone(it[3])[1] : C.A;
+        return `${T(14, yy + 16, it[0], { fs: 11.5, b: 1 })}${box(150, yy + 3, 188, 18, C.bg, C.line, 5)}<rect x="151" y="${yy + 4}" width="${W.toFixed(1)}" height="16" rx="4" fill="${c}" opacity=".85"><animate attributeName="width" values="0;${W.toFixed(1)};${W.toFixed(1)}" keyTimes="0;.4;1" dur="4s" repeatCount="indefinite"/></rect>${T(426, yy + 16, it[2], { a: "end", fs: 11, b: 1, c: C.mut })}`; }).join("") }; },
+    /* poznámka v rámčeku; tón */
+    note: (t, k) => { const L = wrap(t, 66), [f, s] = tone(k || "bg"); return { h: 16 + L.length * 16 + 6, svg: y => box(14, y, 412, 12 + L.length * 16, f, null, 8) + L.map((x, i) => T(220, y + 22 + i * 16, x, { a: "middle", fs: 11.5, b: 1, c: k && k !== "bg" ? s : C.ink })).join("") }; },
+    /* riadky "kľúč → hodnota": [[vľavo, vpravo], …] */
+    pairs: (items, o = {}) => { const rh = 24;
+      return { h: items.length * rh + 4, svg: y => items.map((it, i) => { const yy = y + i * rh; return `${box(14, yy, 150, rh - 4, C.AS, C.A, 6)}${T(89, yy + 14, it[0], { a: "middle", fs: 11.5, b: 1, mono: o.mono })}${arrow(168, yy + 10, 196, yy + 10, C.mut, false)}${box(200, yy, 226, rh - 4, "#fff", C.line, 6)}${T(210, yy + 14, it[1], { fs: 11.5 })}`; }).join("") }; },
+    /* vlastné SVG s výškou */
+    raw: (h, f) => ({ h, svg: f }),
+    gap: h => ({ h, svg: () => "" })
+  };
+  const F = (title, blocks, cap) => { let y = 36, body = T(220, 22, title, { a: "middle", fs: 13, b: 1, c: C.A }); blocks.forEach(b => { body += b.svg(y); y += b.h + 4; }); const H = y + 4;
+    return `<figure class="tfig nfg"><svg viewBox="0 0 440 ${H}" role="img" aria-label="${esc(title)}" ${FF}>${body}</svg><figcaption>${cap}</figcaption></figure>`; };
+  return { C, T, TW, box, EM, arrow, B, F, wrap,
+ciara: F("Poznámka pod čiarou", [B.raw(120, y => box(120, y, 200, 116, "#fff", C.line, 4) + [0, 1, 2, 3].map(k => `<rect x="134" y="${y + 12 + k * 13}" width="${k === 1 ? 120 : 170}" height="5" rx="2" fill="${C.line}"/>`).join("") + T(256, y + 32, "¹", { fs: 13, b: 1, c: C.A }) + `<line x1="134" y1="${y + 84}" x2="200" y2="${y + 84}" stroke="${C.mut}"/>` + T(134, y + 100, "¹ vysvetlenie alebo zdroj", { fs: 10.5, c: C.A }))], "Číslo v texte odkazuje na <b>poznámku</b> na spodku strany."),
+  citacia: F("Čo obsahuje citácia", [B.cards([["✍️", "autor"], ["📘", "názov"], ["📅", "rok"], ["🌐", "odkaz / vydavateľ"]])], "Zdroj uvedieš tak, aby ho čitateľ <b>našiel</b>."),
+  revizia: F("Sledovanie zmien", [B.cmp({ t: "návrh zmeny", l: ["pridané podčiarknuté", "zmazané prečiarknuté"], k: "amb" }, { t: "rozhodnutie", l: ["✅ Prijať", "❌ Odmietnuť"], k: "ok" })], "Autor každú zmenu <b>prijme</b> alebo <b>odmietne</b>."),
+/*FIGS*/
+  };
+})();
 const KEY = "poznamky-n62-v2-mk";
 /* ===== MILOSKO: nová karta alebo nové spustenie prehliadača = hodina od začiatku (ďalší žiak na tom istom počítači); obnovenie stránky (F5) odpovede nechá; pokračovať sa dá cez meno + triedu + PIN ===== */
 (() => { try { if (sessionStorage.getItem(KEY + ":live") !== "1") { [KEY, KEY + ":rn", "pt_seed:" + location.pathname].forEach(k => localStorage.removeItem(k)); sessionStorage.setItem(KEY + ":live", "1"); } } catch (e) {} })();
@@ -587,7 +646,7 @@ const TASKS = {
 const VIEWS = {
   poznamky: () => head() + `<h2>Poznámky pod čiarou a vysvetlivky</h2>
     <div class="theory tsplit"><div><p><b>Poznámka pod čiarou</b> doplní text bez toho, aby rušila čítanie: vysvetlí pojem, uvedie zdroj alebo zaujímavosť. Do textu sa vloží malé horné číslo a text poznámky je <b>dole na tej istej strane</b> pod krátkou čiarou. <b>Vysvetlivka</b> (endnote) funguje rovnako, ale texty sú spolu <b>na konci dokumentu</b> a číslujú sa i, ii, iii.</p><p>Vkladáš ich na karte <b>Referencie</b>: Vložiť poznámku pod čiarou (<b>Ctrl + Alt + F</b>) a Vložiť vysvetlivku (<b>Ctrl + Alt + D</b>). Čísla dopĺňa Word <b>automaticky</b>: keď vložíš alebo vymažeš poznámku, ostatné sa prečíslujú. Poznámku vymažeš tak, že vymažeš jej číslo v texte.</p></div><div>${TF2.tri}</div></div>
-    ${ltfigs(TF2.cisla)}
+    ${ltfigs(TF2.cisla, NFG.ciara)}
     ${VEDEL("Prvé poznámky pod čiarou písali mnísi do okrajov rukopisov už v stredoveku.")}
     <h3>Úloha 1: kam to patrí?</h3><div class="task"><div class="ins">Klikni na kartičku a potom na kôš.</div>${taskHTML("fnsort")}</div>
     <h3>Úloha: poznámky pod čiarou</h3><div class="task"><div class="ins">Pri každej zákazke naklikaj postup alebo poskladaj skratku.</div>${ptHTML("p_fn")}</div>` + nextBar(),
@@ -596,13 +655,13 @@ const VIEWS = {
     <div class="task" id="fngoals">${goalsHTML(fnGoals(), "g_fn")}</div><div id="fndoc">${ptWrap("g_fn", docHTML())}</div>${ptSubT("g_fn", "úlohu", "Najprv úlohu vyrieš.")}` + nextBar(),
   citacie: () => head() + `<h2>Citácie a zdroje</h2>
     <div class="theory tsplit"><div><p>Keď použiješ cudzie myšlienky, údaje alebo citát, musíš uviesť <b>zdroj</b>. Inak ide o <b>plagiát</b>. Zdroj uvedieš v poznámke pod čiarou alebo v texte a všetky zdroje spolu v <b>zozname použitej literatúry</b> na konci práce. Na Slovensku sa používa norma <b>STN ISO 690</b>. Citácia knihy:</p><p class="big" style="font-size:16px;text-align:center">PRIEZVISKO, Meno. <i>Názov knihy</i>. Vydanie. Miesto vydania: Vydavateľ, rok. ISBN.</p><p>Word to vie čiastočne za teba: <b>Referencie → Vložiť citáciu</b> a <b>Bibliografia</b> vytvorí zoznam literatúry automaticky.</p></div><div>${TF2.cit}</div></div>
-    ${ltfigs(TF2.zdroj)}
+    ${ltfigs(TF2.zdroj, NFG.citacia)}
     ${VEDEL("Bibliografiu vie Word zoradiť a naformátovať sám, ak zdroje zadáš cez Vložiť citáciu.")}
     <h3>Úloha 1: poskladaj citáciu knihy v správnom poradí</h3><div class="task">${taskHTML("cit")}</div>
     <h3>Úloha 2: zdroje</h3><div class="task"><div class="ins">Pri každej zákazke zaškrtni alebo nastav správnu odpoveď.</div>${ptHTML("p_cit")}</div>` + nextBar(),
   revizia: () => head() + `<h2>Komentáre a sledovanie zmien</h2>
     <div class="theory tsplit"><div><p>Keď na dokumente pracuje viac ľudí, používa sa karta <b>Revízia</b>:</p><ul><li><b>Komentár</b> (Nový komentár, Ctrl + Alt + M) je poznámka na okraji k označenému textu. Text nemení. Na komentár sa dá <b>odpovedať</b> a po vybavení ho <b>vyriešiť</b>.</li><li><b>Sledovať zmeny</b>: keď je zapnuté, Word zaznamená každú úpravu. Vložený text je <b>podčiarknutý</b>, zmazaný <b>prečiarknutý</b> a farebný. Autor potom každú zmenu <b>prijme</b> alebo <b>odmietne</b>.</li></ul><p>Rovnako funguje revízia aj v Google Dokumentoch (Režim navrhovania).</p></div><div>${TF2.zmeny}</div></div>
-    ${ltfigs(TF2.kom)}
+    ${ltfigs(TF2.kom, NFG.revizia)}
     <div class="task"><p style="margin:0 0 6px"><b>Zadanie:</b> učiteľka opravila tvoj odsek o jaskyni Domica so zapnutým sledovaním zmien. Niektoré zmeny sú správne, niektoré nie (jednu urobil spolužiak). Klikni na farebný text a zmenu prijmi alebo odmietni. Potom odpovedz na komentár a komentáre vyrieš.</p><div id="rvgoals">${goalsHTML(rvGoals(), "g_rv")}</div></div><div id="rvdoc">${ptWrap("g_rv", rvHTML())}</div>${ptSubT("g_rv", "úlohu", "Najprv úlohu vyrieš.")}
     <h3>Úloha 2: revízia dokumentu</h3><div class="task"><div class="ins">Pri každej zákazke naklikaj postup v správnom poradí.</div>${ptHTML("p_rq")}</div>` + nextBar(),
   precvic: () => head() + `<h2>Precvičovanie: aký nástroj?</h2>

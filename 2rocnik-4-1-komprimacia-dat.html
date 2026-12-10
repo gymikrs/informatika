@@ -399,6 +399,67 @@ function selInput(e) { const t = e.target; if (t.dataset && t.dataset.sel) { if 
 function goalsHTML(list, gid) { const n = list.filter(g => g[0]).length, T = TASKS[gid]; return `<ul class="goals">${list.map(([ok, t]) => `<li>• ${t}</li>`).join("")}</ul>${!S.t[gid] ? ptSubT(gid, "úlohu") : S.t[gid] && !REVEAL() ? `<div class="checkbar">${S.t[gid].skip ? `<span class="score part">Úlohu si pred testom nevyriešil.</span>` : SUBMITTED}</div>` : S.t[gid] ? `<div class="checkbar"><span class="score ${S.t[gid].score < T.max ? "part" : ""}">Splnené: ${S.t[gid].score} z ${T.max}</span></div>` : ""}`; }
 function goalAward(gid, list) { const n = list.filter(g => g[0]).length; awardC(gid, n); return false; }
 
+/* ===== NOVÉ OBRÁZKY K TEÓRII (na celú šírku) ===== */
+const NFG = (() => {
+  const C = { ink: "#1A1530", mut: "#5E5877", ok: "#12805A", okS: "#E6F4EE", bad: "#C0392B", badS: "#FDECEA", amb: "#B07400", ambS: "#FFF6E0", blue: "#1E6FD9", blueS: "#E3EEFC", line: "#DAD6E6", bg: "#F6F5FA", A: "#6A3FD0", AS: "#E9E2FB" };
+  const FF = `font-family="Rubik,Segoe UI,Arial,sans-serif"`;
+  const esc = s => String(s).replace(/&(?!(amp|lt|gt|quot|#\d+);)/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.fs || 12}"${o.a ? ` text-anchor="${o.a}"` : ""} fill="${o.c || C.ink}" font-weight="${o.b ? 700 : 400}"${o.mono ? ` font-family="Consolas,Menlo,monospace" xml:space="preserve" style="white-space:pre"` : ""}${o.i ? ` font-style="italic"` : ""}>${esc(s)}</text>`;
+  const wrap = (s, n) => { const w = String(s).split(" "), L = []; let l = ""; w.forEach(x => { if ((l + " " + x).trim().length > n) { if (l.trim()) L.push(l.trim()); l = x; } else l += " " + x; }); if (l.trim()) L.push(l.trim()); return L; };
+  const TW = (x, y, s, n, o = {}) => wrap(s, n).map((t, i) => T(x, y + i * (o.lh || Math.round((o.fs || 12) * 1.4)), t, o)).join("");
+  const box = (x, y, w, h, f, s, r) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r == null ? 10 : r}" fill="${f}"${s ? ` stroke="${s}" stroke-width="1.5"` : ""}/>`;
+  const EM = (x, y, e, fs) => `<text x="${x}" y="${y}" font-size="${fs || 22}" text-anchor="middle">${e}</text>`;
+  let uid = 0;
+  const arrow = (x1, y1, x2, y2, c, anim) => { const id = "nfa" + (++uid); return `<defs><marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker></defs><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="2.5" marker-end="url(#${id})"/>${anim === false ? "" : `<circle r="4" fill="#F0B429"><animateMotion dur="1.6s" repeatCount="indefinite" path="M${x1} ${y1} L${x2} ${y2}"/></circle>`}`; };
+  const tone = k => ({ ok: [C.okS, C.ok], bad: [C.badS, C.bad], blue: [C.blueS, C.blue], amb: [C.ambS, C.amb], acc: [C.AS, C.A], plain: ["#fff", C.line], bg: [C.bg, C.line] })[k || "acc"];
+  /* --- bloky: každý vráti { h, svg: y => "" } --- */
+  const B = {
+    /* rad krabičiek so šípkami: [[emoji, názov, popis?], …] */
+    flow: (items, o = {}) => { const n = items.length, gap = n > 4 ? 20 : 26, w = (412 - gap * (n - 1)) / n, fs = n > 4 ? 10.5 : 11.5, nt = Math.floor(w / (fs * .62)), ns = Math.floor(w / 6.3);
+      const TL = items.map(it => wrap(it[1], nt)), SL = items.map(it => it[2] ? wrap(it[2], ns) : []), mt = Math.max(...TL.map(x => x.length)), ms = Math.max(...SL.map(x => x.length));
+      const h = o.h || 44 + mt * 14 + ms * 13 + 6;
+      return { h: h + 8, svg: y => items.map((it, i) => { const x = 14 + i * (w + gap), [f, s] = tone(it[3] || (i === n - 1 && o.last ? o.last : o.tone)); const cx = x + w / 2;
+        return box(x, y, w, h, f, s, 10) + EM(cx, y + 30, it[0], 22) + TL[i].map((t, k) => T(cx, y + 50 + k * 14, t, { a: "middle", fs, b: 1 })).join("") + SL[i].map((t, k) => T(cx, y + 50 + mt * 14 + 2 + k * 13, t, { a: "middle", fs: 10.5, c: C.mut })).join("") + (i < n - 1 ? arrow(x + w + 2, y + h / 2, x + w + gap - 2, y + h / 2, C.A) : ""); }).join("") }; },
+    /* očíslované kroky, postupne sa rozsvecujú: ["text", …] */
+    steps: (items, o = {}) => { const n = items.length, rh = 30, d = n * 1.2;
+      return { h: n * rh + 4, svg: y => items.map((t, i) => { const yy = y + i * rh; const kt = []; for (let j = 0; j < n; j++) kt.push(j === i ? 1 : 0.4);
+        return `<g>${box(14, yy, 412, rh - 5, C.AS, C.A, 8)}<circle cx="30" cy="${yy + 12.5}" r="9" fill="${C.A}"/>${T(30, yy + 17, i + 1, { a: "middle", fs: 11, b: 1, c: "#fff" })}${T(46, yy + 17, t, { fs: 11.5 })}<animate attributeName="opacity" values="${kt.join(";")};${kt[0]}" dur="${d}s" calcMode="discrete" repeatCount="indefinite"/></g>`; }).join("") }; },
+    /* porovnanie dvoch panelov: {t, e, l:[riadky], k:"bad"/"ok"/…} */
+    cmp: (L, R, o = {}) => { const rows = Math.max(L.l.length, R.l.length), h = o.h || ((L.e || R.e) ? 70 : 38) + rows * 17;
+      const pan = (x, P) => { const [f, s] = tone(P.k); return box(x, 0, 202, h, f, s, 10) + T(x + 101, 20, P.t, { a: "middle", fs: 12, b: 1, c: s === C.line ? C.ink : s }) + (P.e ? EM(x + 101, 50, P.e, 24) : "") + P.l.map((t, i) => T(x + 101, (P.e ? 76 : 44) + i * 17, t, { a: "middle", fs: 11, mono: P.mono })).join(""); };
+      return { h: h + 4, svg: y => `<g transform="translate(0 ${y})">${pan(14, L)}${pan(224, R)}</g>` }; },
+    /* mriežka kartičiek: [[emoji, názov, popis?, tón?], …], cols */
+    cards: (items, o = {}) => { const cols = o.cols || Math.min(items.length, 4), rows = Math.ceil(items.length / cols), gap = 8, w = (412 - gap * (cols - 1)) / cols;
+      const TL = items.map(it => wrap(it[1], Math.floor(w / 7))), mt = Math.max(...TL.map(x => x.length)), hs = items.some(x => x[2]), ch = o.ch || (40 + mt * 14 + (hs ? 14 : 0) + 4);
+      return { h: rows * (ch + gap), svg: y => items.map((it, i) => { const c = i % cols, r = Math.floor(i / cols), x = 14 + c * (w + gap), yy = y + r * (ch + gap), [f, s] = tone(it[3] || o.tone || "plain"), cx = x + w / 2;
+        return `<g>${box(x, yy, w, ch, f, s, 9)}${EM(cx, yy + 27, it[0], 20)}${TL[i].map((t, k) => T(cx, yy + 46 + k * 14, t, { a: "middle", fs: 11.5, b: 1 })).join("")}${it[2] ? T(cx, yy + 46 + mt * 14 + 2, it[2], { a: "middle", fs: 10.5, c: C.mut }) : ""}${o.still ? "" : `<animateTransform attributeName="transform" type="translate" values="0 0;0 -3;0 0" dur="2.4s" begin="${(i * 0.3).toFixed(1)}s" repeatCount="indefinite"/>`}</g>`; }).join("") }; },
+    /* kód v tmavom okne: ["riadok", …] ; riadok začínajúci # je komentár */
+    code: (lines, o = {}) => { const h = 22 + lines.length * 18;
+      return { h: h + 8, svg: y => `${box(14, y, 412, h, "#1E1B2E", null, 10)}<circle cx="28" cy="${y + 11}" r="3.5" fill="#FF5F57"/><circle cx="40" cy="${y + 11}" r="3.5" fill="#FEBC2E"/><circle cx="52" cy="${y + 11}" r="3.5" fill="#28C840"/>${o.title ? T(420, y + 15, o.title, { a: "end", fs: 10.5, c: "#B9B4D0" }) : ""}` + lines.map((t, i) => T(26, y + 34 + i * 18, t, { fs: 12, mono: 1, c: /^\s*#/.test(t) ? "#8FD19E" : /^>>>|^\$/.test(t) ? "#FFD479" : /^(Traceback|\w*Error)/.test(t) ? "#FF8A80" : "#F3F1FA" })).join("") + `<rect x="${26 + (lines[lines.length - 1].length) * 7.2}" y="${y + 22 + (lines.length - 1) * 18}" width="7" height="15" fill="#F3F1FA"><animate attributeName="opacity" values="1;0;1" dur="1s" repeatCount="indefinite"/></rect>` }; },
+    /* vodorovné pásiky: [[popis, hodnota 0..1, text], …] */
+    bars: (items, o = {}) => { const rh = 26;
+      return { h: items.length * rh + 4, svg: y => items.map((it, i) => { const yy = y + i * rh, W = 186 * it[1], c = it[3] ? tone(it[3])[1] : C.A;
+        return `${T(14, yy + 16, it[0], { fs: 11.5, b: 1 })}${box(150, yy + 3, 188, 18, C.bg, C.line, 5)}<rect x="151" y="${yy + 4}" width="${W.toFixed(1)}" height="16" rx="4" fill="${c}" opacity=".85"><animate attributeName="width" values="0;${W.toFixed(1)};${W.toFixed(1)}" keyTimes="0;.4;1" dur="4s" repeatCount="indefinite"/></rect>${T(426, yy + 16, it[2], { a: "end", fs: 11, b: 1, c: C.mut })}`; }).join("") }; },
+    /* poznámka v rámčeku; tón */
+    note: (t, k) => { const L = wrap(t, 66), [f, s] = tone(k || "bg"); return { h: 16 + L.length * 16 + 6, svg: y => box(14, y, 412, 12 + L.length * 16, f, null, 8) + L.map((x, i) => T(220, y + 22 + i * 16, x, { a: "middle", fs: 11.5, b: 1, c: k && k !== "bg" ? s : C.ink })).join("") }; },
+    /* riadky "kľúč → hodnota": [[vľavo, vpravo], …] */
+    pairs: (items, o = {}) => { const rh = 24;
+      return { h: items.length * rh + 4, svg: y => items.map((it, i) => { const yy = y + i * rh; return `${box(14, yy, 150, rh - 4, C.AS, C.A, 6)}${T(89, yy + 14, it[0], { a: "middle", fs: 11.5, b: 1, mono: o.mono })}${arrow(168, yy + 10, 196, yy + 10, C.mut, false)}${box(200, yy, 226, rh - 4, "#fff", C.line, 6)}${T(210, yy + 14, it[1], { fs: 11.5 })}`; }).join("") }; },
+    /* vlastné SVG s výškou */
+    raw: (h, f) => ({ h, svg: f }),
+    gap: h => ({ h, svg: () => "" })
+  };
+  const F = (title, blocks, cap) => { let y = 36, body = T(220, 22, title, { a: "middle", fs: 13, b: 1, c: C.A }); blocks.forEach(b => { body += b.svg(y); y += b.h + 4; }); const H = y + 4;
+    return `<figure class="tfig nfg"><svg viewBox="0 0 440 ${H}" role="img" aria-label="${esc(title)}" ${FF}>${body}</svg><figcaption>${cap}</figcaption></figure>`; };
+  return { C, T, TW, box, EM, arrow, B, F, wrap,
+naco: F("Prečo komprimovať", [B.cards([["💽", "menej miesta", "na disku"], ["📨", "rýchlejší prenos", "cez sieť"], ["📦", "jeden súbor", "namiesto mnohých"]], { cols: 3 })], "Kompresia využíva <b>nadbytočnosť</b> v údajoch."),
+  rlevhodne: F("Kedy RLE pomáha", [B.cmp({ t: "veľké jednofarebné plochy", e: "🟦", l: ["dlhé rady rovnakých", "výrazne zmenší"], k: "ok" }, { t: "fotka, pestrý text", e: "🌈", l: ["rady sú krátke", "skoro nič neušetrí"], k: "bad" })], "RLE funguje, keď sa <b>opakujú rady</b> rovnakých hodnôt."),
+  strom: F("Huffman: častý znak, krátky kód", [B.bars([["častý znak", .2, "krátky kód"], ["stredne častý", .5, "stredný kód"], ["zriedkavý znak", 1, "dlhý kód"]])], "Častým znakom dá Huffman <b>krátke</b> kódy, zriedkavým dlhšie."),
+  lz: F("Odkaz namiesto opakovania", [B.code(["tralala tralala", "tralala <8,7>", "# <8,7> = choď 8 späť, skopíruj 7 znakov"], { title: "LZ77" })], "Slovníková kompresia zapíše opakovanie ako <b>odkaz</b>."),
+  zmysly: F("Čo stratová kompresia zahodí", [B.cards([["🖼️", "JPEG", "jemné farebné detaily"], ["🎵", "MP3", "neslyšné tóny"], ["🎬", "video", "nezmenené časti"]], { cols: 3 })], "Stratová kompresia zahodí to, čo <b>takmer nevnímame</b>."),
+/*FIGS*/
+  };
+})();
 const KEY = "kompresia-m41-v2-mk";
 /* ===== MILOSKO: nová karta alebo nové spustenie prehliadača = hodina od začiatku (ďalší žiak na tom istom počítači); obnovenie stránky (F5) odpovede nechá; pokračovať sa dá cez meno + triedu + PIN ===== */
 (() => { try { if (sessionStorage.getItem(KEY + ":live") !== "1") { [KEY, KEY + ":rn", "pt_seed:" + location.pathname].forEach(k => localStorage.removeItem(k)); sessionStorage.setItem(KEY + ":live", "1"); } } catch (e) {} })();
@@ -609,29 +670,29 @@ const TASKS = {
 const VIEWS = {
   princip: () => head() + `<h2>Prečo a ako komprimovať</h2>
     <div class="theory tsplit"><div><p><b>Kompresia</b> (komprimácia) je zápis údajov pomocou menšieho počtu bitov. Šetrí miesto na disku a čas pri prenose sieťou. Využíva <b>nadbytočnosť (redundanciu)</b>: opakovanie, vzory a to, že niektoré znaky sú častejšie.</p><ul><li><b>Bezstratová</b> kompresia: po rozbalení dostaneme <b>presne</b> pôvodné dáta (ZIP, 7z, PNG, FLAC). Nevyhnutná pri textoch, programoch a tabuľkách.</li><li><b>Stratová</b> kompresia: vynechá detaily, ktoré človek nevníma (JPEG, MP3, AAC, H.264). Súbor je oveľa menší, ale stratené údaje sa nevrátia.</li></ul><p><b>Kompresný pomer</b> = pôvodná veľkosť : skomprimovaná veľkosť. Napríklad 10 MB → 2 MB je pomer 5 : 1 a úspora 80 %. Náhodné a už skomprimované dáta bezstratovo takmer nezmenšíš.</p></div><div>${TF2.pomer}</div></div>
-    ${ltfigs(TF2.druhy)}
+    ${ltfigs(TF2.druhy, NFG.naco)}
     ${VEDEL("Prvé modemy prenášali iba niekoľko stoviek bitov za sekundu. Bez kompresie by sa jedna fotka sťahovala celé hodiny.")}
     <h3>Úloha 1: bezstratová, alebo stratová?</h3><div class="task"><div class="ins">Klikni na kartičku a potom na kôš.</div>${taskHTML("psort")}</div>
     <h3>Úloha: počítaj kompresiu</h3><div class="task"><div class="ins">Pri každej zákazke vypočítaj a nastav výsledok. Čísla má každý žiak iné.</div>${ptHTML("p_pin")}</div>` + nextBar(),
   rle: () => head() + `<h2>RLE: kódovanie opakovania</h2>
     <div class="theory tsplit"><div><p><b>RLE</b> (Run-Length Encoding) nahradí rad rovnakých znakov dvojicou <b>počet + znak</b>: <code>AAAABBB</code> → <code>4A3B</code>. Funguje výborne pri obrázkoch s veľkými jednofarebnými plochami (faxy, ikony, BMP, staré formáty PCX), ale keď sa nič neopakuje, zápis sa <b>predĺži</b>: <code>ABCD</code> → <code>1A1B1C1D</code>.</p></div><div>${TF2.rle}</div></div>
-    ${ltfigs(TF2.zle)}
+    ${ltfigs(TF2.zle, NFG.rlevhodne)}
     <h3>Úloha 1: kóduj RLE</h3><div class="task"><div class="ins">Pri každej zákazke poskladaj z dielikov výsledok.</div>${ptHTML("p_rin")}</div>
     <h3>Úloha 2: kresli a sleduj veľkosť RLE</h3><div class="task" id="rlegoals">${goalsHTML(rleGoals(), "g_rle")}</div><div class="tool" id="rlebox">${ptWrap("g_rle", rleHTML())}</div>${ptSubT("g_rle", "úlohu", "Najprv úlohu vyrieš.")}` + nextBar(),
   huffman: () => head() + `<h2>Huffmanovo kódovanie</h2>
     <div class="theory tsplit"><div><p>V ASCII má každý znak 8 bitov. <b>Huffmanovo kódovanie</b> (David Huffman, 1952) dá <b>častým znakom krátke kódy</b> a zriedkavým dlhšie. Postup: spočítaj, koľkokrát sa každý znak vyskytuje (váha), potom opakovane <b>spoj dva uzly s najmenšou váhou</b> do nového uzla so súčtom váh. Z hotového stromu prečítaš kódy: vľavo 0, vpravo 1. Žiadny kód nie je začiatkom iného, preto sa dá text jednoznačne prečítať.</p></div><div>${TF2.strom}</div></div>
-    ${ltfigs(TF2.kody)}
+    ${ltfigs(TF2.kody, NFG.strom)}
     ${VEDEL("David Huffman vymyslel svoj algoritmus ako študent v roku 1952. Bola to domáca úloha a vďaka nej nemusel robiť záverečnú skúšku.")}
     <div class="task" id="hgoals">${goalsHTML(hGoals(), "g_huf")}</div><div class="tool" id="hbox">${ptWrap("g_huf", hufHTML())}</div>${ptSubT("g_huf", "úlohu", "Najprv úlohu vyrieš.")}
     <h3>Úloha 2: koľko bitov?</h3><div class="task">${taskHTML("hin")}</div>` + nextBar(),
   slovnik: () => head() + `<h2>Slovníková kompresia</h2>
     <div class="theory tsplit"><div><p>Algoritmy <b>LZ77</b> a <b>LZW</b> (Lempel, Ziv, Welch) si pamätajú, čo už bolo napísané. Keď sa časť textu opakuje, zapíšu iba <b>odkaz</b>: o koľko znakov sa vrátiť a koľko ich skopírovať. Napríklad <code>JE TO TO</code> → <code>JE TO(3,3)</code>.</p><p>Formáty <b>ZIP</b>, <b>gzip</b> a <b>PNG</b> používajú metódu <b>Deflate</b> = LZ77 + Huffmanovo kódovanie. <b>7z</b> používa silnejšiu metódu LZMA.</p></div><div>${TF2.lz}</div></div>
-    ${ltfigs(TF2.deflate)}
+    ${ltfigs(TF2.deflate, NFG.lz)}
     <h3>Úloha 1: otázky</h3><div class="task">${taskHTML("lzq")}</div>
     <h3>Úloha 2: rozbaľ LZ77</h3><div class="task"><div class="ins">Pri každej zákazke poskladaj z písmen rozbalený text.</div>${ptHTML("p_lz")}</div>` + nextBar(),
   stratova: () => head() + `<h2>Stratová kompresia</h2>
     <div class="theory tsplit"><div><p>Stratová kompresia využíva slabiny ľudských zmyslov. <b>JPEG</b> rozdelí obraz na bloky 8 × 8, zachová jas a hrubé zmeny, jemné detaily a farby zjednoduší. <b>MP3</b> a <b>AAC</b> vynechajú tóny, ktoré prekryje hlasnejší zvuk. Video navyše ukladá iba <b>zmeny medzi snímkami</b>. Mieru straty určuje <b>kvalita</b> alebo <b>dátový tok</b>. Pri silnej kompresii vznikajú <b>artefakty</b>. Pozor: opakované ukladanie JPEG kvalitu stále zhoršuje.</p></div><div>${TF2.jpeg}</div></div>
-    ${ltfigs(TF2.zmeny)}
+    ${ltfigs(TF2.zmeny, NFG.zmysly)}
     <div class="task" id="jgoals">${goalsHTML(jGoals(), "g_jpg")}</div>
     <div class="tool ${ptSX("g_jpg") && !S.testLocked ? "ptlock" : ""}" data-ptx="g_jpg"><div class="sl"><span>Kvalita JPEG</span><input type="range" min="0.05" max="1" step="0.05" value="${S.q}" data-jq><b id="jqv">${Math.round(S.q * 100)} %</b></div><div class="jw"><figure><canvas id="jsrc" width="320" height="200"></canvas><figcaption>Originál (PNG)</figcaption></figure><figure id="jout"><img alt="JPEG" width="320" height="200"><figcaption>JPEG</figcaption><p></p></figure></div><p class="muted" style="font-size:13px">Obrázok sa naozaj ukladá do JPEG vo vašom prehliadači, veľkosti sú skutočné.</p></div>` + nextBar(),
   precvic: () => head() + `<h2>Precvičovanie: aká metóda?</h2>
