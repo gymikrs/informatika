@@ -1080,6 +1080,11 @@ document.addEventListener("click", e => { if (e.target.closest && e.target.close
 
 let S = load() || fresh();
 let SEL = null, TSEL = null;
+function ordM(key, R, ans, a) { /* odpovede v rolovacom menu: správna odpoveď nikdy na rovnakej pozícii ako jej riadok */
+  const hits = o => R.filter((r, j) => j < o.length && ans[o[j]] === ans[r]).length, st = S.ord[key], answered = !!a && Object.keys(a).some(k => a[k] !== undefined && a[k] !== "");
+  if (st && st.length === ans.length && (S.ord[key + ":m"] || !hits(st) || answered)) return st;
+  const ids = ans.map((_, i) => i); let best = ids, bs = 1e9; for (let n = 0; n < 400 && bs; n++) { const o = shuffle(ids.slice()), h = hits(o); if (h < bs) { bs = h; best = o; } }
+  S.ord[key] = best; S.ord[key + ":m"] = 1; save(); return best; }
 function ord(key, ids, keep) {
   if (!S.ord[key]) { let o = ids.slice(); if (!keep) { let n = 0; do { shuffle(o); n++; } while (n < 10 && o.length > 1 && o.every((x, i) => x === ids[i])); } S.ord[key] = o; save(); }
   return S.ord[key];
@@ -1205,7 +1210,7 @@ function tBody(q, done) {
     if (!lock) { const rest = P.filter(k => !seq.includes(k)); h += `<div class="pool">${rest.length ? rest.map(k => `<button class="chipb" data-tord="${q.id}|${k}">${q.items[k]}</button>`).join("") : '<span class="empty">Všetko je poukladané. Kartičku vrátiš kliknutím na ňu hore.</span>'}</div>`; }
     return h + (done && !tOk(q) ? `<p class="fb miss">Správne poradie: ${q.items.join(" → ")}</p>` : ""); }
   if (q.kind === "match") {
-    const R = ord("test:" + q.id + ":r", q.rows.map((_, i) => i)), O = ord("test:" + q.id + ":o", q.rows.map((_, i) => i)), v = a || {};
+    const R = ord("test:" + q.id + ":r", q.rows.map((_, i) => i)), O = ordM("test:" + q.id + ":o", R, q.rows.map(r => r[1]), a), v = a || {};
     return `<table class="mtt"><tbody>${R.map(i => { const ok = done && +v[i] === i;
       return `<tr><td>${q.rows[i][0]}</td><td><select data-tm="${q.id}|${i}" class="${done ? (ok ? "good" : "badsel") : ""}" ${lock ? "disabled" : ""} aria-label="Priradenie k: ${q.rows[i][0].replace(/<[^>]+>/g, "")}"><option value="">vyber…</option>${O.map(k => `<option value="${k}" ${String(v[i]) === String(k) ? "selected" : ""}>${q.rows[k][1]}</option>`).join("")}</select>${done && !ok ? `<div style="font-size:14.5px;margin-top:3px;color:var(--bad)">správne: ${q.rows[i][1]}</div>` : ""}</td></tr>`; }).join("")}</tbody></table>`; }
   if (q.kind === "hot") return `<p class="muted" style="margin:0;font-size:15px">${a ? `Vybral si: <b>${q.names[a]}</b>` : "Zatiaľ si nič nevybral. Klikni na miesto v obrázku."}</p>${done && !tOk(q) ? `<p class="fb miss">Správne: ${q.names[q.a]}</p>` : ""}`;
