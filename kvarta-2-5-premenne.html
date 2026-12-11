@@ -886,7 +886,14 @@ document.addEventListener("keydown", e => {
   if (e.key === "Tab") { e.preventDefault(); const t = e.target, s = t.selectionStart; t.value = t.value.slice(0, s) + "    " + t.value.slice(t.selectionEnd); t.selectionStart = t.selectionEnd = s + 4; S.ws[k].text = t.value; save(); }
 });
 
-function selBlock(key, items, opts) { const D = REVEAL() || S.testLocked, V = S[key] || (S[key] = {}); return items.map(([t, ok, why], i) => `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:8px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin:6px 0"><span>${i + 1}. ${t}${REVEAL() ? `<br><small>${V[i] === ok ? "✔️ správne" : (V[i] ? "❌ správne: " : "❌ nevyplnené, správne: ") + opts.find(o => o[0] === ok)[1]}${why ? " – " + why : ""}</small>` : ""}</span><select data-sel="${key}|${i}" ${D ? "disabled" : ""} style="border:1.5px solid var(--border);border-radius:8px;padding:4px;background:var(--surface2);color:var(--ink)">${opts.map(([v, l]) => `<option value="${v}" ${V[i] === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>`).join("") + (() => { const g = (SELDEFS()[key] || [])[1]; return g && TASKS[g] && !S.t[g] ? checkBar(TASKS[g]) : ""; })(); }
+function selOpts(key, items, opts) { /* odpovede v rolovacom menu premiešané: správna odpoveď nikdy na rovnakej pozícii ako jej riadok */
+  const ph = opts.filter(o => o[0] === ""), rest = opts.filter(o => o[0] !== ""); if (rest.length < 2) return (ph.length ? opts : [["", "vyber…"]].concat(opts));
+  const ok = items.map(x => x[1]), k = "sel:" + key, ids = rest.map((_, i) => i), hits = o => ok.filter((v, i) => i < o.length && rest[o[i]][0] === v).length;
+  S.ord = S.ord || {}; let o = S.ord[k];
+  if (!o || o.length !== rest.length || (!S.ord[k + ":m"] && hits(o))) { let best = ids, bs = 1e9; for (let n = 0; n < 400 && bs; n++) { const c = shuffle(ids.slice()), h = hits(c); if (h < bs) { bs = h; best = c; } } o = best; S.ord[k] = o; S.ord[k + ":m"] = 1; try { save(); } catch (e) {} }
+  return (ph.length ? ph : [["", "vyber…"]]).concat(o.map(i => rest[i])); }
+function selBlock(key, items, opts) { return selBlock0(key, items, selOpts(key, items, opts)); }
+function selBlock0(key, items, opts) { const D = REVEAL() || S.testLocked, V = S[key] || (S[key] = {}); return items.map(([t, ok, why], i) => `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:8px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin:6px 0"><span>${i + 1}. ${t}${REVEAL() ? `<br><small>${V[i] === ok ? "✔️ správne" : (V[i] ? "❌ správne: " : "❌ nevyplnené, správne: ") + opts.find(o => o[0] === ok)[1]}${why ? " – " + why : ""}</small>` : ""}</span><select data-sel="${key}|${i}" ${D ? "disabled" : ""} style="border:1.5px solid var(--border);border-radius:8px;padding:4px;background:var(--surface2);color:var(--ink)">${opts.map(([v, l]) => `<option value="${v}" ${V[i] === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>`).join("") + (() => { const g = (SELDEFS()[key] || [])[1]; return g && TASKS[g] && !S.t[g] ? checkBar(TASKS[g]) : ""; })(); }
 function selClick(e, defs) { return false; }
 function selInput(e) { const t = e.target; if (t.dataset && t.dataset.sel) { if (S.testLocked) return true; const [k, i] = t.dataset.sel.split("|"); S[k] = S[k] || {}; S[k][i] = t.value; save(); const st = (SELDEFS()[k] || [])[1]; if (st) renderTop(); return true; } return false; }
 
@@ -1224,6 +1231,11 @@ document.addEventListener("click", e => { if (e.target.closest && e.target.close
 
 let S = load() || fresh();
 let SEL = null, TSEL = null;
+function ordM(key, R, ans, a) { /* odpovede v rolovacom menu: správna odpoveď nikdy na rovnakej pozícii ako jej riadok */
+  const hits = o => R.filter((r, j) => j < o.length && ans[o[j]] === ans[r]).length, st = S.ord[key], answered = !!a && Object.keys(a).some(k => a[k] !== undefined && a[k] !== "");
+  if (st && st.length === ans.length && (S.ord[key + ":m"] || !hits(st) || answered)) return st;
+  const ids = ans.map((_, i) => i); let best = ids, bs = 1e9; for (let n = 0; n < 400 && bs; n++) { const o = shuffle(ids.slice()), h = hits(o); if (h < bs) { bs = h; best = o; } }
+  S.ord[key] = best; S.ord[key + ":m"] = 1; save(); return best; }
 function ord(key, ids, keep) {
   if (!S.ord[key]) { let o = ids.slice(); if (!keep) { let n = 0; do { shuffle(o); n++; } while (n < 10 && o.length > 1 && o.every((x, i) => x === ids[i])); } S.ord[key] = o; save(); }
   return S.ord[key];
@@ -1360,7 +1372,7 @@ function tBody(q, done) {
     if (!lock) { const rest = P.filter(k => !seq.includes(k)); h += `<div class="pool">${rest.length ? rest.map(k => `<button class="chipb" data-tord="${q.id}|${k}">${q.items[k][0]}</button>`).join("") : '<span class="empty">Všetko je poukladané. Kartičku vrátiš kliknutím na ňu hore.</span>'}</div>`; }
     return h + (done && !tOk(q) ? `<p class="fb2 miss">Správne poradie: ${q.items.map(x => x[0]).join(" → ")}</p>` : ""); }
   if (q.kind === "match") {
-    const R = ord("test:" + q.id + ":r", q.rows.map((_, i) => i)), O = ord("test:" + q.id + ":o", q.rows.map((_, i) => i)), v = a || {};
+    const R = ord("test:" + q.id + ":r", q.rows.map((_, i) => i)), O = ordM("test:" + q.id + ":o", R, q.rows.map(r => r[1]), a), v = a || {};
     return `<table class="mtt"><tbody>${R.map(i => { const ok = done && v[i] !== undefined && v[i] !== "" && q.rows[+v[i]][1] === q.rows[i][1];
       return `<tr><td>${q.rows[i][0]}</td><td><select data-tm="${q.id}|${i}" class="${done ? (ok ? "good" : "badsel") : ""}" ${lock ? "disabled" : ""} aria-label="Priraď k: ${String(q.rows[i][0]).replace(/<[^>]+>/g, "")}"><option value="">vyber…</option>${O.map(k => `<option value="${k}" ${String(v[i]) === String(k) ? "selected" : ""}>${q.rows[k][1]}</option>`).join("")}</select>${done && !ok ? `<div class="mcorr">správne: ${q.rows[i][1]}</div>` : ""}</td></tr>`; }).join("")}</tbody></table>`; }
   if (q.kind === "hot") return `<p class="muted" style="margin:0;font-size:15px">${a ? `Vybral si: <b>${q.names[a]}</b>` : "Zatiaľ si nič nevybral. Klikni na miesto v obrázku."}</p>${done && !tOk(q) ? `<p class="fb2 miss">Správne: ${q.names[q.a]}</p>` : ""}`;
