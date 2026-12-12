@@ -261,6 +261,11 @@ code{font-family:var(--mono);background:var(--surface2);border:1px solid var(--b
 .tfig{margin:0;background:#fff;border:1px solid var(--border);border-radius:12px;padding:10px 10px 8px;display:flex;flex-direction:column;gap:6px}
 .tfig svg{width:100%;height:auto;display:block}
 .tfig figcaption{font-size:14px;line-height:1.45;color:#3E3858;text-align:center;padding:0 4px}
+.milos-figures>.tfig+.tfig{margin-top:12px}
+.milos-step{animation:milos-attention 1.6s ease-in-out}
+.milos-icon{animation:milos-lift 1.6s ease-in-out}
+@keyframes milos-attention{35%,65%{stroke-width:3;fill:#E9E2FB}}
+@keyframes milos-lift{35%,65%{transform:translateY(-4px)}}
 .tsplit>div{min-width:0}
 .rtab td{overflow-wrap:anywhere}
 /* ===== HODINY: obrázky pri otázkach, opravovanie úloh, záverečný test so zámkom ===== */
@@ -386,7 +391,59 @@ const PF = (() => {
 
 /* Ilustrácie – Prima 4.1 Netiketa */
 const TFIG = (() => { const { C, fig, SV, ar, T, box, av, pc } = PF;
+const milosSequence = (title, steps, caption) => fig(SV(440, 104, `
+  ${T(220, 19, title, { a: "middle", fs: 15, b: 1, c: C.acc })}
+  ${steps.map(([icon, label], i) => {
+    const x = 8 + i * 144;
+    const delay = `animation-delay:${i * 1600}ms`;
+    return `<rect class="milos-step" x="${x}" y="32" width="136" height="64" rx="10" fill="${C.bg}" stroke="${C.acc}" style="${delay}"/>
+      <g class="milos-icon" style="${delay}">${T(x + 68, 61, icon, { a: "middle", fs: 21 })}</g>
+      ${T(x + 68, 83, label, { a: "middle", fs: 13, b: 1 })}
+      ${i < steps.length - 1 ? ar(x + 131, 64, x + 150, 64, C.acc, 1.6) : ""}`;
+  }).join("")}`, title), caption);
+const milosMessages = (title, first, second, caption) => {
+  const message = ([label, text], y, color, background, delay) => `
+    <rect class="milos-step" x="14" y="${y}" width="412" height="62" rx="12" fill="${background}" stroke="${color}" style="animation-delay:${delay}ms"/>
+    ${T(30, y + 23, label, { fs: 12, b: 1, c: color })}
+    ${T(30, y + 45, "„" + text + "“", { fs: 14 })}`;
+  return fig(SV(440, 213, `
+    ${T(220, 22, title, { a: "middle", fs: 15, b: 1, c: C.acc })}
+    ${message(first, 36, C.acc, C.bg, 0)}
+    <g class="milos-icon" style="animation-delay:1600ms">${ar(220, 103, 220, 131, C.acc, 2)}</g>
+    ${message(second, 140, C.ok, C.okS, 1600)}`, title), caption);
+};
 return {
+  suhlas: milosSequence("Pred zdieľaním cudzej fotky",
+    [["📷", "Mám fotku"], ["💬", "Opýtam sa"], ["✓", "Mám súhlas"]],
+    "Fotku spolužiaka zdieľaj až po jeho súhlase."),
+  objasnenie: milosSequence("Keď správa vyznie nejasne",
+    [["💬", "Čítam správu"], ["⏸", "Chvíľu počkám"], ["?", "Opýtam sa"]],
+    "Môžeš sa opýtať: „Neviem, ako si to myslel. Vysvetlíš mi to?“"),
+  vecnapripomienka: milosSequence("Vecná reakcia na video",
+    [["▶", "Pozriem si video"], ["🔎", "Nájdem problém"], ["💬", "Navrhnem zmenu"]],
+    "Napríklad: „V druhej časti nevidno kód. Skús ho priblížiť.“"),
+  koncept: milosSequence("Čo urobiť s nahnevanou správou",
+    [["✎", "Mám koncept"], ["⏸", "Dám si pauzu"], ["💬", "Prepíšem ho"]],
+    "Koncept si po chvíli prečítaj a premeň výčitku na prosbu."),
+  overenie: milosSequence("Keď ti príde neoverená správa",
+    [["💬", "Dostanem správu"], ["🔎", "Overím zdroj"], ["✓", "Až potom zdieľam"]],
+    "Ak nevieš, odkiaľ správa pochádza alebo či je pravdivá, neposielaj ju ďalej."),
+  tonOtazka: milosMessages("Keď si nie si istý tónom správy",
+    ["Správa spolužiaka", "Tak to sa ti podarilo."],
+    ["Otázka na úmysel", "Myslíš to ako pochvalu?"],
+    "Krátka otázka ti pomôže zistiť, ako to druhý myslel."),
+  komentarNesuhlas: milosMessages("Ako slušne nesúhlasiť pod videom",
+    ["Nesúhlas", "Tento postup sa mi zdá príliš dlhý."],
+    ["Konkrétny návrh", "Čo keby sme opakovaný kód dali do cyklu?"],
+    "Pomenuj, čo by si zmenil, a ponúkni riešenie."),
+  prepisSubor: milosMessages("Od výčitky ku konkrétnej prosbe",
+    ["Prvá reakcia", "Zase si poslal zlý súbor!"],
+    ["Slušná prosba", "Súbor sa mi nedá otvoriť. Pošleš ho ako PDF?"],
+    "Opíš problém a popros o konkrétnu zmenu."),
+  stopaNaprava: milosMessages("Keď už je fotka v skupine",
+    ["Čo sa stalo", "Poslal som do skupiny fotku bez opýtania."],
+    ["Ako to napraviť", "Zmažem ju a požiadam ostatných, aby ju nešírili."],
+    "Ak už fotku niekto skopíroval, vymazanie pôvodnej správy jeho kópiu nezmaže."),
   clovek: fig(SV(440, 230, `
     ${pc(30, 70, 1, T(62, 98, "💬", { a: "middle", fs: 16 }))}${T(62, 150, "ty píšeš", { a: "middle", fs: 11.5, b: 1 })}
     ${ar(104, 92, 196, 92, C.acc, 3)}${T(150, 82, "správa", { a: "middle", fs: 11, c: C.acc })}
@@ -546,7 +603,7 @@ const VIEWS = {
         <tr><td><b>Neposielaj spam</b></td><td>Žiadne zbytočné správy do skupín.</td></tr>
         <tr><td><b>Autorské práva</b></td><td>Rešpektuj ich a uvádzaj zdroj.</td></tr>
         <tr><td><b>Keď sa hneváš, počkaj</b></td><td>Napíš, až keď sa upokojíš.</td></tr></tbody></table>
-    </div><div>${TFIG.clovek}</div></div>
+    </div><div class="milos-figures">${TFIG.clovek}${TFIG.suhlas}</div></div>
     ${ltfigs(TFIG.pravidla)}
     ${VEDEL("Jedny z prvých spísaných pravidiel netikety vydala Sally Hambridge už v roku 1995 v dokumente RFC 1855. Mnohé z nich platia dodnes.")}
     <h3>Úloha: netiketa, alebo nie?</h3><div class="task"><div class="ins">Klikni na kartičku a potom na kôš.</div>${taskHTML("zsort")}</div>` + nextBar(),
@@ -558,8 +615,8 @@ const VIEWS = {
         <tr><td>použi <b>emoji</b> 🙂</td><td>ukážu náladu, ale nepreháňaj to</td></tr>
         <tr><td><b>opýtaj sa</b></td><td>keď si nie si istý, ako to druhý myslel, namiesto toho, aby si sa urazil</td></tr>
         <tr><td>rieš <b>osobne</b></td><td>vážne a citlivé veci radšej osobne alebo telefonicky</td></tr></tbody></table>
-    </div><div>${TFIG.ton}</div></div>
-    ${ltfigs(TFIG.chyba)}
+    </div><div class="milos-figures">${TFIG.ton}${TFIG.objasnenie}</div></div>
+    ${ltfigs(TFIG.chyba, TFIG.tonOtazka)}
     ${VEDEL("Slovo emoji pochádza z japončiny: <i>e</i> znamená obrázok a <i>moji</i> znak. Prvú sadu 176 emoji navrhol v roku 1999 Japonec Šigetaka Kurita.")}
     <h3>Vyskúšaj: ako to vyznie?</h3><div class="task"><div class="ins">Kamarátovi po zápase napíšeš tú istú vetu. Vyber emoji a sleduj, ako sa zmení jej význam. Neboduje sa.</div><div id="emobox">${emoHTML()}</div></div>
     <h3>Otázky</h3><div class="task">${taskHTML("tq")}</div>
@@ -571,8 +628,8 @@ const VIEWS = {
         <tr><td style="white-space:nowrap">🟡 na hrane</td><td>nie je to urážka, ale môže ublížiť alebo vyvolať nedorozumenie</td></tr>
         <tr><td style="white-space:nowrap">🔴 porušuje</td><td>krik, posmech, urážky, spam alebo cudzie osobné údaje</td></tr></tbody></table>
       <p>Verejný komentár vidí <b>každý</b>, nielen autor videa.</p>
-    </div><div>${TFIG.semafor}</div></div>
-    ${ltfigs(TFIG.komentar)}
+    </div><div class="milos-figures">${TFIG.semafor}${TFIG.vecnapripomienka}</div></div>
+    ${ltfigs(TFIG.komentar, TFIG.komentarNesuhlas)}
     ${VEDEL("YouTube aj Instagram umožňujú autorom nastaviť zoznam zakázaných slov. Komentáre s nimi sa potom automaticky skryjú.")}
     <div class="task">${semHTML()}</div>` + nextBar(),
   prepis: () => head() + `<h2>Prepíš to slušne</h2>
@@ -584,8 +641,8 @@ const VIEWS = {
         <tr><td>3</td><td><b>čo by som chcel</b>: slušná prosba alebo návrh</td></tr></tbody></table>
       <p>Napríklad: <i>„Ahoj, zobral si mi pero bez opýtania a trochu ma to mrzelo. Nabudúce sa ma, prosím, opýtaj.“</i></p>
       <p>Namiesto útoku <i>„ty si…“</i> povedz, čo cítiš ty: <i>„mrzí ma, keď…“</i>. Bez kriku a bez urážok.</p>
-    </div><div>${TFIG.vzorec}</div></div>
-    ${ltfigs(TFIG.javeta)}
+    </div><div class="milos-figures">${TFIG.vzorec}${TFIG.koncept}</div></div>
+    ${ltfigs(TFIG.javeta, TFIG.prepisSubor)}
     ${VEDEL("Gmail má funkciu Vrátiť späť: odoslaný e-mail môžeš ešte niekoľko sekúnd (najviac 30) zrušiť. Hodí sa, keď si to hneď po odoslaní rozmyslíš.")}
     <h3>Úloha: poskladaj slušnú verziu 3 nevhodných správ</h3>${rwHTML()}${S.t.g_rw ? `<div class="checkbar"><span class="score ${S.t.g_rw.score < RW.length ? "part" : ""}">Prepísané: ${S.t.g_rw.score} z ${RW.length}</span></div>` : ""}` + nextBar(),
   precvic: () => head() + `<h2>Precvičovanie: netiketa v praxi</h2>
@@ -596,8 +653,8 @@ const VIEWS = {
         <tr><td><b>Je to slušné?</b></td><td>na druhej strane je človek</td></tr>
         <tr><td><b>Je to potrebné?</b></td><td>nezahlcuj ostatných zbytočnými správami</td></tr></tbody></table>
       <p>Napísané sa dá <b>skopírovať</b> a poslať ďalej, aj keď to neskôr zmažeš. Správaj sa k iným tak, ako chceš, aby sa správali k tebe.</p>
-    </div><div>${TFIG.pred}</div></div>
-    ${ltfigs(TFIG.stopa)}
+    </div><div class="milos-figures">${TFIG.pred}${TFIG.overenie}</div></div>
+    ${ltfigs(TFIG.stopa, TFIG.stopaNaprava)}
     ${VEDEL("Prvý e-mail poslal Ray Tomlinson v roku 1971. Bol to on, kto ako prvý použil v e-mailovej adrese znak @ (zavináč).")}
     ${S.t.g_sit ? `<div class="checkbar"><span class="score ${S.t.g_sit.score < 6 ? "part" : ""}">Správne: ${S.t.g_sit.score} zo 6</span></div>` : ""}<div class="tool">${selBlock("st", STI, STO)}</div>
     <h3>Otázky</h3><div class="task">${taskHTML("eq")}</div>` + nextBar()
@@ -640,11 +697,11 @@ function LBAL(root) { if (!root) return;
   root.querySelectorAll(".theory.tsplit").forEach(ts => {
     const L = ts.children[0], R = ts.children[1]; if (!L || !R) return;
     const items = []; let n = ts.nextElementSibling;
-    while (n && (n.matches(".tfigs.one") || n.matches(".vedel"))) { items.push(n); n = n.nextElementSibling; }
+    while (n && n.matches(".tfigs, .vedel")) { items.push(n); n = n.nextElementSibling; }
     items.forEach(it => {
       const hL = L.offsetHeight, hR = R.offsetHeight;
       if (it.matches(".tfigs.one")) { const f = it.firstElementChild; if (!f) return; if (hR + 40 < hL) { f.style.marginTop = "12px"; R.appendChild(f); it.remove(); } }
-      else { (hL <= hR ? L : R).appendChild(it); }
+      else if (it.matches(".vedel")) { (hL <= hR ? L : R).appendChild(it); }
     });
   });
 }

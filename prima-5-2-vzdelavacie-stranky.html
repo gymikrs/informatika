@@ -329,6 +329,22 @@ code{font-family:var(--mono);background:var(--surface2);border:1px solid var(--b
 .fake .dec button.on{border-color:#2F5BEA;background:#E8EEFD}
 .site{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px}
 </style>
+
+<style>
+/* MILOS: doplňujúce ilustrácie v teórii a v dvojici pod ňou */
+.tsplit > div > .milos-batch-figure { margin: 10px 0 0; }
+.milos-batch-figure { justify-content: center; min-width: 0; }
+.milos-batch-figure svg { max-width: 520px; align-self: center; }
+.milos-batch-animated { animation: milos-batch-highlight 1.5s ease-in-out; }
+.milos-batch-moving { animation: milos-batch-lift 1.5s ease-in-out; }
+@keyframes milos-batch-highlight {
+  30%, 70% { fill: #e9e2fb; stroke-width: 3; }
+}
+@keyframes milos-batch-lift { 30%, 70% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .milos-batch-animated, .milos-batch-moving { animation: none; }
+}
+</style>
 </head>
 <body>
 <header class="top" id="top"></header>
@@ -1098,6 +1114,113 @@ if (!S.started) S.cur = 0;
 if (S.testLocked && !S.t.test) S.cur = STEPS.findIndex(x => x.id === "test");
 render(true);
 
+</script>
+
+<script>
+(() => {
+  const illustrations = {
+  "druhy": [
+    "Výber vzdelávacieho zdroja",
+    [
+      "Význam: slovník",
+      "Prehľad: encyklopédia",
+      "Tréning: cvičenia"
+    ],
+    false,
+    true,
+    true
+  ],
+  "katalog": [
+    "Ako porovnať dve stránky",
+    [
+      "Rozumiem výkladu?",
+      "Viem si to vyskúšať?",
+      "Nájdem autora?"
+    ],
+    true,
+    false,
+    true
+  ],
+  "slovniky": [
+    "Hľadanie významu slova",
+    [
+      "Zadám heslo",
+      "Prečítam význam",
+      "Overím príklad použitia"
+    ],
+    false,
+    true,
+    true
+  ],
+  "hodnotenie": [
+    "Tri kontroly stránky",
+    [
+      "Autor",
+      "Dátum",
+      "Zdroje"
+    ],
+    true,
+    false,
+    false
+  ]
+};
+  const main = document.querySelector("#main");
+  if (!main) return;
+
+  const svgText = (value) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const wrapLabel = (label) => {
+    const lines = [""];
+    for (const word of label.split(" ")) {
+      const current = lines.at(-1);
+      const next = current ? current + " " + word : word;
+      if (current && next.length > 14) lines.push(word);
+      else lines[lines.length - 1] = next;
+    }
+    return lines;
+  };
+
+  function illustration(title, labels, large, animated) {
+    const figure = document.createElement("figure");
+    figure.className = "tfig milos-batch-figure";
+    const height = large ? 200 : 92;
+    const top = large ? 52 : 26;
+    const cardHeight = large ? 122 : 60;
+    const boxes = labels.map((label, index) => {
+      const x = 6 + index * 148;
+      const center = x + 65;
+      const lines = wrapLabel(label);
+      const firstLine = (large ? 124 : 57) - (lines.length - 1) * 7.5;
+      const words = lines.map((line, row) => `<text x="${center}" y="${firstLine + row * 15}" font-size="${large ? 15 : 13.5}" font-weight="600">${svgText(line)}</text>`).join("");
+      const badge = large && animated ? `<circle cx="${center}" cy="80" r="13" fill="#6a3fd0"/><text x="${center}" y="85" fill="#fff" font-size="14" font-weight="700">${index + 1}</text>` : "";
+      const arrow = animated && index < labels.length - 1 ? `<path d="M${x + 132} ${top + cardHeight / 2}h14m-5 -4 5 4-5 4" fill="none" stroke="#6a3fd0" stroke-width="2"/>` : "";
+      return `<rect x="${x}" y="${top}" width="130" height="${cardHeight}" rx="10" fill="#f6f3ff" stroke="#8871c5" class="${animated ? "milos-batch-animated" : ""}" style="animation-delay:${index * 1500}ms"/><g class="${animated ? "milos-batch-moving" : ""}" style="animation-delay:${index * 1500}ms">${badge}${words}</g>${arrow}`;
+    }).join("");
+    figure.innerHTML = `<svg viewBox="0 0 440 ${height}" role="img" font-family="Rubik, Segoe UI, sans-serif" text-anchor="middle" fill="#211840"><text x="220" y="${large ? 28 : 17}" font-size="${large ? 18 : 15}" font-weight="700">${svgText(title)}</text>${boxes}</svg>`;
+    figure.firstElementChild.setAttribute("aria-label", title + ". " + labels.join(". ") + ".");
+    return figure;
+  }
+
+  function showIllustration() {
+    const selected = illustrations[STEPS[S.cur]?.id];
+    const theory = main.querySelector(".theory.tsplit");
+    if (!selected || !theory || main.querySelector(".milos-batch-figure")) return;
+    const [title, labels, pair, fill, animated] = selected;
+    const row = theory.nextElementSibling;
+    if (pair && row?.matches(".tfigs.one")) {
+      row.classList.remove("one");
+      row.append(illustration(title, labels, true, animated));
+    } else if (fill || (pair && innerWidth <= 860)) {
+      const right = theory.children[1];
+      if (!right) return;
+      const figure = illustration(title, labels, false, animated);
+      const note = right.querySelector(":scope > .vedel");
+      right.insertBefore(figure, note);
+    }
+  }
+
+  new MutationObserver(showIllustration).observe(main, { childList: true });
+  showIllustration();
+})();
 </script>
 </body>
 </html>
