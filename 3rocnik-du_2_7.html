@@ -1024,7 +1024,7 @@ function edTk(id, max, P, ins) {
         ${done ? (S.t[id].score >= max ? `<p class="why good">Program spĺňa zadanie. ✔</p>` : `<p class="why miss">Vzorové riešenie:</p><pre class="edsol">${esc(P.sol.trim())}</pre>`) : ""}` +
         checkBar(T, st.run != null, "Najprv program spusti (▶ Run Module alebo F5)."); },
     score: () => { const st = edSt(id), ta = edTa(id); if (ta && !S.t[id]) st.code = ta.value; if (st.code != null) st.run = st.code; if (st.run == null) return 0;
-      if (P.chk && P.chk(st.run) !== true) return 0; const pct = pctOf(st.run); return pct >= 100 ? max : Math.floor(max * pct / 100); } }; }
+      if (P.chk && P.chk(st.run) !== true) return 0; if (String(st.run).trim() === String(P.start || "").trim()) return 0; /* nezmenená kostra = 0 bodov */ const pct = pctOf(st.run); return pct >= 100 ? max : Math.floor(max * pct / 100); } }; }
 
 /* ---------- Python bez grafiky: kontrola viacerými vstupmi ako v hodine ---------- */
 const edNorm = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split("\n").map(l => l.replace(/\s+/g, " ").trim()).join("\n").replace(/\n+$/, "").replace(/^\n+/, "");
@@ -1310,6 +1310,16 @@ document.addEventListener("click", e => {
   if (ds.cx) { const [t, a, v] = ds.cx.split("|"); if (S.t[t]) return; TASKS[t].act(a, v, X(t)); save(); render(false); return; }
 });
 document.addEventListener("input", e => { const t = e.target, f = t.dataset.field; if (f) { S[f] = t.value; save(); const b = document.querySelector("[data-begin]"); if (b) b.disabled = S.name.trim().length < 3 || !S.cls; } });
+/* ===== VÝPOČTY: každý žiak má v týchto otázkach iné čísla (náhodné pre žiaka, uložené v S.vq) ===== */
+(() => { if (!S.vq) S.vq = 1 + Math.floor(Math.random() * 999999999); let vs = S.vq >>> 0;
+  const rnd = () => { vs = (vs + 0x6D2B79F5) >>> 0; let t = vs; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const vR = (a, b) => a + Math.floor(rnd() * (b - a + 1)), vP = a => a[Math.floor(rnd() * a.length)];
+  const V = (t, id, f) => { try { const T = TASKS[t], q = T && T.qs && T.qs.find(x => x.id === id); if (!q) { console.warn("VQ chýba", t, id); return; }
+    const r = f(), n = q.opts.length, seen = new Set(), o = [], add = v => { const x = String(v); if (!seen.has(x) && o.length < n) { seen.add(x); o.push(x); } };
+    [r.ok].concat(r.bad).forEach(add); const c = Number(r.ok); for (let k = 1; o.length < n && k < 50 && !isNaN(c); k++) { add(c + k); add(c - k); }
+    q.q = r.q; q.opts = o; q.a = 0; if (r.why !== undefined) q.why = r.why; else delete q.why; if (r.img) { const im = r.img(); if (im) q.img = im; } } catch (e) { console.warn("VQ", t, id, e); } };
+  V("cnt", "1", () => { const n = vR(3, 9); return { q: `Koľko čísel zapíšeš do create_line pre lomenú čiaru cez <b>${n} bodov</b>?`.replace(/>([34]) bodov/, ">$1 body"), ok: 2 * n, bad: [n, 2 * n - 1, 3 * n], why: `Každý bod = 2 čísla: ${n} · 2 = <b>${2 * n}</b>.` }; });
+})();
 render(false);
 </script>
 <script>

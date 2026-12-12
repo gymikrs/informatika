@@ -1042,7 +1042,7 @@ const taskHTML = id => RENDER[TASKS[id].type](TASKS[id]);
 function predHTML(id) { const P = PRED[id], v = S.pred[id];
   return `<div class="pred"><div class="ph1"><span class="pq">🔍 Tipni si</span><b>${P.q}</b></div>
     <p class="pl2"><span class="muted">Je to tvoja predpoveď, neboduje sa. Potom ju overíš.</span></p>
-    <div class="opts pr3">${P.opts.map((o, k) => `<button class="opt ${v === k ? "sel" : ""}" data-pred="${id}|${k}" ${v !== undefined || S.finished ? "disabled" : ""}>${o}</button>`).join("")}</div>
+    <div class="opts pr3">${ord("pred:" + id, P.opts.map((_, k) => k)).map(k => [P.opts[k], k]).map(([o, k]) => `<button class="opt ${v === k ? "sel" : ""}" data-pred="${id}|${k}" ${v !== undefined || S.finished ? "disabled" : ""}>${o}</button>`).join("")}</div>
     ${v === undefined && !S.finished ? `<p class="muted" style="font-size:14.5px;margin:8px 0 0">👆 Vyber jednu možnosť.</p>` : ""}</div>`; }
 function predCmp(id) { const v = S.pred[id], P = PRED[id];
   if (v === undefined) return `<div class="pcmp no">💭 Predpoveď si tu nezadal.</div>`;
@@ -1160,6 +1160,16 @@ document.addEventListener("click", e => {
     const f = CFG.XACT && CFG.XACT[t]; if (!f) return; if (CFG.XGUARD && CFG.XGUARD[t] && CFG.XGUARD[t]()) return; if (f(...rest) !== "async") { save(); render(false); } return; }
 });
 document.addEventListener("input", e => { const t = e.target, f = t.dataset.field; if (f) { S[f] = t.value; save(); const b = document.querySelector("[data-begin]"); if (b) b.disabled = S.name.trim().length < 3 || !S.cls; } });
+/* ===== VÝPOČTY: každý žiak má v týchto otázkach iné čísla (náhodné pre žiaka, uložené v S.vq) ===== */
+(() => { if (!S.vq) S.vq = 1 + Math.floor(Math.random() * 999999999); let vs = S.vq >>> 0;
+  const rnd = () => { vs = (vs + 0x6D2B79F5) >>> 0; let t = vs; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const vR = (a, b) => a + Math.floor(rnd() * (b - a + 1)), vP = a => a[Math.floor(rnd() * a.length)];
+  const V = (t, id, f) => { try { const T = TASKS[t], q = T && T.qs && T.qs.find(x => x.id === id); if (!q) { console.warn("VQ chýba", t, id); return; }
+    const r = f(), n = q.opts.length, seen = new Set(), o = [], add = v => { const x = String(v); if (!seen.has(x) && o.length < n) { seen.add(x); o.push(x); } };
+    [r.ok].concat(r.bad).forEach(add); const c = Number(r.ok); for (let k = 1; o.length < n && k < 50 && !isNaN(c); k++) { add(c + k); add(c - k); }
+    q.q = r.q; q.opts = o; q.a = 0; if (r.why !== undefined) q.why = r.why; else delete q.why; if (r.img) { const im = r.img(); if (im) q.img = im; } } catch (e) { console.warn("VQ", t, id, e); } };
+  V("z4", "1", () => { const g = vP([3, 2]), n = vR(2, 5), d = g * n; return { q: `Máš ${d} GB dát. Koľko hodín HD filmu (${g} GB/h) pozrieš?`, ok: `${n} ${n === 1 ? "hodinu" : n < 5 ? "hodiny" : "hodín"}`, bad: [`${d} hodín`, `${d * g} hodín`, `${n + 2} hodín`] }; });
+})();
 render(false);
 
 </script>

@@ -985,6 +985,14 @@ document.addEventListener("click", e => {
   if (ds.cx) { const [t, a, v] = ds.cx.split("|"); if (S.t[t]) return; TASKS[t].act(a, v, X(t)); save(); render(false); return; }
 });
 document.addEventListener("input", e => { const t = e.target, f = t.dataset.field; if (f) { S[f] = t.value; save(); const b = document.querySelector("[data-begin]"); if (b) b.disabled = S.name.trim().length < 3 || !S.cls; } });
+/* ===== MIEŠANIE: tlačidlá s odpoveďami premiešané pre každého žiaka (poradie uložené v S.ord) ===== */
+(() => { const SEL = "[data-pk]", attr = SEL.slice(1, -1);
+  const mix = () => { const seen = new Set(); document.querySelectorAll("button" + SEL).forEach(b => { const p = b.parentElement; if (!p || seen.has(p) || p.dataset.mixd) return; seen.add(p);
+    const kids = [...p.children].filter(k => k.matches("button" + SEL)); if (kids.length < 3 || kids[kids.length - 1] !== p.lastElementChild) return; p.dataset.mixd = "1";
+    const key = "mixb:" + kids.map(k => k.getAttribute(attr)).join("|"); S.ord = S.ord || {}; let o = S.ord[key]; const ids = kids.map((_, i) => i);
+    if (!o || o.length !== ids.length) { o = ids.slice(); let n = 0; do { for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } n++; } while (n < 10 && o.every((x, i) => x === i)); S.ord[key] = o; try { save(); } catch (e) {} }
+    o.forEach(i => p.appendChild(kids[i])); }); };
+  try { new MutationObserver(mix).observe(document.body, { childList: true, subtree: true }); } catch (e) {} mix(); })();
 render(false);
 </script>
 <script>
