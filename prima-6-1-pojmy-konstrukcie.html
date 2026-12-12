@@ -734,10 +734,11 @@ const pic = (k, cl) => k && QIMG0()[k] ? `<figure class="${cl || "qpic"}">${QIMG
 const qpic = (T, q) => q.img || (QIMG0()[T.id + ":" + q.id] ? T.id + ":" + q.id : "");
 const withPic = (k, inner) => k && QIMG0()[k] ? `<div class="qrow"><div>${inner}</div>${pic(k)}</div>` : inner;
 function retryBtn(id) { return ""; }                 /* úlohy sa kontrolujú iba raz */
+const Z0 = " Môžeš skontrolovať aj teraz – nevyplnené časti budú za 0 bodov.";
 function checkBar(T, ready, hint) {
   const r = S.t[T.id];
   if (r) return `<div class="checkbar"><span class="score ${r.score < r.max ? "part" : ""}">${r.skip ? "Úlohu si pred testom nevyriešil: 0 bodov" : (r.score === r.max ? "Výborne! " : "") + `Získal si ${r.score} z ${r.max} ${r.max === 1 ? "bodu" : "bodov"}`}</span>${retryBtn(T.id)}</div>`;
-  return `<div class="checkbar"><button class="primary" data-check="${T.id}" ${ready ? "" : "disabled"}>Skontrolovať</button><span class="hint" data-hint="${T.id}">${ready ? "" : hint}</span></div>`;
+  return `<div class="checkbar"><button class="primary" data-check="${T.id}">Skontrolovať</button><span class="hint" data-hint="${T.id}">${ready ? "" : hint + Z0}</span></div>`;
 }
 /* možnosti A–D premiešané pre každého žiaka; aj v úlohách so spoločnými možnosťami (keep) – tam rovnaké poradie pre všetky otázky úlohy */
 function MCO(T, q) { const ids = q.opts.map((_, i) => i); if (!T.keep) return ord(T.id + ":" + q.id, ids); if (ids.length <= 2) return ids;
@@ -857,7 +858,7 @@ function testHTML(T) {
     return `<section class="tq"><div class="qh"><span class="qn">${qi + 1}</span><span>${q.q}</span><span class="pt">${done ? (tOk(q) ? "✅ 1 / 1" : "❌ 0 / 1") : "1 bod"}</span></div>
       ${img ? `<figure class="tqfig ${done ? "done" : ""}" ${q.kind === "hot" ? `data-hq="${q.id}"` : ""}>${img}</figure>` : ""}${tBody(q, done)}</section>`;
   }).join("") + (done ? `<div class="checkbar"><span class="score ${done.score < done.max ? "part" : ""}">Test: ${done.score} zo ${done.max} bodov</span></div>`
-    : `<div class="checkbar"><button class="primary" data-check="test" ${T.qs.every(tAnswered) ? "" : "disabled"}>Skontrolovať test</button><span class="hint">${T.qs.every(tAnswered) ? "Pozor, test sa dá skontrolovať iba raz." : `Odpovedz na všetky otázky (hotovo ${T.qs.filter(tAnswered).length} zo ${T.qs.length}).`}</span></div>`);
+    : `<div class="checkbar"><button class="primary" data-check="test">Skontrolovať test</button><span class="hint">${T.qs.every(tAnswered) ? "Pozor, test sa dá skontrolovať iba raz." : `Hotovo ${T.qs.filter(tAnswered).length} zo ${T.qs.length} otázok. Môžeš skontrolovať aj teraz – nezodpovedané otázky budú za 0 bodov. Test sa dá skontrolovať iba raz.`}</span></div>`);
 }
 const HZ = (q, done) => id => { const a = TA()[q.id]; let c = "hz"; if (done) c += id === q.a ? (a === id ? " hok" : " hmiss") : a === id ? " hbad" : ""; else if (a === id) c += " hsel"; return c; };
 
@@ -974,7 +975,7 @@ document.addEventListener("click", e => {
       if (ds.tbu) { const [q, i] = ds.tbu.split("|"); A[q] = (A[q] || []).filter((_, j) => j !== +i); save(); return render(false); }
     }
   }
-  if (ds.check) { if (ds.check === "test" && (!S.testLocked || S.t.test || !TASKS.test.qs.every(tAnswered))) return; return check(ds.check); }
+  if (ds.check) { if (ds.check === "test" && (!S.testLocked || S.t.test)) return; return check(ds.check); }
   if (S.testLocked) return;
   if (ds.mc) { const [t, q, i] = ds.mc.split("|"); if (S.t[t]) return; (S.d[t] = S.d[t] || {})[q] = +i; save(); return render(false); }
   if (ds.place) { const [t, id] = ds.place.split("|"); if (S.t[t]) return; const s = S.d[t] = S.d[t] || []; if (!s.includes(id)) s.push(id); save(); return render(false); }
@@ -994,7 +995,7 @@ document.addEventListener("input", e => {
     if (S.testLocked) return;
     const [tid, qid] = t.dataset.inp.split("|"); (S.d[tid] = S.d[tid] || {})[qid] = t.value; save();
     const b = document.querySelector(`[data-check="${tid}"]`), h = document.querySelector(`[data-hint="${tid}"]`), r = inputReady(TASKS[tid]);
-    if (b) b.disabled = !r; if (h) h.textContent = r ? "" : "Vyplň všetky odpovede."; return;
+    if (h) h.textContent = r ? "" : "Vyplň všetky odpovede." + Z0; return;
   }
   const f = t.dataset.field; if (!f) return;
   S[f] = t.value; save();

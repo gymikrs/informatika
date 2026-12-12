@@ -619,7 +619,7 @@ function msgHTML() { const D = S.msgDone, M = S.msg = S.msg || {}, all = MSG.eve
     <div class="msgmail"><div class="msghd">✉️ Nová správa</div>${m.parts.map(([lab, O], j) => { const o = ord("msg" + m.id + j, O.map((_, i) => i)), v = M[m.id + j];
       return `<div class="msgrow"><span class="msglab">${lab}</span><div class="msgopts">${o.map(i => { let c = "msgo"; if (v === i) c += " on"; if (D && v === i) c += i === 0 ? " ok" : " bad"; return `<button class="${c}" data-msg="${m.id}|${j}|${i}" ${D ? "disabled" : ""}>${esc(O[i])}</button>`; }).join("")}</div></div>`; }).join("")}</div></div>`).join("")
   + (D ? `<div class="checkbar"><span class="score ${S.t.g_msg.score < 8 ? "part" : ""}">Správne: ${S.t.g_msg.score} z 8</span>${S.t.g_msg.score < 8 && false ? `<button class="ghost retry" data-msgr>↺ Opraviť a skontrolovať znova</button>` : ""}</div>`
-    : `<div class="checkbar"><button class="primary" data-msgok ${all ? "" : "disabled"}>✔ Skontrolovať</button><span class="hint">${all ? "" : "Vyber jednu možnosť v každej časti oboch správ."}</span></div>`); }
+    : `<div class="checkbar"><button class="primary" data-msgok>✔ Skontrolovať</button><span class="hint">${all ? "" : "Vyber jednu možnosť v každej časti oboch správ." + Z0}</span></div>`); }
 const VIEWS = {
   portal: () => head() + `<h2>Úvodná stránka portálu</h2>
     <div class="theory tsplit"><div>
@@ -706,7 +706,7 @@ function CUSTOM_CLICK(e) { if (efClick(e)) return true;
   const el = e.target.closest && e.target.closest("button"); if (!el) return false; const ds = el.dataset;
   if (ds.cf) { S.cf = ds.cf; save(); render(false); return true; }
   if (ds.msg) { if (S.msgDone) return true; const [m, j, i] = ds.msg.split("|"); S.msg[m + j] = +i; save(); render(false); return true; }
-  if (ds.msgok !== undefined) { if (!MSG.every(m => m.parts.every((_, j) => S.msg[m.id + j] !== undefined))) return true; S.msgDone = true; award("g_msg", MSG.reduce((a, m) => a + m.parts.filter((_, j) => S.msg[m.id + j] === 0).length, 0)); save(); render(false); return true; }
+  if (ds.msgok !== undefined) { S.msgDone = true; award("g_msg", MSG.reduce((a, m) => a + m.parts.filter((_, j) => S.msg[m.id + j] === 0).length, 0)); save(); render(false); return true; }
   if (ds.msgr !== undefined) { S.msgDone = false; MSG.forEach(m => m.parts.forEach((_, j) => { if (S.msg[m.id + j] !== 0) delete S.msg[m.id + j]; })); save(); render(false); return true; }
   return false; }
 
@@ -889,10 +889,11 @@ const pic = (k, cl) => k && QIMG0()[k] ? `<figure class="${cl || "qpic"}">${QIMG
 const qpic = (T, q) => q.img || (QIMG0()[T.id + ":" + q.id] ? T.id + ":" + q.id : "");
 const withPic = (k, inner) => k && QIMG0()[k] ? `<div class="qrow"><div>${inner}</div>${pic(k)}</div>` : inner;
 function retryBtn(id) { return ""; }                 /* úlohy sa kontrolujú iba raz */
+const Z0 = " Môžeš skontrolovať aj teraz – nevyplnené časti budú za 0 bodov.";
 function checkBar(T, ready, hint) {
   const r = S.t[T.id];
   if (r) return `<div class="checkbar"><span class="score ${r.score < r.max ? "part" : ""}">${r.skip ? "Úlohu si pred testom nevyriešil: 0 bodov" : (r.score === r.max ? "Výborne! " : "") + `Získal si ${r.score} z ${r.max} ${r.max === 1 ? "bodu" : "bodov"}`}</span>${retryBtn(T.id)}</div>`;
-  return `<div class="checkbar"><button class="primary" data-check="${T.id}" ${ready ? "" : "disabled"}>Skontrolovať</button><span class="hint" data-hint="${T.id}">${ready ? "" : hint}</span></div>`;
+  return `<div class="checkbar"><button class="primary" data-check="${T.id}">Skontrolovať</button><span class="hint" data-hint="${T.id}">${ready ? "" : hint + Z0}</span></div>`;
 }
 /* možnosti A–D premiešané pre každého žiaka; aj v úlohách so spoločnými možnosťami (keep) – tam rovnaké poradie pre všetky otázky úlohy */
 function MCO(T, q) { const ids = q.opts.map((_, i) => i); if (!T.keep) return ord(T.id + ":" + q.id, ids); if (ids.length <= 2) return ids;
@@ -1012,7 +1013,7 @@ function testHTML(T) {
     return `<section class="tq"><div class="qh"><span class="qn">${qi + 1}</span><span>${q.q}</span><span class="pt">${done ? (tOk(q) ? "✅ 1 / 1" : "❌ 0 / 1") : "1 bod"}</span></div>
       ${img ? `<figure class="tqfig ${done ? "done" : ""}" ${q.kind === "hot" ? `data-hq="${q.id}"` : ""}>${img}</figure>` : ""}${tBody(q, done)}</section>`;
   }).join("") + (done ? `<div class="checkbar"><span class="score ${done.score < done.max ? "part" : ""}">Test: ${done.score} zo ${done.max} bodov</span></div>`
-    : `<div class="checkbar"><button class="primary" data-check="test" ${T.qs.every(tAnswered) ? "" : "disabled"}>Skontrolovať test</button><span class="hint">${T.qs.every(tAnswered) ? "Pozor, test sa dá skontrolovať iba raz." : `Odpovedz na všetky otázky (hotovo ${T.qs.filter(tAnswered).length} zo ${T.qs.length}).`}</span></div>`);
+    : `<div class="checkbar"><button class="primary" data-check="test">Skontrolovať test</button><span class="hint">${T.qs.every(tAnswered) ? "Pozor, test sa dá skontrolovať iba raz." : `Hotovo ${T.qs.filter(tAnswered).length} zo ${T.qs.length} otázok. Môžeš skontrolovať aj teraz – nezodpovedané otázky budú za 0 bodov. Test sa dá skontrolovať iba raz.`}</span></div>`);
 }
 const HZ = (q, done) => id => { const a = TA()[q.id]; let c = "hz"; if (done) c += id === q.a ? (a === id ? " hok" : " hmiss") : a === id ? " hbad" : ""; else if (a === id) c += " hsel"; return c; };
 
@@ -1129,7 +1130,7 @@ document.addEventListener("click", e => {
       if (ds.tbu) { const [q, i] = ds.tbu.split("|"); A[q] = (A[q] || []).filter((_, j) => j !== +i); save(); return render(false); }
     }
   }
-  if (ds.check) { if (ds.check === "test" && (!S.testLocked || S.t.test || !TASKS.test.qs.every(tAnswered))) return; return check(ds.check); }
+  if (ds.check) { if (ds.check === "test" && (!S.testLocked || S.t.test)) return; return check(ds.check); }
   if (S.testLocked) return;
   if (ds.mc) { const [t, q, i] = ds.mc.split("|"); if (S.t[t]) return; (S.d[t] = S.d[t] || {})[q] = +i; save(); return render(false); }
   if (ds.place) { const [t, id] = ds.place.split("|"); if (S.t[t]) return; const s = S.d[t] = S.d[t] || []; if (!s.includes(id)) s.push(id); save(); return render(false); }
@@ -1149,7 +1150,7 @@ document.addEventListener("input", e => {
     if (S.testLocked) return;
     const [tid, qid] = t.dataset.inp.split("|"); (S.d[tid] = S.d[tid] || {})[qid] = t.value; save();
     const b = document.querySelector(`[data-check="${tid}"]`), h = document.querySelector(`[data-hint="${tid}"]`), r = inputReady(TASKS[tid]);
-    if (b) b.disabled = !r; if (h) h.textContent = r ? "" : "Vyplň všetky odpovede."; return;
+    if (h) h.textContent = r ? "" : "Vyplň všetky odpovede." + Z0; return;
   }
   const f = t.dataset.field; if (!f) return;
   S[f] = t.value; save();
