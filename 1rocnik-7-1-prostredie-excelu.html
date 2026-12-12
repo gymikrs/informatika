@@ -900,14 +900,16 @@ function ptYou(id, i) { const D = PTD[id], z = D.zak[i], v = ptS(id).v[i]; if (!
   if (D.type === "build") return v.length ? ptE(v.map(k => z.pcs[k]).join(z.sep == null ? " " : z.sep)) : "nič";
   return z.f.map(f => { const x = v[f.k]; return f.t === "bits" ? x.join("") : f.t === "multi" ? (x.map(j => f.o[j]).join(", ") || "nič") : f.t === "opt" ? (x >= 0 ? f.o[x] : "nič") : x + (f.u ? " " + f.u : ""); }).join(", "); }
 const ptLocked = () => !!S.testLocked;
+/* možnosti v zákazkách premiešané pre každého žiaka (uložené v S.ord) */
+function PTO(key, o) { const ids = o.map((_, i) => i); return ids.length < 3 ? ids : ord("pto:" + key + ":" + ids.length, ids); }
 function ptField(id, i, f, v) { const L = ptZL(id, i), dis = L || f.lock ? "disabled" : "", key = `${id}|${i}|${f.k}`;
   if (f.t === "num" && !f.lock && !(f.step && f.step < 1) && f.min >= 0 && f.max - f.min > 300) { const n = String(f.max).length, ds = String(Math.round(v)).padStart(n, "0").split("");
     return `<div class="ptf"><label>${f.l}${f.u ? ` <span class="muted">(${f.u})</span>` : ""}</label><div class="ptdig">${ds.map((d, j) => { const pw = n - 1 - j; return `<div class="dg ${pw % 3 === 2 && j ? "gap" : ""}"><button data-ptd="${key}|${pw}|1" ${dis} aria-label="viac">▲</button><b>${d}</b><button data-ptd="${key}|${pw}|-1" ${dis} aria-label="menej">▼</button></div>`; }).join("")}</div></div>`; }
   if (f.t === "num") { const st = f.st || [10, 1];
     return `<div class="ptf"><label>${f.l}</label><div class="stp">${f.lock ? "" : `<button class="ghost" data-ptn="${key}|-${st[0]}" ${dis}>−${st[0]}</button><button class="ghost" data-ptn="${key}|-${st[1]}" ${dis}>−${st[1]}</button>`}<b class="ptv">${v}${f.u ? " " + f.u : ""}</b>${f.lock ? ` <span class="muted">(dané)</span>` : `<button class="ghost" data-ptn="${key}|${st[1]}" ${dis}>+${st[1]}</button><button class="ghost" data-ptn="${key}|${st[0]}" ${dis}>+${st[0]}</button>`}</div>
       ${f.lock || f.noslider ? "" : `<input type="range" min="${f.min}" max="${f.max}" step="${f.step || 1}" value="${v}" data-ptr="${key}" ${dis}>`}</div>`; }
-  if (f.t === "opt") return `<div class="ptf"><label>${f.l}</label><div class="ptopts">${f.o.map((o, j) => `<button class="${v === j ? "on" : ""}" data-pto="${key}|${j}" ${dis}>${o}</button>`).join("")}</div></div>`;
-  if (f.t === "multi") return `<div class="ptf"><label>${f.l}</label><div class="ptopts">${f.o.map((o, j) => `<button class="${v.includes(j) ? "on" : ""}" data-ptm="${key}|${j}" ${dis}>${v.includes(j) ? "☑" : "☐"} ${o}</button>`).join("")}</div></div>`;
+  if (f.t === "opt") return `<div class="ptf"><label>${f.l}</label><div class="ptopts">${PTO(key, f.o).map(j => `<button class="${v === j ? "on" : ""}" data-pto="${key}|${j}" ${dis}>${f.o[j]}</button>`).join("")}</div></div>`;
+  if (f.t === "multi") return `<div class="ptf"><label>${f.l}</label><div class="ptopts">${PTO(key, f.o).map(j => `<button class="${v.includes(j) ? "on" : ""}" data-ptm="${key}|${j}" ${dis}>${v.includes(j) ? "☑" : "☐"} ${f.o[j]}</button>`).join("")}</div></div>`;
   if (f.t === "bits") return `<div class="ptf"><label>${f.l}</label><div class="ptbits">${v.map((b, j) => `<button class="${b ? "on" : ""}" data-ptb="${key}|${j}" ${dis}>${b}${f.w ? `<small>${2 ** (f.n - 1 - j)}</small>` : ""}</button>`).join("")}</div></div>`;
   return ""; }
 function ptTabs(id) { const D = PTD[id], st = ptS(id);
@@ -1201,10 +1203,13 @@ function checkBar(T) { /* MILOSKO: žiadne Skontrolovať – odpovede sa ukladaj
   if (r) return `<div class="checkbar"><span class="score ${r.score < r.max ? "part" : ""}">${(r.score === r.max ? "Výborne! " : "") + `Získal si ${r.score} z ${r.max} ${r.max === 1 ? "bodu" : "bodov"}`}</span></div>`;
   return `<div class="checkbar"><span class="hint">💾 Odpovede sa ukladajú automaticky. Zmeniť ich môžeš, kým nespustíš záverečný test.</span></div>`;
 }
+/* možnosti A–D premiešané pre každého žiaka; aj v úlohách so spoločnými možnosťami (keep) – tam rovnaké poradie pre všetky otázky úlohy */
+function MCO(T, q) { const ids = q.opts.map((_, i) => i); if (!T.keep) return ord(T.id + ":" + q.id, ids); if (ids.length <= 2) return ids;
+  const same = T.qs.every(x => (x.opts || []).length === ids.length && x.opts.every((v, i) => String(v) === String(q.opts[i]))); return ord(T.id + ":" + (same ? "all" : q.id) + ":mix", ids); }
 function mcHTML(T) {
   const done = S.t[T.id], d = S.d[T.id] || {}, rv = REVEAL();
   return qOrder(T).map((q, qi) => {
-    const o = ord(T.id + ":" + q.id, q.opts.map((_, i) => i), T.keep), good = d[q.id] === q.a;
+    const o = MCO(T, q), good = d[q.id] === q.a;
     const opts = `<div class="opts">` + o.map(i => {
       let c = "opt"; if (d[q.id] === i) c += " sel";
       if (done && rv) { if (i === q.a) c += " ok"; else if (d[q.id] === i) c += " bad"; }

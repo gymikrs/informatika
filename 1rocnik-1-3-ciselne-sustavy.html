@@ -929,14 +929,16 @@ function ptYou(id, i) { const D = PTD[id], z = D.zak[i], v = ptS(id).v[i]; if (!
   if (D.type === "build") return v.length ? ptE(v.map(k => z.pcs[k]).join(z.sep == null ? " " : z.sep)) : "nič";
   return z.f.map(f => { const x = v[f.k]; return f.t === "bits" ? x.join("") : f.t === "multi" ? (x.map(j => f.o[j]).join(", ") || "nič") : f.t === "opt" ? (x >= 0 ? f.o[x] : "nič") : x + (f.u ? " " + f.u : ""); }).join(", "); }
 const ptLocked = () => !!S.testLocked;
+/* možnosti v zákazkách premiešané pre každého žiaka (uložené v S.ord) */
+function PTO(key, o) { const ids = o.map((_, i) => i); return ids.length < 3 ? ids : ord("pto:" + key + ":" + ids.length, ids); }
 function ptField(id, i, f, v) { const L = ptZL(id, i), dis = L || f.lock ? "disabled" : "", key = `${id}|${i}|${f.k}`;
   if (f.t === "num" && !f.lock && !(f.step && f.step < 1) && f.min >= 0 && f.max - f.min > 300) { const n = String(f.max).length, ds = String(Math.round(v)).padStart(n, "0").split("");
     return `<div class="ptf"><label>${f.l}${f.u ? ` <span class="muted">(${f.u})</span>` : ""}</label><div class="ptdig">${ds.map((d, j) => { const pw = n - 1 - j; return `<div class="dg ${pw % 3 === 2 && j ? "gap" : ""}"><button data-ptd="${key}|${pw}|1" ${dis} aria-label="viac">▲</button><b>${d}</b><button data-ptd="${key}|${pw}|-1" ${dis} aria-label="menej">▼</button></div>`; }).join("")}</div></div>`; }
   if (f.t === "num") { const st = f.st || [10, 1];
     return `<div class="ptf"><label>${f.l}</label><div class="stp">${f.lock ? "" : `<button class="ghost" data-ptn="${key}|-${st[0]}" ${dis}>−${st[0]}</button><button class="ghost" data-ptn="${key}|-${st[1]}" ${dis}>−${st[1]}</button>`}<b class="ptv">${v}${f.u ? " " + f.u : ""}</b>${f.lock ? ` <span class="muted">(dané)</span>` : `<button class="ghost" data-ptn="${key}|${st[1]}" ${dis}>+${st[1]}</button><button class="ghost" data-ptn="${key}|${st[0]}" ${dis}>+${st[0]}</button>`}</div>
       ${f.lock || f.noslider ? "" : `<input type="range" min="${f.min}" max="${f.max}" step="${f.step || 1}" value="${v}" data-ptr="${key}" ${dis}>`}</div>`; }
-  if (f.t === "opt") return `<div class="ptf"><label>${f.l}</label><div class="ptopts">${f.o.map((o, j) => `<button class="${v === j ? "on" : ""}" data-pto="${key}|${j}" ${dis}>${o}</button>`).join("")}</div></div>`;
-  if (f.t === "multi") return `<div class="ptf"><label>${f.l}</label><div class="ptopts">${f.o.map((o, j) => `<button class="${v.includes(j) ? "on" : ""}" data-ptm="${key}|${j}" ${dis}>${v.includes(j) ? "☑" : "☐"} ${o}</button>`).join("")}</div></div>`;
+  if (f.t === "opt") return `<div class="ptf"><label>${f.l}</label><div class="ptopts">${PTO(key, f.o).map(j => `<button class="${v === j ? "on" : ""}" data-pto="${key}|${j}" ${dis}>${f.o[j]}</button>`).join("")}</div></div>`;
+  if (f.t === "multi") return `<div class="ptf"><label>${f.l}</label><div class="ptopts">${PTO(key, f.o).map(j => `<button class="${v.includes(j) ? "on" : ""}" data-ptm="${key}|${j}" ${dis}>${v.includes(j) ? "☑" : "☐"} ${f.o[j]}</button>`).join("")}</div></div>`;
   if (f.t === "bits") return `<div class="ptf"><label>${f.l}</label><div class="ptbits">${v.map((b, j) => `<button class="${b ? "on" : ""}" data-ptb="${key}|${j}" ${dis}>${b}${f.w ? `<small>${2 ** (f.n - 1 - j)}</small>` : ""}</button>`).join("")}</div></div>`;
   return ""; }
 function ptTabs(id) { const D = PTD[id], st = ptS(id);
@@ -1246,10 +1248,13 @@ function checkBar(T) { /* MILOSKO: žiadne Skontrolovať – odpovede sa ukladaj
   if (r) return `<div class="checkbar"><span class="score ${r.score < r.max ? "part" : ""}">${(r.score === r.max ? "Výborne! " : "") + `Získal si ${r.score} z ${r.max} ${r.max === 1 ? "bodu" : "bodov"}`}</span></div>`;
   return `<div class="checkbar"><span class="hint">💾 Odpovede sa ukladajú automaticky. Zmeniť ich môžeš, kým nespustíš záverečný test.</span></div>`;
 }
+/* možnosti A–D premiešané pre každého žiaka; aj v úlohách so spoločnými možnosťami (keep) – tam rovnaké poradie pre všetky otázky úlohy */
+function MCO(T, q) { const ids = q.opts.map((_, i) => i); if (!T.keep) return ord(T.id + ":" + q.id, ids); if (ids.length <= 2) return ids;
+  const same = T.qs.every(x => (x.opts || []).length === ids.length && x.opts.every((v, i) => String(v) === String(q.opts[i]))); return ord(T.id + ":" + (same ? "all" : q.id) + ":mix", ids); }
 function mcHTML(T) {
   const done = S.t[T.id], d = S.d[T.id] || {}, rv = REVEAL();
   return qOrder(T).map((q, qi) => {
-    const o = ord(T.id + ":" + q.id, q.opts.map((_, i) => i), T.keep), good = d[q.id] === q.a;
+    const o = MCO(T, q), good = d[q.id] === q.a;
     const opts = `<div class="opts">` + o.map(i => {
       let c = "opt"; if (d[q.id] === i) c += " sel";
       if (done && rv) { if (i === q.a) c += " ok"; else if (d[q.id] === i) c += " bad"; }
@@ -1555,6 +1560,16 @@ function testFooter(T) { const n = T.qs.filter(q => !tAnswered(q)).length;
   for (const t in F) { const T = TASKS[t]; if (!T || !T.qs) { console.warn("MCFIX task", t); continue; } T.qs.forEach(q => { const o = F[t][q.id]; if (!o) return; if (o.length !== q.opts.length) return; const n = new Array(o.length); n[q.a] = o[0]; let j = 1; for (let i = 0; i < o.length; i++) if (i !== q.a) n[i] = o[j++]; q.opts = n; }); } })();
 if (!S.started) S.cur = 0;
 if (S.testLocked && !S.t.test) S.cur = STEPS.findIndex(x => x.id === "test");
+/* ===== VÝPOČTY: každý žiak má v týchto otázkach iné čísla (náhodné pre žiaka, uložené v S.vq) ===== */
+(() => { if (!S.vq) S.vq = 1 + Math.floor(Math.random() * 999999999); let vs = S.vq >>> 0;
+  const rnd = () => { vs = (vs + 0x6D2B79F5) >>> 0; let t = vs; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const vR = (a, b) => a + Math.floor(rnd() * (b - a + 1)), vP = a => a[Math.floor(rnd() * a.length)];
+  const V = (t, id, f) => { try { const T = TASKS[t], q = T && T.qs && T.qs.find(x => x.id === id); if (!q) { console.warn("VQ chýba", t, id); return; }
+    const r = f(), n = q.opts.length, seen = new Set(), o = [], add = v => { const x = String(v); if (!seen.has(x) && o.length < n) { seen.add(x); o.push(x); } };
+    [r.ok].concat(r.bad).forEach(add); const c = Number(r.ok); for (let k = 1; o.length < n && k < 50 && !isNaN(c); k++) { add(c + k); add(c - k); }
+    q.q = r.q; q.opts = o; q.a = 0; if (r.why !== undefined) q.why = r.why; else delete q.why; if (r.img) { const im = r.img(); if (im) q.img = im; } } catch (e) { console.warn("VQ", t, id, e); } };
+  V("pojq", "1", () => { const d = vR(3, 6), n = vR(10 ** (d - 1), 10 ** d - 1); return { q: `Koľko cifier má číslo ${n}?`, ok: d, bad: [n, d - 1, d + 1] }; });
+})();
 render(true);
 clInit();
 

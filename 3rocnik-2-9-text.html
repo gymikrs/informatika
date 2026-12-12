@@ -826,7 +826,7 @@ const VIEWS = {
       <table class="rtab"><thead><tr><th>Parameter</th><th>Význam</th></tr></thead><tbody><tr><td style="white-space:nowrap"><code>text</code></td><td>zobrazený text (reťazec alebo číslo), nový riadok <code>\\n</code></td></tr><tr><td style="white-space:nowrap"><code>font</code></td><td>trojica (písmo, veľkosť, rez): rez 'bold', 'italic', 'underline' alebo kombinácia</td></tr><tr><td style="white-space:nowrap"><code>fill</code></td><td>farba textu</td></tr><tr><td style="white-space:nowrap"><code>anchor</code></td><td>ktorým bodom je text ukotvený v (x, y)</td></tr></tbody></table></div><div>${TFIG.anatomia}</div></div>
     ${ltfigs(TFIG.font, TFIG.riadky)}
     ${VEDEL("Veľkosť písma sa meria v <b>bodoch</b>: 1 bod je 1/72 palca, asi 0,35 mm. V tkinteri kladné číslo vo <code>font</code> znamená body, záporné, napríklad <code>-20</code>, znamená pixely.")}
-    <h3>Úlohy</h3>${chalHTML("c_txt", "txt", PRE + "canvas.create_text(200, 150, text='Ahoj, svet!')\n")}
+    <h3>Úlohy</h3>${chalHTML("c_txt", "txt", PRE)}
     <h3>Otázky</h3><div class="task">${taskHTML("tq")}</div>
     <h3>Úloha 2: ktorý parameter?</h3><div class="task"><div class="ins">Klikni na kartičku a potom na kôš.</div>${taskHTML("psort")}</div>` + nextBar(),
   anchor: () => head() + `<h2>Ukotvenie textu (anchor)</h2>
@@ -841,7 +841,7 @@ const VIEWS = {
     ${ltfigs(TFIG.bod, NFG.svetove)}
     ${VEDEL("Slovo <i>anchor</i> znamená po anglicky <b>kotva</b>. Text je v bode (x, y) „zakotvený“ ako loď: bod sa nehýbe a text sa okolo neho posunie podľa toho, ktorou časťou je ukotvený.")}
     ${axHTML()}
-    <h3>Úlohy</h3>${chalHTML("c_anc", "anc", PRE + "canvas.create_text(10, 10, text='Vľavo hore', anchor='nw')\n")}
+    <h3>Úlohy</h3>${chalHTML("c_anc", "anc", PRE)}
     <h3>Otázky</h3><div class="task">${taskHTML("aq")}</div>
     <h3>Úloha 2: aké ukotvenie?</h3><div class="task"><div class="ins">Klikni na kartičku a potom na kôš.</div>${taskHTML("asort")}</div>` + nextBar(),
   projekty: () => head() + `<h2>Vizitka a pozvánka</h2>
@@ -1318,10 +1318,13 @@ function checkBar(T) { /* MILOSKO: žiadne Skontrolovať – odpovede sa ukladaj
   if (r) return `<div class="checkbar"><span class="score ${r.score < r.max ? "part" : ""}">${(r.score === r.max ? "Výborne! " : "") + `Získal si ${r.score} z ${r.max} ${r.max === 1 ? "bodu" : "bodov"}`}</span></div>`;
   return `<div class="checkbar"><span class="hint">💾 Odpovede sa ukladajú automaticky. Zmeniť ich môžeš, kým nespustíš záverečný test.</span></div>`;
 }
+/* možnosti A–D premiešané pre každého žiaka; aj v úlohách so spoločnými možnosťami (keep) – tam rovnaké poradie pre všetky otázky úlohy */
+function MCO(T, q) { const ids = q.opts.map((_, i) => i); if (!T.keep) return ord(T.id + ":" + q.id, ids); if (ids.length <= 2) return ids;
+  const same = T.qs.every(x => (x.opts || []).length === ids.length && x.opts.every((v, i) => String(v) === String(q.opts[i]))); return ord(T.id + ":" + (same ? "all" : q.id) + ":mix", ids); }
 function mcHTML(T) {
   const done = S.t[T.id], d = S.d[T.id] || {}, rv = REVEAL();
   return qOrder(T).map((q, qi) => {
-    const o = ord(T.id + ":" + q.id, q.opts.map((_, i) => i), T.keep), good = d[q.id] === q.a;
+    const o = MCO(T, q), good = d[q.id] === q.a;
     const opts = `<div class="opts">` + o.map(i => {
       let c = "opt"; if (d[q.id] === i) c += " sel";
       if (done && rv) { if (i === q.a) c += " ok"; else if (d[q.id] === i) c += " bad"; }
