@@ -1196,7 +1196,7 @@ function edTk(id, max, P, ins) {
         ${done ? (S.t[id].score >= max ? `<p class="why good">Program spĺňa zadanie. ✔</p>` : `<p class="why miss">Vzorové riešenie:</p><pre class="edsol">${esc(P.sol.trim())}</pre>`) : ""}` +
         checkBar(T, st.run != null, "Najprv program spusti (▶ Run Module alebo F5)."); },
     score: () => { const st = edSt(id), ta = edTa(id); if (ta && !S.t[id]) st.code = ta.value; if (st.code != null) st.run = st.code; if (st.run == null) return 0;
-      if (P.chk && P.chk(st.run) !== true) return 0; const pct = pctOf(st.run); return pct >= 100 ? max : Math.floor(max * pct / 100); } }; }
+      if (P.chk && P.chk(st.run) !== true) return 0; if (String(st.run).trim() === String(P.start || "").trim()) return 0; /* nezmenená kostra = 0 bodov */ const pct = pctOf(st.run); return pct >= 100 ? max : Math.floor(max * pct / 100); } }; }
 
 /* ---------- Python bez grafiky: kontrola viacerými vstupmi ako v hodine ---------- */
 const edNorm = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split("\n").map(l => l.replace(/\s+/g, " ").trim()).join("\n").replace(/\n+$/, "").replace(/^\n+/, "");
@@ -1486,6 +1486,14 @@ document.addEventListener("click", e => {
   if (ds.cx) { const [t, a, v] = ds.cx.split("|"); if (S.t[t]) return; TASKS[t].act(a, v, X(t)); save(); render(false); return; }
 });
 document.addEventListener("input", e => { const t = e.target, f = t.dataset.field; if (f) { S[f] = t.value; save(); const b = document.querySelector("[data-begin]"); if (b) b.disabled = S.name.trim().length < 3 || !S.cls; } });
+/* ===== MIEŠANIE: tlačidlá s odpoveďami premiešané pre každého žiaka (poradie uložené v S.ord) ===== */
+(() => { const SEL = "[data-pk]", attr = SEL.slice(1, -1);
+  const mix = () => { const seen = new Set(); document.querySelectorAll("button" + SEL).forEach(b => { const p = b.parentElement; if (!p || seen.has(p) || p.dataset.mixd) return; seen.add(p);
+    const kids = [...p.children].filter(k => k.matches("button" + SEL)); if (kids.length < 3 || kids[kids.length - 1] !== p.lastElementChild) return; p.dataset.mixd = "1";
+    const key = "mixb:" + kids.map(k => k.getAttribute(attr)).join("|"); S.ord = S.ord || {}; let o = S.ord[key]; const ids = kids.map((_, i) => i);
+    if (!o || o.length !== ids.length) { o = ids.slice(); let n = 0; do { for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } n++; } while (n < 10 && o.every((x, i) => x === i)); S.ord[key] = o; try { save(); } catch (e) {} }
+    o.forEach(i => p.appendChild(kids[i])); }); };
+  try { new MutationObserver(mix).observe(document.body, { childList: true, subtree: true }); } catch (e) {} mix(); })();
 render(false);
 </script>
 <script>
