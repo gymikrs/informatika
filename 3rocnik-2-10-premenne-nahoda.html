@@ -328,6 +328,24 @@ code{font-family:var(--mono);background:var(--surface2);border:1px solid var(--b
 .chal button.sub.on{box-shadow:inset 0 0 0 2px var(--ok)}
 .chal button.on:not(.sub){box-shadow:inset 0 0 0 1px var(--acc)}
 </style>
+
+<style>
+/* MILOS: doplňujúce ilustrácie v teórii a v dvojici pod ňou */
+.tsplit > div > .milos-batch-figure { margin: 10px 0 0; flex: none; }
+.milos-batch-figure { justify-content: center; min-width: 0; }
+.milos-batch-figure svg { max-width: 520px; align-self: center; }
+.milos-batch-animated { animation: milos-batch-highlight 1.5s ease-in-out; }
+.milos-batch-moving { animation: milos-batch-lift 1.5s ease-in-out; }
+@keyframes milos-batch-highlight {
+  30%, 70% { fill: #e9e2fb; stroke-width: 3; }
+}
+@keyframes milos-batch-lift { 30%, 70% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .milos-batch-animated, .milos-batch-moving { animation: none; }
+}
+.tsplit > .milos-fit:last-child { justify-content: flex-start; }
+.tsplit > .milos-fit:last-child > .tfig { flex: none; }
+</style>
 </head>
 <body>
 <header class="top" id="top"></header>
@@ -1589,6 +1607,145 @@ if (S.testLocked && !S.t.test) S.cur = STEPS.findIndex(x => x.id === "test");
 render(true);
 clInit();
 
+</script>
+
+<script>
+(() => {
+  const illustrations = {
+  "premenne": [
+    "Premenné v kreslení",
+    [
+      "x + a",
+      "y - 10 · rozdiel",
+      "a // 2 · celočíselné delenie"
+    ],
+    false,
+    true,
+    false,
+    "Porovnanie"
+  ],
+  "nahoda": [
+    "Náhodné hodnoty",
+    [
+      "Zvolím možné hodnoty",
+      "Vylosujem jednu",
+      "Použijem výsledok"
+    ],
+    false,
+    true,
+    true,
+    "Náhodná hodnota v programe"
+  ],
+  "precvic": [
+    "Precvičovanie: premenné a náhoda",
+    [
+      "randint(a, b)",
+      "randrange(n) · 0 až n − 1",
+      "choice(zoznam)"
+    ],
+    false,
+    true,
+    false,
+    "Porovnanie"
+  ]
+};
+  const main = document.querySelector("#main");
+  if (!main) return;
+
+  const svgText = (value) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const wrapLabel = (label) => {
+    const lines = [""];
+    for (const word of label.split(" ")) {
+      const current = lines.at(-1);
+      const next = current ? current + " " + word : word;
+      if (current && next.length > 14 && current) lines.push(word);
+      else lines[lines.length - 1] = next;
+    }
+    return lines;
+  };
+
+  function illustration(title, labels, large, animated, gap = 0, heading = title) {
+    const figure = document.createElement("figure");
+    figure.className = "tfig milos-batch-figure";
+    if (!large && gap > 150) {
+      const rowHeight = gap > 240 ? 76 : 49;
+      const titleLine = 21;
+      const height = 37 + rowHeight * labels.length;
+      const rows = labels.map((label, index) => {
+        const y = 33 + index * rowHeight;
+        const center = y + (rowHeight - 8) / 2;
+        const dot = animated
+          ? `<circle cx="40" cy="${center}" r="11" fill="#6a3fd0"/><text x="40" y="${center + 4}" fill="white" text-anchor="middle">${index + 1}</text>`
+          : `<circle cx="40" cy="${center}" r="4" fill="#6a3fd0"/>`;
+        return `<rect x="14" y="${y}" width="412" height="${rowHeight - 8}" rx="10" fill="#f6f3ff" stroke="#8871c5" class="${animated ? "milos-batch-animated" : ""}" style="animation-delay:${index * 1500}ms"/>
+          <g class="${animated ? "milos-batch-moving" : ""}" style="animation-delay:${index * 1500}ms">
+            ${dot}<text x="58" y="${center + 5}" font-size="16" font-weight="600">${svgText(label)}</text>
+          </g>`;
+      }).join("");
+      figure.innerHTML = `<svg viewBox="0 0 440 ${height}" role="img" font-family="Rubik, Segoe UI, sans-serif" fill="#211840"><text x="220" y="${titleLine}" text-anchor="middle" font-size="17" font-weight="700">${svgText(heading)}</text>${rows}</svg>`;
+      figure.firstElementChild.setAttribute("aria-label", title + ". " + labels.join(". ") + ".");
+      return figure;
+    }
+
+    const height = large ? 200 : 104;
+    const top = large ? 52 : 26;
+    const cardHeight = large ? 122 : 70;
+    const boxes = labels.map((label, index) => {
+
+      const cell = 440 / labels.length;
+      const x = index * cell + 7;
+      const w = cell - 14;
+      const center = x + w / 2;
+      const lines = wrapLabel(label);
+      const firstLine = (large ? 124 : 61) - (lines.length - 1) * 7.5;
+      const words = lines.map((line, row) => `<text x="${center}" y="${firstLine + row * 15}" font-size="${large ? 15 : 13.5}" font-weight="600">${svgText(line)}</text>`).join("");
+      const badge = large && animated ? `<circle cx="${center}" cy="80" r="13" fill="#6a3fd0"/><text x="${center}" y="85" fill="#fff" font-size="14" font-weight="700">${index + 1}</text>` : "";
+      const arrow = animated && index < labels.length - 1 ? `<path d="M${x + w} ${top + cardHeight / 2}h14m-5 -4 5 4-5 4" fill="none" stroke="#6a3fd0" stroke-width="2"/>` : "";
+      return `<rect x="${x}" y="${top}" width="${w}" height="${cardHeight}" rx="10" fill="#f6f3ff" stroke="#8871c5" class="${animated ? "milos-batch-animated" : ""}" style="animation-delay:${index * 1500}ms"/><g class="${animated ? "milos-batch-moving" : ""}" style="animation-delay:${index * 1500}ms">${badge}${words}</g>${arrow}`;
+    }).join("");
+    figure.innerHTML = `<svg viewBox="0 0 440 ${height}" role="img" font-family="Rubik, Segoe UI, sans-serif" text-anchor="middle" fill="#211840"><text x="220" y="${large ? 28 : 17}" font-size="${large ? 18 : 15}" font-weight="700">${svgText(heading)}</text>${boxes}</svg>`;
+    figure.firstElementChild.setAttribute("aria-label", title + ". " + labels.join(". ") + ".");
+    return figure;
+  }
+
+  function showIllustration() {
+    const selected = illustrations[STEPS[S.cur]?.id];
+    const theory = main.querySelector(".theory.tsplit");
+    if (!selected || !theory || main.querySelector(".milos-batch-figure")) return;
+    const [title, labels, pair, fill, animated, heading] = selected;
+    const row = theory.nextElementSibling;
+    if (pair && row?.matches(".tfigs:has(>figure:only-child), .tfigs.one")) {
+      row.classList.remove("one");
+      row.append(illustration(title, labels, true, animated, 0, heading));
+    } else if (fill || (pair && innerWidth <= 860)) {
+      const right = theory.children[1];
+      if (!right) return;
+      const rect=node=>node.getBoundingClientRect();
+      const text=theory.children[0]?.lastElementChild;
+      const px=(style,key)=>parseFloat(style[key])||0;
+      const edges=(node)=>{const s=getComputedStyle(node); return px(s,'marginTop')+px(s,'marginBottom');};
+      const padding=(s)=>px(s,'paddingTop')+px(s,'paddingBottom')+px(s,'borderTopWidth')+px(s,'borderBottomWidth');
+      const natural=(item)=>{
+        if (!item.matches('figure')) return rect(item).height+edges(item);
+        const style=getComputedStyle(item), parts=[...item.children];
+        return padding(style)+edges(item)+Math.max(parts.length-1,0)*px(style,'rowGap')+
+          parts.reduce((sum,part)=>sum+rect(part).height+edges(part),0);
+      };
+      const rs=getComputedStyle(right);
+      const naturalRight=padding(rs)+[...right.children].reduce((sum,item)=>sum+natural(item),0)+Math.max(right.children.length-1,0)*px(rs,'rowGap');
+      const gap=text ? Math.round(rect(text).bottom-rect(right).top-naturalRight) : 0;
+      const last = right.lastElementChild;
+      if (innerWidth > 860 && last && gap < 43) return;
+      const figure = illustration(title, labels, false, animated, innerWidth > 860 ? gap : 0, heading);
+      const note = right.querySelector(":scope > .vedel");
+      right.classList.add("milos-fit");
+      right.insertBefore(figure, note);
+    }
+  }
+
+  new MutationObserver(showIllustration).observe(main, { childList: true });
+  showIllustration();
+})();
 </script>
 </body>
 </html>
