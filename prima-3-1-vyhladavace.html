@@ -897,10 +897,13 @@ function checkBar(T, ready, hint) {
   if (r) return `<div class="checkbar"><span class="score ${r.score < r.max ? "part" : ""}">${r.skip ? "Úlohu si pred testom nevyriešil: 0 bodov" : (r.score === r.max ? "Výborne! " : "") + `Získal si ${r.score} z ${r.max} ${r.max === 1 ? "bodu" : "bodov"}`}</span>${retryBtn(T.id)}</div>`;
   return `<div class="checkbar"><button class="primary" data-check="${T.id}" ${ready ? "" : "disabled"}>Skontrolovať</button><span class="hint" data-hint="${T.id}">${ready ? "" : hint}</span></div>`;
 }
+/* možnosti A–D premiešané pre každého žiaka; aj v úlohách so spoločnými možnosťami (keep) – tam rovnaké poradie pre všetky otázky úlohy */
+function MCO(T, q) { const ids = q.opts.map((_, i) => i); if (!T.keep) return ord(T.id + ":" + q.id, ids); if (ids.length <= 2) return ids;
+  const same = T.qs.every(x => (x.opts || []).length === ids.length && x.opts.every((v, i) => String(v) === String(q.opts[i]))); return ord(T.id + ":" + (same ? "all" : q.id) + ":mix", ids); }
 function mcHTML(T) {
   const done = S.t[T.id], d = S.d[T.id] || {}, rv = REVEAL();
   return qOrder(T).map((q, qi) => {
-    const o = ord(T.id + ":" + q.id, q.opts.map((_, i) => i), T.keep), good = d[q.id] === q.a;
+    const o = MCO(T, q), good = d[q.id] === q.a;
     const opts = `<div class="opts">` + o.map(i => {
       let c = "opt"; if (d[q.id] === i) c += " sel";
       if (done) { if (rv && i === q.a) c += " ok"; else if (d[q.id] === i) c += i === q.a ? " ok" : " bad"; }
@@ -1166,6 +1169,14 @@ document.addEventListener("drop", e => { const b = e.target.closest && e.target.
 document.addEventListener("dragend", () => document.querySelectorAll(".over").forEach(x => x.classList.remove("over")));
 if (!S.started) S.cur = 0;
 if (S.testLocked && !S.t.test) S.cur = STEPS.findIndex(x => x.id === "test");
+/* ===== MIEŠANIE: tlačidlá s odpoveďami premiešané pre každého žiaka (poradie uložené v S.ord) ===== */
+(() => { const SEL = "[data-pk]", attr = SEL.slice(1, -1);
+  const mix = () => { const seen = new Set(); document.querySelectorAll("button" + SEL).forEach(b => { const p = b.parentElement; if (!p || seen.has(p) || p.dataset.mixd) return; seen.add(p);
+    const kids = [...p.children]; if (kids.length < 3 || !kids.every(k => k.matches("button" + SEL))) return; p.dataset.mixd = "1";
+    const key = "mixb:" + kids.map(k => k.getAttribute(attr)).join("|"); S.ord = S.ord || {}; let o = S.ord[key]; const ids = kids.map((_, i) => i);
+    if (!o || o.length !== ids.length) { o = ids.slice(); let n = 0; do { for (let i = o.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } n++; } while (n < 10 && o.every((x, i) => x === i)); S.ord[key] = o; try { save(); } catch (e) {} }
+    o.forEach(i => p.appendChild(kids[i])); }); };
+  try { new MutationObserver(mix).observe(document.body, { childList: true, subtree: true }); } catch (e) {} mix(); })();
 render(true);
 
 </script>

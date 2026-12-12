@@ -992,10 +992,13 @@ function checkBar(T, ready, hint) {
   if (r) return `<div class="checkbar"><span class="score ${r.score < r.max ? "part" : ""}">${r.skip ? "Úlohu si pred testom nevyriešil: 0 bodov" : (r.score === r.max ? "Výborne! " : "") + `Získal si ${r.score} z ${r.max} ${r.max === 1 ? "bodu" : "bodov"}`}</span>${retryBtn(T.id)}</div>`;
   return `<div class="checkbar"><button class="primary" data-check="${T.id}" ${ready ? "" : "disabled"}>Skontrolovať</button><span class="hint" data-hint="${T.id}">${ready ? "" : hint}</span></div>`;
 }
+/* možnosti A–D premiešané pre každého žiaka; aj v úlohách so spoločnými možnosťami (keep) – tam rovnaké poradie pre všetky otázky úlohy */
+function MCO(T, q) { const ids = q.opts.map((_, i) => i); if (!T.keep) return ord(T.id + ":" + q.id, ids); if (ids.length <= 2) return ids;
+  const same = T.qs.every(x => (x.opts || []).length === ids.length && x.opts.every((v, i) => String(v) === String(q.opts[i]))); return ord(T.id + ":" + (same ? "all" : q.id) + ":mix", ids); }
 function mcHTML(T) {
   const done = S.t[T.id], d = S.d[T.id] || {}, rv = REVEAL();
   return qOrder(T).map((q, qi) => {
-    const o = ord(T.id + ":" + q.id, q.opts.map((_, i) => i), T.keep), good = d[q.id] === q.a;
+    const o = MCO(T, q), good = d[q.id] === q.a;
     const opts = `<div class="opts">` + o.map(i => {
       let c = "opt"; if (d[q.id] === i) c += " sel";
       if (done) { if (rv && i === q.a) c += " ok"; else if (d[q.id] === i) c += i === q.a ? " ok" : " bad"; }
