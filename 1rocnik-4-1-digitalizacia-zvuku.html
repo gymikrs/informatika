@@ -226,6 +226,17 @@ code{font-family:var(--mono);background:var(--surface2);border:1px solid var(--b
 
 /* LENKA: minimum prázdneho miesta a kontrola pri 390 px */
 @media (min-width:861px){.tsplit{align-items:stretch}.tsplit>div{min-width:0;display:flex;flex-direction:column;justify-content:flex-start}.tsplit>div:last-child>.tfig,.tsplit>div:last-child>figure{flex:1;display:flex;flex-direction:column;justify-content:center}.tsplit>div:last-child svg{width:100%;height:auto;max-height:100%}.theory>:first-child{margin-top:0}.theory>:last-child{margin-bottom:0}}
+.tsplit.milos-split{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+.tsplit>.milos-figures:last-child{justify-content:space-between}
+.tsplit>.milos-figures:last-child>.tfig{flex:none}
+.tsplit>.milos-figures>.tfig+.tfig{margin-top:10px}
+@media (max-width:940px){.tsplit.milos-split{grid-template-columns:minmax(0,1fr)}}
+.milos-particle{animation:milos-oscillate 2s ease-in-out infinite}
+.milos-cursor{animation:milos-scan 4s linear infinite}
+.milos-level{animation:milos-round 3s ease-in-out infinite}
+@keyframes milos-oscillate{0%,100%{transform:translateX(-8px)}50%{transform:translateX(8px)}}
+@keyframes milos-scan{from{transform:translateX(0)}to{transform:translateX(284px)}}
+@keyframes milos-round{0%,18%,100%{transform:translate(0,0)}52%,82%{transform:translate(118px,-10px)}}
 @media (max-width:390px){body{font-size:16px}.topbar,.line,main{padding-left:12px;padding-right:12px}.task,.theory,.tool,.result{padding:14px}.tfig{padding:8px}.opts,.buckets,.cards,.calc{grid-template-columns:1fr!important}.q{margin-bottom:16px}.iqa{padding-left:0}.next{margin-top:24px}.next .primary{width:100%}.sl{grid-template-columns:78px minmax(0,1fr) 48px}.org,.scr,.sv{grid-template-columns:1fr!important}}
 /* ===== HODINY: obrázky pri otázkach, opravovanie úloh, záverečný test so zámkom ===== */
 .qrow{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:16px;align-items:start}
@@ -333,7 +344,7 @@ function typo(root) { if (!root) return; const W = document.createTreeWalker(roo
     for (let i = 0; i < 2; i++) t = t.replace(/(^|[\s („])([vkszaiouVKSZAIOU]) /g, "$1$2 ");
     if (t !== o) n.nodeValue = t; }); }
 function balanceSplits(root) { /* LENKA: text vľavo a obrázky vpravo končia v rovnakej výške */
-  if (!root) return; root.querySelectorAll(".tsplit").forEach(t => { const [L, R] = t.children; if (!L || !R) return;
+  if (!root) return; root.querySelectorAll(".tsplit:not(.milos-split)").forEach(t => { const [L, R] = t.children; if (!L || !R) return;
     if (innerWidth <= 860) { t.style.gridTemplateColumns = ""; return; }
     const set = f => { t.style.gridTemplateColumns = `minmax(0,${(1 - f).toFixed(3)}fr) minmax(0,${f.toFixed(3)}fr)`; };
     t.style.alignItems = "start"; R.style.display = "block";
@@ -438,6 +449,37 @@ const sine = (x0, x1, cy, amp, cyc, ph = 0) => x => cy - amp * Math.sin(2 * Math
 const lv = i => Math.max(0, Math.min(3, Math.round(1.5 + 1.6 * Math.sin(2 * Math.PI * i / 8 + 0.5))));
 const LV = [0, 1, 2, 3, 4, 5, 6, 7].map(lv), cod = v => v.toString(2).padStart(2, "0");
 return {
+  castice: fig(SV(440, 130, `
+    ${T(220, 19, "Častice kmitajú, vlna sa šíri", { a: "middle", fs: 15, b: 1 })}
+    ${ar(64, 46, 376, 46, C.blue, 2)}
+    ${Array.from({ length: 10 }, (_, i) => {
+      const x = 56 + i * 36;
+      return `<circle cx="${x}" cy="82" r="8" fill="none" stroke="${C.mut}" stroke-dasharray="2 2"/>
+        <circle class="milos-particle" cx="${x}" cy="82" r="5.5" fill="${i === 4 ? A : C.blue}" style="animation-delay:${-2 + i * 0.18}s"/>`;
+    }).join("")}
+    ${T(220, 116, "Prerušovaný kruh označuje pokojovú polohu častice.", { a: "middle", fs: 12, c: C.mut })}`, "Pohyb častíc vzduchu pri šírení zvuku"),
+    "Sleduj ružovú časticu. Kmitá tam a späť, kým sa vlna šíri doprava."),
+  merania: fig(SV(440, 134, `
+    ${T(220, 19, "Koľko meraní prebehne za sekundu?", { a: "middle", fs: 15, b: 1 })}
+    ${[[51, 4], [91, 8]].map(([y, n]) => `<line x1="120" y1="${y}" x2="404" y2="${y}" stroke="${C.line}" stroke-width="2"/>
+      ${T(24, y + 4, n + " vzoriek", { fs: 13, b: 1 })}
+      ${Array.from({ length: n }, (_, i) => `<circle cx="${120 + i * 284 / n}" cy="${y}" r="5" fill="${A}"/>`).join("")}`).join("")}
+    <path class="milos-cursor" d="M120 32V105" stroke="${C.blue}" stroke-width="2"/>
+    ${T(120, 124, "0 s", { a: "middle", fs: 12 })}${T(404, 124, "1 s", { a: "middle", fs: 12 })}`, "Porovnanie štyroch a ôsmich meraní za sekundu"),
+    "Pri 8 meraniach za sekundu je odstup medzi vzorkami polovičný oproti 4 meraniam."),
+  uroven: fig(SV(440, 145, `
+    ${T(220, 19, "Od nameranej hodnoty ku kódu PCM", { a: "middle", fs: 15, b: 1 })}
+    ${[3, 2, 1, 0].map((n, i) => {
+      const y = 44 + i * 24;
+      return `<line x1="158" y1="${y}" x2="324" y2="${y}" stroke="${n === 3 ? A : C.line}" stroke-dasharray="4 3"/>
+        ${T(338, y + 4, String(n), { fs: 13 })}`;
+    }).join("")}
+    ${T(102, 59, "2,6", { a: "end", fs: 14, b: 1, c: C.blue })}
+    ${ar(126, 54, 241, 45, C.blue, 1.5)}
+    <circle class="milos-level" cx="118" cy="54" r="6" fill="${C.blue}"/>
+    <circle cx="236" cy="44" r="7" fill="none" stroke="${A}" stroke-width="2"/>
+    ${T(398, 49, "11₂", { a: "middle", fs: 18, b: 1, c: A })}`, "Vzorka 2,6 sa zaokrúhli na úroveň 3 a zapíše ako 11"),
+    "Pri 2-bitovom kódovaní je k vzorke 2,6 najbližšie úroveň 3. Jej binárny kód je <b>11</b>."),
   vlna: fig(SV(440, 240, `
     ${T(220, 18, "Zvuk je vlnenie vzduchu", { a: "middle", fs: 12.5, b: 1 })}
     <rect x="16" y="86" width="22" height="52" rx="3" fill="${C.ink}"/><path d="M38 92 L64 66 V158 L38 132Z" fill="${C.mut}"/>
@@ -715,7 +757,7 @@ const TASKS = {
 
 const VIEWS = {
   zvuk: () => head() + `<h2>Čo je zvuk</h2>
-    <div class="theory tsplit"><div>
+    <div class="theory tsplit milos-split"><div>
       <p><b>Zvuk</b> je mechanické vlnenie, ktoré sa šíri vzduchom (alebo vodou, kovom). Zdroj zvuku kmitá a rozkmitá okolité častice. Zvuková vlna má dve hlavné vlastnosti:</p>
       <table class="rtab"><thead><tr><th>Vlastnosť</th><th>Čo znamená a čo určuje</th></tr></thead><tbody>
         <tr><td><b>frekvencia</b> (kmitočet)</td><td>koľko kmitov urobí za sekundu, jednotka <b>hertz (Hz)</b>. Určuje <b>výšku tónu</b>: tón A má 440 Hz.</td></tr>
@@ -723,7 +765,7 @@ const VIEWS = {
       <p>Človek počuje asi od <b>20 Hz do 20 kHz</b>.</p>
       <p>Zvuk v prírode je <b>analógový</b>: mení sa <b>spojito</b>, v každom okamihu má nejakú hodnotu. Mikrofón ho premení na elektrický signál, ktorý je tiež analógový. Počítač však ukladá iba čísla, preto treba signál <b>digitalizovať</b>.</p>
       <p>Robí to <b>A/D prevodník</b> (analógovo-digitálny) vo zvukovej karte. Pri prehrávaní <b>D/A prevodník</b> premení čísla späť na signál pre reproduktor.</p>
-    </div><div>${TFIG.vlna}</div></div>
+    </div><div class="milos-figures">${TFIG.vlna}${TFIG.castice}</div></div>
     ${ltfigs(TFIG.frekv, TFIG.ad)}
     ${VEDEL("Zvuk sa vo vzduchu šíri rýchlosťou asi 343 m/s, vo vode asi 1&nbsp;500 m/s. Vo vákuu, napríklad vo vesmíre, sa nešíri vôbec, lebo tam nie sú častice, ktoré by kmitali.")}
     <div class="tool"><b>Generátor tónu</b> – zmeň frekvenciu a hlasitosť a vypočuj si rozdiel.<canvas id="tcv" width="720" height="140" class="wave"></canvas>
@@ -734,21 +776,21 @@ const VIEWS = {
     <h3>Úloha 1: otázky</h3><div class="task">${taskHTML("zq")}</div>
     <h3>Úloha 2: analógový, alebo digitálny?</h3><div class="task"><div class="ins">Klikni na kartičku a potom na kôš.</div>${taskHTML("asort")}</div>` + nextBar(),
   vzorkovanie: () => head() + `<h2>Vzorkovanie</h2>
-    <div class="theory tsplit"><div>
+    <div class="theory tsplit milos-split"><div>
       <p>Digitalizácia zvuku má dva kroky. Prvý je <b>vzorkovanie</b>: hodnota signálu sa meria v pravidelných časových okamihoch. Jedno meranie je <b>vzorka</b>. Počet vzoriek za sekundu je <b>vzorkovacia frekvencia</b> (Hz, kHz).</p>
       <p>Čím viac vzoriek, tým presnejšie zachytíme vlnu. <b>Nyquistova–Shannonova veta</b> hovorí: vzorkovacia frekvencia musí byť <b>aspoň 2-krát vyššia</b> ako najvyššia frekvencia v zvuku. Inak vznikne <b>aliasing</b>, falošný tón, ktorý v pôvodnom zvuku nebol.</p>
       <table class="rtab"><thead><tr><th>Použitie</th><th>Vzorkovacia frekvencia</th></tr></thead><tbody>
         <tr><td>hudobné <b>CD</b> (človek počuje do 20 kHz)</td><td>44,1 kHz</td></tr>
         <tr><td>zvuk vo <b>videu</b></td><td>48 kHz</td></tr>
         <tr><td><b>telefón</b> (stačí na reč)</td><td>8 kHz</td></tr></tbody></table>
-    </div><div>${TFIG.vzorky}</div></div>
+    </div><div class="milos-figures">${TFIG.vzorky}${TFIG.merania}</div></div>
     ${ltfigs(TFIG.hustota, TFIG.alias)}
     ${VEDEL("Aliasing poznáš aj z filmov: koleso idúceho auta sa niekedy zdá, akoby sa točilo pomaly alebo dozadu. Kamera sníma iba 24 až 30 snímok za sekundu, teda „vzorkuje“ rýchlo sa točiace koleso príliš pomaly.")}
     <h3>Úloha 1: vyskúšaj simulátor</h3><div class="task">${goalsHTML(smGoals(), "g_sm")}</div>
     <div class="tool ${ptSX("g_sm") && !S.testLocked ? "ptlock" : ""}">${smHTML()}<p class="muted" style="font-size:13px">Signál má dve zložky: 400 Hz a 1 200 Hz. Pri nízkej frekvencii vzorkovania sa vysoká zložka stratí alebo zmení na iný tón.</p></div>${ptSubX("g_sm", Object.keys(S.sg || {}).length > 0, "simulátor", "Najprv nastav simulátor.")}
     <h3>Úloha 2: vzorkovanie</h3><div class="task"><div class="ins">Pri každej zákazke nastav správnu odpoveď alebo hodnotu.</div>${ptHTML("p_vq")}</div>` + nextBar(),
   kvantovanie: () => head() + `<h2>Kvantovanie a PCM</h2>
-    <div class="theory tsplit"><div>
+    <div class="theory tsplit milos-split"><div>
       <p>Druhý krok je <b>kvantovanie</b>: nameraná hodnota vzorky sa zaokrúhli na najbližšiu z pevných <b>úrovní</b>. Počet úrovní určuje <b>bitová hĺbka</b> (rozlíšenie): pri <i>n</i> bitoch je úrovní <b>2<sup>n</sup></b>.</p>
       <table class="rtab"><thead><tr><th>Bitová hĺbka</th><th>Počet úrovní</th></tr></thead><tbody>
         <tr><td>8 bitov</td><td>256</td></tr>
@@ -756,7 +798,7 @@ const VIEWS = {
         <tr><td>24 bitov (štúdio)</td><td>16 777 216</td></tr></tbody></table>
       <p>Zaokrúhľovanie spôsobuje chybu, ktorú počuť ako <b>kvantizačný šum</b>.</p>
       <p>Nakoniec sa každá vzorka zapíše ako <b>binárne číslo</b> svojej úrovne. Tento spôsob sa volá <b>PCM</b> (pulzne kódová modulácia). Súbory <b>WAV</b> a <b>AIFF</b> a hudobné CD obsahujú práve nekomprimovaný PCM záznam.</p>
-    </div><div>${TFIG.kvant}</div></div>
+    </div><div class="milos-figures">${TFIG.kvant}${TFIG.uroven}</div></div>
     ${ltfigs(TFIG.bity, TFIG.pcmstream)}
     ${VEDEL("Záznam s 24 bitmi dokáže zachytiť rozdiel medzi najtichším a najhlasnejším zvukom asi 144 dB. To je viac, ako zvládne ľudské ucho.")}
     <div class="tool">${pcmSVG()}<p class="muted" style="font-size:13px">Signál je vzorkovaný 8-krát a kvantovaný do 8 úrovní (0 až 7), teda 3 bity na vzorku. Napríklad úroveň 3 má kód <code>011</code>. Celý záznam je postupnosť bitov za sebou.</p></div>
