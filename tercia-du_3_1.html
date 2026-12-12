@@ -775,6 +775,27 @@ const PST = (pal, items, cap, q) => PS(pal, items, cap, q, 220, 190);
 
 const MASCOT_FN = mood => SV(104, 98, animal(MAS, 0, 0, 1, mood), "Vlk Hlások");
 
+/* ===== POHYBLIVÉ UKÁŽKY (SVG animácie v pokusoch – bežia dokola) ===== */
+const MV = (() => {
+  const f4 = x => (+x).toFixed(4);
+  /* skokovitá zmena hodnoty: pts = [[čas v s, hodnota], …], T = dĺžka slučky v s */
+  const seq = (attr, pts, T) => `<animate attributeName="${attr}" values="${pts.map(p => p[1]).join(";")}" keyTimes="${pts.map(p => f4(Math.min(p[0] / T, 1))).join(";")}" dur="${T}s" calcMode="discrete" repeatCount="indefinite"/>`;
+  /* plynulá zmena: pts musia začínať v 0 a končiť v T */
+  const lin = (attr, pts, T) => `<animate attributeName="${attr}" values="${pts.map(p => p[1]).join(";")}" keyTimes="${pts.map(p => f4(p[0] / T)).join(";")}" dur="${T}s" calcMode="linear" repeatCount="indefinite"/>`;
+  const tr = (type, pts, T, disc) => `<animateTransform attributeName="transform" type="${type}" values="${pts.map(p => p[1]).join(";")}" keyTimes="${pts.map(p => f4(Math.min(p[0] / T, 1))).join(";")}" dur="${T}s" calcMode="${disc ? "discrete" : "linear"}" repeatCount="indefinite"/>`;
+  const svg = (w, h, bg, body) => `<svg viewBox="0 0 ${w} ${h}" style="width:100%;max-width:420px;display:block;background:${bg};border:1px solid #CBD5E1;border-radius:10px">${body}</svg>`;
+  /* predmet letí zľava doprava; xs = polohy snímok (v px), každá snímka trvá 1/fps s; potom chvíľa pauza */
+  const fly = (o) => { const { xs, fps, y, w, h, bg, ghost, col, emoji, extra, r } = Object.assign({ y: 30, w: 320, h: 60, bg: "#F8FAFC", ghost: 1, col: "#3F6FA8", r: 10 }, o);
+    const dur = (xs.length - 1) / fps, T = dur + 0.6, pts = xs.map((x, i) => [i / fps, x.toFixed(1)]);
+    const g = ghost ? xs.map(x => emoji ? `<text x="${x.toFixed(1)}" y="${y + 7}" font-size="20" text-anchor="middle" opacity=".16">${emoji}</text>` : `<circle cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="${col}" opacity=".16"/>`).join("") : "";
+    const m = emoji ? `<text x="${xs[0]}" y="${y + 7}" font-size="20" text-anchor="middle">${emoji}${seq("x", pts, T)}</text>` : `<circle cx="${xs[0]}" cy="${y}" r="${r}" fill="${col}">${seq("cx", pts, T)}</circle>`;
+    return svg(w, h, bg, (extra || "") + g + m); };
+  /* polohy pri danom fps za 1 s medzi x0 a x1 */
+  const steps = (fps, x0, x1, ease) => Array.from({ length: fps + 1 }, (_, i) => { const t = i / fps; return x0 + (x1 - x0) * (ease ? ease(t) : t); });
+  const played = st => !!(st.last && st.last.c && JSON.stringify(st.last.c) === JSON.stringify(st.c || {}));
+  const wait = (txt) => `<div class="mini" style="text-align:center;color:#64748B">${txt || "▶ Stlač tlačidlo a pozri si ukážku."}</div>`;
+  return { seq, lin, tr, svg, fly, steps, played, wait };
+})();
 const W = {"name": "Za splneným mesiacom", "veh": "🐺", "dir": "up", "unit": "m", "vals": [300, 600, 900, 1200, 1500, 1800], "start": "údolie", "startE": "🌲", "btn": "🐺 Vyraziť do noci", "next": "Stúpať vyššie:", "go": "🌙 Stúpame k:", "particle": "✨", "story": "S vlkom Hláskom vystúpiš za mesiacom cez 6 zastávok. Na Vlčej skale pri splnenom mesiaci čaká truhlica s pokladom.", "empty": ["🪨", "Obyčajný kameň"], "cols": ["#3A6A4A", "#2F6A8A", "#4A4A8A", "#5A4A7A", "#3A3A6A", "#2A2A5A"], "bg": ["#2A3A5A", "#0F1530"], "trail": "#B8C4E0", "label": "#E8EDF7", "ov": "linear-gradient(0deg,#3A6A4AF7,#2A2A5AF7)", "deco": [["⭐", 0.12, 0.08, 16], ["🦉", 0.86, 0.3, 20], ["🌲", 0.12, 0.9, 24], ["⭐", 0.86, 0.62, 14], ["🌲", 0.9, 0.92, 22]], "levels": [{"t": "Lesná čistina", "e": "🌲"}, {"t": "Šumiaci potok", "e": "💧"}, {"t": "Jaskyňa ozveny", "e": "🗣️"}, {"t": "Skalný hrebeň", "e": "⛰️"}, {"t": "Vlčia skala", "e": "🐺"}, {"t": "Splnený mesiac", "e": "🌕"}]};
 const TH = (txt, figs) => `<div class="theory tsplit"><div>${txt}</div><div class="tfigs">${figs}</div></div>`;
 /* ===== OBSAH: Tercia DU_3.1 Nahrávanie a prehrávanie zvuku (bádateľská) ===== */
@@ -836,7 +857,9 @@ const CFG = {
     speed: { id: "speed", type: "lab", lab: {
       ins: "Prehraj nahrávku „Ahoj!“ rôznou rýchlosťou a pozoruj vlnu.",
       ctrls: [{ k: "s", t: "Rýchlosť:", opts: ["0,5×", "1×", "2×"] }], live: true, run: st => { st.ss = st.ss || {}; st.ss[st.c.s === undefined ? 1 : st.c.s] = 1; return { ok: true }; },
-      view: st => { const s = st.c.s === undefined ? 1 : st.c.s; return t31Wave([3, 6, 12][s], .7) + `<p class="muted" style="margin:6px 0 0">${["🐻 hlboký, pomalý hlas", "🙂 normálny hlas", "🐹 vysoký „škrečkový“ hlas"][s]}</p>`; },
+      view: st => { const s = st.c.s === undefined ? 1 : st.c.s, f = [3, 6, 12][s], w = 300, h = 90; let d = ""; for (let x = 0; x <= 2 * w; x += 2) { const y = h / 2 - Math.sin(x / w * Math.PI * 2 * f) * .7 * (h / 2 - 6); d += (x ? "L" : "M") + x + " " + y.toFixed(1); }
+        const dur = [6, 3, 1.5][s];
+        return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;max-width:420px;display:block;background:#0F1B2D;border-radius:8px"><defs><clipPath id="t31c"><rect width="${w}" height="${h}"/></clipPath></defs><line x1="0" y1="${h / 2}" x2="${w}" y2="${h / 2}" stroke="#334"/><g clip-path="url(#t31c)"><path d="${d}" fill="none" stroke="#7DD3FC" stroke-width="2"><animateTransform attributeName="transform" type="translate" values="0 0;-${w} 0" dur="${dur}s" repeatCount="indefinite"/></path></g><text x="${w - 6}" y="14" font-size="11" text-anchor="end" fill="#94A3B8">▶ ${["0,5×", "1×", "2×"][s]}</text></svg>` + `<p class="muted" style="margin:6px 0 0">${["🐻 hlboký, pomalý hlas", "🙂 normálny hlas", "🐹 vysoký „škrečkový“ hlas"][s]}</p>`; },
       qs: [{ id: "q1", q: "Čo sa stalo pri rýchlosti 2×?", opts: ["Vlny zhustli, hlas je vyšší", "Hlas je hlbší", "Nič sa nezmenilo"], a: 0, need: st => st.ss && st.ss[2], needT: "Vyskúšaj 2×." }],
       why: "Rýchlejšie prehrávanie = hustejšie vlny = <b>vyšší</b> tón." } },
     z3: { id: "z3", type: "mc", qs: [{ id: "1", q: "Prehliadač sa pýta „Povoliť mikrofón?“. Kedy klikneš Povoliť?", opts: ["Keď chcem nahrávať v dôveryhodnej aplikácii", "Vždy, na každej stránke", "Nikdy", "Keď mi to napíše reklama"], a: 0 }, { id: "2", q: "Kde vznikne čistejšia nahrávka?", opts: ["V tichej izbe pri mikrofóne", "Na chodbe cez prestávku", "Pri bežiacom televízore", "Na zastávke autobusu"], a: 0 }] },

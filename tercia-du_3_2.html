@@ -728,6 +728,27 @@ const PST = (pal, items, cap, q) => PS(pal, items, cap, q, 220, 190);
 
 const MASCOT_FN = ECHO;
 
+/* ===== POHYBLIVÉ UKÁŽKY (SVG animácie v pokusoch – bežia dokola) ===== */
+const MV = (() => {
+  const f4 = x => (+x).toFixed(4);
+  /* skokovitá zmena hodnoty: pts = [[čas v s, hodnota], …], T = dĺžka slučky v s */
+  const seq = (attr, pts, T) => `<animate attributeName="${attr}" values="${pts.map(p => p[1]).join(";")}" keyTimes="${pts.map(p => f4(Math.min(p[0] / T, 1))).join(";")}" dur="${T}s" calcMode="discrete" repeatCount="indefinite"/>`;
+  /* plynulá zmena: pts musia začínať v 0 a končiť v T */
+  const lin = (attr, pts, T) => `<animate attributeName="${attr}" values="${pts.map(p => p[1]).join(";")}" keyTimes="${pts.map(p => f4(p[0] / T)).join(";")}" dur="${T}s" calcMode="linear" repeatCount="indefinite"/>`;
+  const tr = (type, pts, T, disc) => `<animateTransform attributeName="transform" type="${type}" values="${pts.map(p => p[1]).join(";")}" keyTimes="${pts.map(p => f4(Math.min(p[0] / T, 1))).join(";")}" dur="${T}s" calcMode="${disc ? "discrete" : "linear"}" repeatCount="indefinite"/>`;
+  const svg = (w, h, bg, body) => `<svg viewBox="0 0 ${w} ${h}" style="width:100%;max-width:420px;display:block;background:${bg};border:1px solid #CBD5E1;border-radius:10px">${body}</svg>`;
+  /* predmet letí zľava doprava; xs = polohy snímok (v px), každá snímka trvá 1/fps s; potom chvíľa pauza */
+  const fly = (o) => { const { xs, fps, y, w, h, bg, ghost, col, emoji, extra, r } = Object.assign({ y: 30, w: 320, h: 60, bg: "#F8FAFC", ghost: 1, col: "#3F6FA8", r: 10 }, o);
+    const dur = (xs.length - 1) / fps, T = dur + 0.6, pts = xs.map((x, i) => [i / fps, x.toFixed(1)]);
+    const g = ghost ? xs.map(x => emoji ? `<text x="${x.toFixed(1)}" y="${y + 7}" font-size="20" text-anchor="middle" opacity=".16">${emoji}</text>` : `<circle cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="${col}" opacity=".16"/>`).join("") : "";
+    const m = emoji ? `<text x="${xs[0]}" y="${y + 7}" font-size="20" text-anchor="middle">${emoji}${seq("x", pts, T)}</text>` : `<circle cx="${xs[0]}" cy="${y}" r="${r}" fill="${col}">${seq("cx", pts, T)}</circle>`;
+    return svg(w, h, bg, (extra || "") + g + m); };
+  /* polohy pri danom fps za 1 s medzi x0 a x1 */
+  const steps = (fps, x0, x1, ease) => Array.from({ length: fps + 1 }, (_, i) => { const t = i / fps; return x0 + (x1 - x0) * (ease ? ease(t) : t); });
+  const played = st => !!(st.last && st.last.c && JSON.stringify(st.last.c) === JSON.stringify(st.c || {}));
+  const wait = (txt) => `<div class="mini" style="text-align:center;color:#64748B">${txt || "▶ Stlač tlačidlo a pozri si ukážku."}</div>`;
+  return { seq, lin, tr, svg, fly, steps, played, wait };
+})();
 const W = {"name": "Koncertné turné", "veh": "🚐", "dir": "right", "unit": "", "vals": null, "start": "skúšobňa", "startE": "🎸", "btn": "🚐 Nasadnúť do dodávky kapely", "next": "Ďalší koncert:", "go": "🎤 Ideme hrať do:", "particle": "🎵", "story": "S kapelou pôjdeš na turné cez 6 miest Európy. Po poslednom koncerte čaká truhlica s pokladom.", "empty": ["🎫", "Neplatný lístok"], "cols": ["#C0392B", "#D9A441", "#2F86B8", "#6A3FD0", "#3A9A6B", "#E0588F"], "bg": ["#F3EEFF", "#FDEEF5"], "trail": "#4A2A6A", "label": "#2A1A3A", "ov": "linear-gradient(90deg,#C0392BF7,#E0588FF7)", "deco": [["🎸", 0.06, 0.2, 22], ["🥁", 0.3, 0.9, 20], ["🎹", 0.52, 0.12, 20], ["🎺", 0.74, 0.9, 20], ["🎤", 0.95, 0.16, 22]], "levels": [{"t": "Bratislava", "e": "🏰", "stop": "Bratislava"}, {"t": "Viedeň", "e": "🎻", "stop": "Viedeň"}, {"t": "Praha", "e": "🌉", "stop": "Praha"}, {"t": "Berlín", "e": "🐻", "stop": "Berlín"}, {"t": "Paríž", "e": "🗼", "stop": "Paríž"}, {"t": "Londýn", "e": "💂", "stop": "Londýn"}]};
 const TH = (txt, figs) => `<div class="theory tsplit"><div>${txt}</div><div class="tfigs">${figs}</div></div>`;
 /* ===== OBSAH: Tercia DU_3.2 Úprava zvuku v PC (bádateľská) ===== */
@@ -811,7 +832,10 @@ const CFG = {
       ins: "Mixuješ podcast: hlas a hudba v pozadí. Nastav hlasitosti a pusti ukážku.",
       ctrls: [{ k: "h", t: "Hlas:", opts: ["🔈 tichý", "🔊 hlasný"] }, { k: "m", t: "Hudba:", opts: ["🔈 tichá", "🔊 hlasná"] }], btn: "▶ Ukážka",
       run: st => { const h = st.c.h || 0, m = st.c.m || 0; return { ok: h === 1 && m === 0, h, m }; },
-      view: st => `<div class="mini" style="font-size:22px">🎙️ ${st.c.h ? "▮▮▮▮" : "▮"} &nbsp; 🎵 ${st.c.m ? "▮▮▮▮" : "▮"}</div>`,
+      view: st => { if (!MV.played(st)) return MV.wait("▶ Nastav hlasitosti a stlač Ukážka."); const h = st.c.h || 0, m = st.c.m || 0, T = 1.2;
+        const meter = (y, loud, col, seed) => Array.from({ length: 16 }, (_, i) => { const hs = [0, 1, 2, 3, 4].map(k => { const v = Math.abs(Math.sin((i + 1) * (k + 2) * 1.7 + seed)); return (loud ? 6 + v * 28 : 2 + v * 7).toFixed(1); }); return `<rect x="${70 + i * 15}" y="${y - +hs[0]}" width="10" height="${hs[0]}" rx="2" fill="${col}"><animate attributeName="height" values="${hs.join(";")};${hs[0]}" dur="${T}s" repeatCount="indefinite"/><animate attributeName="y" values="${hs.map(v => (y - v).toFixed(1)).join(";")};${(y - hs[0]).toFixed(1)}" dur="${T}s" repeatCount="indefinite"/></rect>`; }).join("");
+        const say = h && !m ? "„Vitajte pri našom podcaste…“" : m ? "„Vit… ♪♪ …pod… ♪♪♪“" : "„(vitajte… pri…)“";
+        return `<div class="mini">${MV.svg(320, 110, "#0F172A", `<text x="10" y="42" font-size="20">🎙️</text><text x="34" y="42" font-size="10" fill="#94A3B8">hlas</text>${meter(46, h, "#38BDF8", 1)}<text x="10" y="90" font-size="20">🎵</text><text x="34" y="90" font-size="10" fill="#94A3B8">hudba</text>${meter(94, m, "#F472B6", 4)}<text x="160" y="106" font-size="10" text-anchor="middle" fill="#E2E8F0">${say}</text>`)}</div>`; },
       res: r => r.ok ? "✅ Hlasu je dobre rozumieť, hudba jemne hrá v pozadí." : r.m ? "😵 Hudba <b>prehlušila hlas</b>, nerozumieť ani slovo." : "🤏 Všetko je pritiché.",
       goals: [{ t: "Namixuj podcast tak, aby bolo rozumieť.", f: st => (st.runs || []).some(r => r.ok) }],
       qs: [{ id: "q1", q: "Čo urobila hlasná hudba?", opts: ["Prehlušila hlas", "Zlepšila hlas", "Nič"], a: 0, need: st => (st.runs || []).some(r => r.m), needT: "Skús hlasnú hudbu." }],

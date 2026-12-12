@@ -834,6 +834,27 @@ const PST = (pal, items, cap, q) => PS(pal, items, cap, q, 220, 190);
 
 const MASCOT_FN = APKA;
 
+/* ===== POHYBLIVÉ UKÁŽKY (SVG animácie v pokusoch – bežia dokola) ===== */
+const MV = (() => {
+  const f4 = x => (+x).toFixed(4);
+  /* skokovitá zmena hodnoty: pts = [[čas v s, hodnota], …], T = dĺžka slučky v s */
+  const seq = (attr, pts, T) => `<animate attributeName="${attr}" values="${pts.map(p => p[1]).join(";")}" keyTimes="${pts.map(p => f4(Math.min(p[0] / T, 1))).join(";")}" dur="${T}s" calcMode="discrete" repeatCount="indefinite"/>`;
+  /* plynulá zmena: pts musia začínať v 0 a končiť v T */
+  const lin = (attr, pts, T) => `<animate attributeName="${attr}" values="${pts.map(p => p[1]).join(";")}" keyTimes="${pts.map(p => f4(p[0] / T)).join(";")}" dur="${T}s" calcMode="linear" repeatCount="indefinite"/>`;
+  const tr = (type, pts, T, disc) => `<animateTransform attributeName="transform" type="${type}" values="${pts.map(p => p[1]).join(";")}" keyTimes="${pts.map(p => f4(Math.min(p[0] / T, 1))).join(";")}" dur="${T}s" calcMode="${disc ? "discrete" : "linear"}" repeatCount="indefinite"/>`;
+  const svg = (w, h, bg, body) => `<svg viewBox="0 0 ${w} ${h}" style="width:100%;max-width:420px;display:block;background:${bg};border:1px solid #CBD5E1;border-radius:10px">${body}</svg>`;
+  /* predmet letí zľava doprava; xs = polohy snímok (v px), každá snímka trvá 1/fps s; potom chvíľa pauza */
+  const fly = (o) => { const { xs, fps, y, w, h, bg, ghost, col, emoji, extra, r } = Object.assign({ y: 30, w: 320, h: 60, bg: "#F8FAFC", ghost: 1, col: "#3F6FA8", r: 10 }, o);
+    const dur = (xs.length - 1) / fps, T = dur + 0.6, pts = xs.map((x, i) => [i / fps, x.toFixed(1)]);
+    const g = ghost ? xs.map(x => emoji ? `<text x="${x.toFixed(1)}" y="${y + 7}" font-size="20" text-anchor="middle" opacity=".16">${emoji}</text>` : `<circle cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="${col}" opacity=".16"/>`).join("") : "";
+    const m = emoji ? `<text x="${xs[0]}" y="${y + 7}" font-size="20" text-anchor="middle">${emoji}${seq("x", pts, T)}</text>` : `<circle cx="${xs[0]}" cy="${y}" r="${r}" fill="${col}">${seq("cx", pts, T)}</circle>`;
+    return svg(w, h, bg, (extra || "") + g + m); };
+  /* polohy pri danom fps za 1 s medzi x0 a x1 */
+  const steps = (fps, x0, x1, ease) => Array.from({ length: fps + 1 }, (_, i) => { const t = i / fps; return x0 + (x1 - x0) * (ease ? ease(t) : t); });
+  const played = st => !!(st.last && st.last.c && JSON.stringify(st.last.c) === JSON.stringify(st.c || {}));
+  const wait = (txt) => `<div class="mini" style="text-align:center;color:#64748B">${txt || "▶ Stlač tlačidlo a pozri si ukážku."}</div>`;
+  return { seq, lin, tr, svg, fly, steps, played, wait };
+})();
 const W = {"name": "Pirátsky ostrov", "veh": "🏴‍☠️", "dir": "right", "unit": "námorných míľ", "vals": [5, 15, 30, 50, 75, 100], "start": "prístav", "startE": "⚓", "btn": "🏴‍☠️ Vyplávať s pirátmi", "next": "Plávať ďalej:", "go": "⛵ Plávame k:", "particle": "🌊", "story": "S chobotnicou Apkou sa preplavíš pirátskou loďou cez 6 miest. Na ostrove pokladov čaká truhlica s pokladom.", "empty": ["🐚", "Obyčajná mušľa"], "cols": ["#2F86B8", "#3A9A6B", "#6A6A6A", "#1F5A8A", "#7A5A3A", "#D9A441"], "bg": ["#DDF1FA", "#FFF1D6"], "trail": "#4A2A0C", "label": "#2A1A0C", "ov": "linear-gradient(90deg,#2F86B8F7,#D9A441F7)", "deco": [["🦜", 0.06, 0.2, 22], ["🦈", 0.3, 0.9, 20], ["⛵", 0.52, 0.12, 22], ["🗺️", 0.74, 0.9, 20], ["🏝️", 0.95, 0.16, 24]], "levels": [{"t": "Prístav pirátov", "e": "⚓"}, {"t": "Papagájí ostrov", "e": "🦜"}, {"t": "Lebková skala", "e": "💀"}, {"t": "Žraločia zátoka", "e": "🦈"}, {"t": "Jaskyňa so sviečkami", "e": "🕯️"}, {"t": "Ostrov pokladov", "e": "🏝️"}]};
 const TH = (txt, figs) => `<div class="theory tsplit"><div>${txt}</div><div class="tfigs">${figs}</div></div>`;
 /* ===== OBSAH: Sekunda DU_1.8 Aplikačný softvér – PDF, grafika, hudba (bádateľská) ===== */
@@ -907,7 +928,11 @@ const CFG = {
       ins: "Máš playlist so 4 piesňami. Zapni tlačidlá a klikni na <b>▶ Prehrať</b>. Sleduj poradie.",
       ctrls: [{ k: "s", t: "🔀 Náhodne:", opts: ["vypnuté", "zapnuté"] }, { k: "r", t: "🔁 Opakovať:", opts: ["vypnuté", "zapnuté"] }], btn: "▶ Prehrať",
       run: st => { const s = st.c.s || 0, r = st.c.r || 0; return { ok: true, s, r }; },
-      view: st => `<div class="mini">${S18_SONG.join("<br>")}</div>`,
+      view: st => { if (!MV.played(st)) return `<div class="mini">${S18_SONG.join("<br>")}</div>`; const s = st.c.s || 0, r = st.c.r || 0, ord = s ? [2, 0, 3, 1] : [0, 1, 2, 3], step = 0.9, T = r ? 4 * step : 4 * step + 1.6;
+        const rows = S18_SONG.map((n, i) => `<text x="40" y="${24 + i * 22}" font-size="13" fill="#0F172A">${n}</text>`).join("");
+        const ys = ord.map((i, k) => [k * step, 10 + i * 22]); const hl = `<rect x="30" y="10" width="250" height="20" rx="5" fill="#BFDBFE">${r ? MV.seq("y", ys, T) : MV.seq("y", ys.concat([[4 * step, -40]]), T)}</rect><text x="18" y="24" font-size="13">▶${r ? MV.seq("y", ord.map((i, k) => [k * step, 24 + i * 22]), T) : MV.seq("y", ord.map((i, k) => [k * step, 24 + i * 22]).concat([[4 * step, -40]]), T)}</text>`;
+        const end = r ? `<text x="300" y="104" font-size="11" text-anchor="end" fill="#2563EB">🔁 opakuje sa</text>` : `<text x="300" y="104" font-size="11" text-anchor="end" fill="#DC2626" opacity="0">⏹ koniec${MV.seq("opacity", [[0, 0], [4 * step, 1]], T)}</text>`;
+        return `<div class="mini">${MV.svg(320, 110, "#fff", hl + rows + end + `<text x="10" y="104" font-size="11" fill="#334155">${s ? "🔀 náhodne" : "poradie 1 → 4"}</text>`)}</div>`; },
       res: o => { const ord = o.s ? [2, 0, 3, 1] : [0, 1, 2, 3]; return "Hrá: " + ord.map(i => S18_SONG[i].slice(2)).join(" → ") + (o.r ? " → 🔁 znova od začiatku…" : " → ⏹ koniec"); },
       goals: [{ t: "Vyskúšaj všetky kombinácie tlačidiel.", f: st => new Set((st.runs || []).map(r => r.s + "" + r.r)).size >= 3 }],
       qs: [{ id: "q1", q: "Čo urobilo 🔀?", opts: ["zamiešalo poradie", "zopakovalo pieseň", "stíšilo hudbu"], a: 0, need: st => (st.runs || []).some(r => r.s), needT: "Zapni Náhodne." },
