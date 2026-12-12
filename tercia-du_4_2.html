@@ -742,6 +742,27 @@ const PST = (pal, items, cap, q) => PS(pal, items, cap, q, 220, 190);
 
 const MASCOT_FN = KLIP;
 
+/* ===== POHYBLIVÉ UKÁŽKY (SVG animácie v pokusoch – bežia dokola) ===== */
+const MV = (() => {
+  const f4 = x => (+x).toFixed(4);
+  /* skokovitá zmena hodnoty: pts = [[čas v s, hodnota], …], T = dĺžka slučky v s */
+  const seq = (attr, pts, T) => `<animate attributeName="${attr}" values="${pts.map(p => p[1]).join(";")}" keyTimes="${pts.map(p => f4(Math.min(p[0] / T, 1))).join(";")}" dur="${T}s" calcMode="discrete" repeatCount="indefinite"/>`;
+  /* plynulá zmena: pts musia začínať v 0 a končiť v T */
+  const lin = (attr, pts, T) => `<animate attributeName="${attr}" values="${pts.map(p => p[1]).join(";")}" keyTimes="${pts.map(p => f4(p[0] / T)).join(";")}" dur="${T}s" calcMode="linear" repeatCount="indefinite"/>`;
+  const tr = (type, pts, T, disc) => `<animateTransform attributeName="transform" type="${type}" values="${pts.map(p => p[1]).join(";")}" keyTimes="${pts.map(p => f4(Math.min(p[0] / T, 1))).join(";")}" dur="${T}s" calcMode="${disc ? "discrete" : "linear"}" repeatCount="indefinite"/>`;
+  const svg = (w, h, bg, body) => `<svg viewBox="0 0 ${w} ${h}" style="width:100%;max-width:420px;display:block;background:${bg};border:1px solid #CBD5E1;border-radius:10px">${body}</svg>`;
+  /* predmet letí zľava doprava; xs = polohy snímok (v px), každá snímka trvá 1/fps s; potom chvíľa pauza */
+  const fly = (o) => { const { xs, fps, y, w, h, bg, ghost, col, emoji, extra, r } = Object.assign({ y: 30, w: 320, h: 60, bg: "#F8FAFC", ghost: 1, col: "#3F6FA8", r: 10 }, o);
+    const dur = (xs.length - 1) / fps, T = dur + 0.6, pts = xs.map((x, i) => [i / fps, x.toFixed(1)]);
+    const g = ghost ? xs.map(x => emoji ? `<text x="${x.toFixed(1)}" y="${y + 7}" font-size="20" text-anchor="middle" opacity=".16">${emoji}</text>` : `<circle cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="${col}" opacity=".16"/>`).join("") : "";
+    const m = emoji ? `<text x="${xs[0]}" y="${y + 7}" font-size="20" text-anchor="middle">${emoji}${seq("x", pts, T)}</text>` : `<circle cx="${xs[0]}" cy="${y}" r="${r}" fill="${col}">${seq("cx", pts, T)}</circle>`;
+    return svg(w, h, bg, (extra || "") + g + m); };
+  /* polohy pri danom fps za 1 s medzi x0 a x1 */
+  const steps = (fps, x0, x1, ease) => Array.from({ length: fps + 1 }, (_, i) => { const t = i / fps; return x0 + (x1 - x0) * (ease ? ease(t) : t); });
+  const played = st => !!(st.last && st.last.c && JSON.stringify(st.last.c) === JSON.stringify(st.c || {}));
+  const wait = (txt) => `<div class="mini" style="text-align:center;color:#64748B">${txt || "▶ Stlač tlačidlo a pozri si ukážku."}</div>`;
+  return { seq, lin, tr, svg, fly, steps, played, wait };
+})();
 const W = {"name": "Zjazd na lyžiach", "veh": "🎿", "dir": "down", "unit": "m", "vals": [200, 450, 700, 950, 1200, 1500], "start": "lanovka", "startE": "🚡", "btn": "🎿 Vyviezť sa lanovkou a zjazd", "next": "Zjazd ďalej:", "go": "⛷️ Zíďme k:", "particle": "❄️", "story": "S tučniakom Klipom zjazdíš na lyžiach celý kopec cez 6 zastávok. V chate v doline čaká truhlica s pokladom.", "empty": ["❄️", "Snehová vločka"], "cols": ["#5AA8D0", "#2F86B8", "#3F7FA8", "#2F8A6A", "#3A6A4A", "#8A5A3A"], "bg": ["#EAF6FF", "#D2ECB8"], "trail": "#1F4A7A", "label": "#0F2A4A", "ov": "linear-gradient(180deg,#5AA8D0F7,#8A5A3AF7)", "deco": [["🏔️", 0.12, 0.08, 22], ["⛄", 0.86, 0.3, 22], ["🌲", 0.12, 0.55, 20], ["🦌", 0.86, 0.7, 20], ["🌲", 0.14, 0.92, 20]], "levels": [{"t": "Prvý svah", "e": "⛷️"}, {"t": "Ľadový mostík", "e": "🌉"}, {"t": "Snežný park", "e": "⛄"}, {"t": "Slalomová trať", "e": "🚩"}, {"t": "Lesná trať", "e": "🌲"}, {"t": "Chata v doline", "e": "🛖"}]};
 const TH = (txt, figs) => `<div class="theory tsplit"><div>${txt}</div><div class="tfigs">${figs}</div></div>`;
 /* ===== OBSAH: Tercia DU_4.2 Aplikácie na spracovanie videa (bádateľská) ===== */
@@ -805,7 +826,13 @@ const CFG = {
     trans: { id: "trans", type: "lab", lab: {
       ins: "Spájaš zábery jazdy a cieľa. Skúšaj prechody a sleduj, aký dojem robia.",
       ctrls: [{ k: "p", t: "Prechod:", opts: T42_TR.map(x => x[0]) }], live: true, run: st => { st.sp = st.sp || {}; st.sp[st.c.p || 0] = 1; return { ok: true }; },
-      view: st => { const p = st.c.p || 0; return `<div class="mini" style="text-align:center;font-size:30px">🎿 ${["|", "🌫️", "⬛", "🌀✨💫"][p]} 🏁</div><p style="margin:6px 0 0">${T42_TR[p][1]}</p>`; },
+      view: st => { const p = st.c.p || 0, T = 4.5, A = `<rect width="320" height="80" fill="#BAE6FD"/><rect y="56" width="320" height="24" fill="#F8FAFC"/><text x="60" y="58" font-size="28" text-anchor="middle">⛷️<animate attributeName="x" values="40;200" dur="${T}s" repeatCount="indefinite"/></text><text x="10" y="16" font-size="11" fill="#0F172A">záber 1: jazda</text>`, B = `<rect width="320" height="80" fill="#BBF7D0"/><text x="160" y="56" font-size="34" text-anchor="middle">🏁</text><text x="10" y="16" font-size="11" fill="#0F172A">záber 2: cieľ</text>`;
+        let a, b, extra = "";
+        if (p === 0) { a = MV.seq("opacity", [[0, 1], [2, 0]], T); b = MV.seq("opacity", [[0, 0], [2, 1]], T); }
+        else if (p === 1) { a = MV.lin("opacity", [[0, 1], [1.5, 1], [2.7, 0], [T, 0]], T); b = MV.lin("opacity", [[0, 0], [1.5, 0], [2.7, 1], [T, 1]], T); }
+        else if (p === 2) { a = MV.seq("opacity", [[0, 1], [2.1, 0]], T); b = MV.seq("opacity", [[0, 0], [2.1, 1]], T); extra = `<rect width="320" height="80" fill="#000" opacity="0">${MV.lin("opacity", [[0, 0], [1.5, 0], [2.1, 1], [2.7, 0], [T, 0]], T)}</rect>`; }
+        else { a = MV.seq("opacity", [[0, 1], [2.6, 0]], T) + MV.tr("rotate", [[0, "0 160 40"], [1.4, "0 160 40"], [2.6, "540 160 40"], [T, "540 160 40"]], T); b = MV.seq("opacity", [[0, 0], [2.6, 1]], T); extra = ["40,20", "280,25", "90,70", "230,66", "160,12"].map((xy, i) => `<text x="${xy.split(",")[0]}" y="${xy.split(",")[1]}" font-size="18" opacity="0">${["✨", "💫", "⭐", "✨", "💫"][i]}${MV.seq("opacity", [[0, 0], [1.4 + i * 0.15, 1], [2.9, 0]], T)}</text>`).join(""); }
+        return `${MV.svg(320, 80, "#000", `<g opacity="0">${b}${B}</g><g>${a}${A}</g>${extra}`)}<p style="margin:6px 0 0">${T42_TR[p][1]}</p>`; },
       goals: [{ t: "Vyskúšaj všetky 4 prechody.", f: st => Object.keys(st.sp || {}).length >= 4 }],
       qs: [{ id: "q1", q: "Ktorý prechod je vo filmoch najčastejší?", opts: ["obyčajný strih", "hviezdičkový efekt", "rotácia"], a: 0, need: st => st.sp && st.sp[0], needT: "Skús strih." },
         { id: "q2", q: "Prečo sa nehodí hviezdičkový efekt?", opts: ["Ruší, divák sleduje efekt", "Je pomalý", "Je drahý"], a: 0, need: st => st.sp && st.sp[3], needT: "Skús hviezdičky." }],

@@ -578,6 +578,27 @@ const PST = (pal, items, cap, q) => PS(pal, items, cap, q, 220, 190);
 
 const MASCOT_FN = KLAPKA;
 
+/* ===== POHYBLIVÉ UKÁŽKY (SVG animácie v pokusoch – bežia dokola) ===== */
+const MV = (() => {
+  const f4 = x => (+x).toFixed(4);
+  /* skokovitá zmena hodnoty: pts = [[čas v s, hodnota], …], T = dĺžka slučky v s */
+  const seq = (attr, pts, T) => `<animate attributeName="${attr}" values="${pts.map(p => p[1]).join(";")}" keyTimes="${pts.map(p => f4(Math.min(p[0] / T, 1))).join(";")}" dur="${T}s" calcMode="discrete" repeatCount="indefinite"/>`;
+  /* plynulá zmena: pts musia začínať v 0 a končiť v T */
+  const lin = (attr, pts, T) => `<animate attributeName="${attr}" values="${pts.map(p => p[1]).join(";")}" keyTimes="${pts.map(p => f4(p[0] / T)).join(";")}" dur="${T}s" calcMode="linear" repeatCount="indefinite"/>`;
+  const tr = (type, pts, T, disc) => `<animateTransform attributeName="transform" type="${type}" values="${pts.map(p => p[1]).join(";")}" keyTimes="${pts.map(p => f4(Math.min(p[0] / T, 1))).join(";")}" dur="${T}s" calcMode="${disc ? "discrete" : "linear"}" repeatCount="indefinite"/>`;
+  const svg = (w, h, bg, body) => `<svg viewBox="0 0 ${w} ${h}" style="width:100%;max-width:420px;display:block;background:${bg};border:1px solid #CBD5E1;border-radius:10px">${body}</svg>`;
+  /* predmet letí zľava doprava; xs = polohy snímok (v px), každá snímka trvá 1/fps s; potom chvíľa pauza */
+  const fly = (o) => { const { xs, fps, y, w, h, bg, ghost, col, emoji, extra, r } = Object.assign({ y: 30, w: 320, h: 60, bg: "#F8FAFC", ghost: 1, col: "#3F6FA8", r: 10 }, o);
+    const dur = (xs.length - 1) / fps, T = dur + 0.6, pts = xs.map((x, i) => [i / fps, x.toFixed(1)]);
+    const g = ghost ? xs.map(x => emoji ? `<text x="${x.toFixed(1)}" y="${y + 7}" font-size="20" text-anchor="middle" opacity=".16">${emoji}</text>` : `<circle cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="${col}" opacity=".16"/>`).join("") : "";
+    const m = emoji ? `<text x="${xs[0]}" y="${y + 7}" font-size="20" text-anchor="middle">${emoji}${seq("x", pts, T)}</text>` : `<circle cx="${xs[0]}" cy="${y}" r="${r}" fill="${col}">${seq("cx", pts, T)}</circle>`;
+    return svg(w, h, bg, (extra || "") + g + m); };
+  /* polohy pri danom fps za 1 s medzi x0 a x1 */
+  const steps = (fps, x0, x1, ease) => Array.from({ length: fps + 1 }, (_, i) => { const t = i / fps; return x0 + (x1 - x0) * (ease ? ease(t) : t); });
+  const played = st => !!(st.last && st.last.c && JSON.stringify(st.last.c) === JSON.stringify(st.c || {}));
+  const wait = (txt) => `<div class="mini" style="text-align:center;color:#64748B">${txt || "▶ Stlač tlačidlo a pozri si ukážku."}</div>`;
+  return { seq, lin, tr, svg, fly, steps, played, wait };
+})();
 const W = {"name": "Filmové štúdio", "veh": "🐈", "dir": "right", "unit": "", "vals": null, "start": "vrátnica", "startE": "🎟️", "btn": "🐈 Vstúpiť do štúdia", "next": "Ďalšia scéna:", "go": "🎬 Ideme do:", "particle": "🍿", "story": "S mačkou Klapkou prejdeš filmovým štúdiom cez 6 miest. Na červenom koberci čaká truhlica s pokladom.", "empty": ["🍿", "Zrnko popcornu"], "cols": ["#C0392B", "#D06AB0", "#D97A2B", "#3A9A3E", "#2F5BEA", "#B8862F"], "bg": ["#FDECEC", "#FFF8DC"], "trail": "#5A1A1A", "label": "#2A0C0C", "ov": "linear-gradient(90deg,#C0392BF7,#B8862FF7)", "deco": [["🎬", 0.06, 0.2, 22], ["🎥", 0.3, 0.9, 20], ["⭐", 0.52, 0.12, 18], ["🎞️", 0.74, 0.9, 20], ["🏆", 0.95, 0.16, 22]], "levels": [{"t": "Šatňa hviezd", "e": "👗", "stop": "šatňa"}, {"t": "Kresliarsky ateliér", "e": "🎨", "stop": "ateliér"}, {"t": "Kaskadérska scéna", "e": "🤸", "stop": "kaskadéri"}, {"t": "Zelené plátno", "e": "🟩", "stop": "plátno"}, {"t": "Strižňa", "e": "✂️", "stop": "strižňa"}, {"t": "Červený koberec", "e": "🏆", "stop": "premiéra"}]};
 const TH = (txt, figs) => `<div class="theory tsplit"><div>${txt}</div><div class="tfigs">${figs}</div></div>`;
 /* ===== OBSAH: Tercia DU_4.1 Princíp digitálneho videa (bádateľská) ===== */
@@ -615,7 +636,7 @@ const CFG = {
     fps: { id: "fps", type: "lab", lab: {
       ins: "Lopta letí cez obrazovku za 1 sekundu. Meň počet snímok za sekundu a sleduj, koľko polôh lopty kamera zachytí.",
       ctrls: [{ k: "f", t: "Snímok za sekundu (fps):", opts: T41_FPS.map(x => x[0] + " fps") }], live: true, run: st => { st.sf = st.sf || {}; st.sf[st.c.f || 0] = 1; return { ok: true }; },
-      view: st => { const F = T41_FPS[st.c.f || 0]; return t41Ball(Math.min(F[0], 30)) + `<p style="margin:6px 0 0">${F[0]} snímok · ${F[1]}</p>`; },
+      view: st => { const F = T41_FPS[st.c.f || 0], n = F[0]; return MV.fly({ xs: MV.steps(n, 15, 305), fps: n, ghost: n <= 12, col: "#F59E0B", w: 320, h: 50, y: 25 }) + `<p style="margin:6px 0 0">${n} snímok za 1 s · ${F[1]}${n <= 12 ? " · slabé krúžky = polohy, ktoré kamera zachytila" : ""}</p>`; },
       goals: [{ t: "Nastav plynulosť ako v kine.", f: st => st.c.f === 2 }],
       qs: [{ id: "q1", q: "Čo sa stalo pri 5 fps?", opts: ["Pohyb bol trhaný", "Pohyb bol plynulý", "Lopta zmizla"], a: 0, need: st => st.sf && st.sf[0], needT: "Skús 5 fps." },
         { id: "q2", q: "Čo urobí viac fps so súborom?", opts: ["Bude väčší – viac snímok", "Bude menší", "Nič"], a: 0, need: st => Object.keys(st.sf || {}).length >= 3, needT: "Vyskúšaj aspoň 3 hodnoty." }],
@@ -625,8 +646,10 @@ const CFG = {
       ins: "Animuješ skok mačky. Máš 2 kľúčové polohy (odraz a dopad). Pridávaj medzisnímky a sleduj plynulosť.",
       ctrls: [{ k: "m", t: "Medzisnímky:", opts: ["0", "2", "6"] }, { k: "o", t: "Cibuľový pohľad:", opts: ["vypnutý", "🧅 zapnutý"] }],
       live: true, run: st => { st.sm = st.sm || {}; st.sm[st.c.m || 0] = 1; st.so = st.so || {}; st.so[st.c.o || 0] = 1; return { ok: true }; },
-      view: st => { const n = [0, 2, 6][st.c.m || 0] + 2; let s = ""; for (let i = 0; i < n; i++) { const t = i / (n - 1), x = 20 + t * 260, y = 60 - Math.sin(t * Math.PI) * 45; s += `<text x="${x.toFixed(0)}" y="${y.toFixed(0)}" font-size="20" opacity="${st.c.o || i === 0 || i === n - 1 ? 1 : .15}" text-anchor="middle">${i === 0 || i === n - 1 ? "🐈" : "🐱"}</text>`; }
-        return `<svg viewBox="0 0 300 70" style="width:100%;max-width:400px;display:block;background:#FEF3C7;border-radius:8px">${s}</svg><p style="margin:6px 0 0">${["🐢 mačka „preskočí“ – pohyb je skokovitý", "🙂 lepšie, ale ešte trhané", "✅ plynulý skok"][st.c.m || 0]}</p>`; },
+      view: st => { const n = [0, 2, 6][st.c.m || 0] + 2, P = Array.from({ length: n }, (_, i) => { const t = i / (n - 1); return [20 + t * 260, 62 - Math.sin(t * Math.PI) * 45]; }), fps = n - 1, T = 1.7;
+        const g = st.c.o ? P.map(p => `<text x="${p[0].toFixed(0)}" y="${p[1].toFixed(0)}" font-size="20" opacity=".25" text-anchor="middle">🐈</text>`).join("") : "";
+        const cat = `<text x="${P[0][0].toFixed(0)}" y="${P[0][1].toFixed(0)}" font-size="22" text-anchor="middle">🐈${MV.seq("x", P.map((p, i) => [i / fps, p[0].toFixed(0)]), T)}${MV.seq("y", P.map((p, i) => [i / fps, p[1].toFixed(0)]), T)}</text>`;
+        return `${MV.svg(300, 72, "#FEF3C7", g + cat)}<p style="margin:6px 0 0">${["🐢 mačka „preskočí“ – pohyb je skokovitý", "🙂 lepšie, ale ešte trhané", "✅ plynulý skok"][st.c.m || 0]}${st.c.o ? " · 🧅 priesvitne vidíš aj ostatné snímky" : ""}</p>`; },
       goals: [{ t: "Urob plynulý skok.", f: st => st.c.m === 2 }],
       qs: [{ id: "q1", q: "Čo urobili medzisnímky?", opts: ["Pohyb je plynulejší", "Pohyb je rýchlejší", "Nič"], a: 0, need: st => Object.keys(st.sm || {}).length >= 2, needT: "Zmeň medzisnímky." },
         { id: "q2", q: "Na čo je cibuľový pohľad?", opts: ["Vidím aj predchádzajúce snímky priesvitne", "Zmení farbu", "Zmaže snímky"], a: 0, need: st => st.so && st.so[1], needT: "Zapni cibuľový pohľad." }],
@@ -660,7 +683,11 @@ const CFG = {
       ins: "Kamarát tvrdí: <b>„Na rýchlosti internetu nezáleží, video sa aj tak prehrá.“</b> Over to! Pusti video v rôznej kvalite pri rôznom internete.",
       ctrls: [{ k: "n", t: "Internet:", opts: ["🐢 2 Mb/s", "🚀 50 Mb/s"] }, { k: "q", t: "Kvalita:", opts: ["480p (~1 Mb/s)", "1080p (~5 Mb/s)", "4K (~20 Mb/s)"] }], btn: "▶ Prehrať",
       run: st => { const n = [2, 50][st.c.n || 0], q = [1, 5, 20][st.c.q || 0]; return { ok: n >= q, n, q, qi: st.c.q || 0 }; },
-      view: st => `<div class="mini" style="text-align:center;font-size:30px">📶 ${st.c.n ? "🚀" : "🐢"} → ▶️ ${["480p", "1080p", "4K"][st.c.q || 0]}</div>`,
+      view: st => { if (!MV.played(st)) return MV.wait("▶ Vyber internet a kvalitu a stlač Prehrať."); const n = [2, 50][st.c.n || 0], q = [1, 5, 20][st.c.q || 0], ok = n >= q, T = 4.8;
+        const xs = ok ? [[0, 20], [T, 300]] : [[0, 20], [0.6, 60], [1.8, 60], [2.4, 100], [3.6, 100], [4.2, 140], [T, 140]];
+        const bar = ok ? [[0, 0], [T, 280]] : [[0, 0], [0.6, 40], [1.8, 40], [2.4, 80], [3.6, 80], [4.2, 120], [T, 120]];
+        const spin = ok ? "" : `<g transform="translate(160 32)" opacity="0">${MV.seq("opacity", [[0, 0], [0.6, 1], [1.8, 0], [2.4, 1], [3.6, 0], [4.2, 1]], T)}<circle r="14" fill="#0F172A" opacity=".7"/><path d="M 0 -10 A 10 10 0 0 1 10 0" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round">${MV.tr("rotate", [[0, "0"], [0.8, "360"]], 0.8)}</path></g>`;
+        return `<div class="mini">${MV.svg(320, 72, "#BAE6FD", `<rect y="44" width="320" height="28" fill="#F8FAFC"/><text x="20" y="44" font-size="24" text-anchor="middle">⛷️${MV.lin("x", xs, T)}</text>${spin}<rect x="20" y="58" width="280" height="6" rx="3" fill="#CBD5E1"/><rect x="20" y="58" width="0" height="6" rx="3" fill="#EF4444">${MV.lin("width", bar, T)}</rect><text x="300" y="16" font-size="12" text-anchor="end" fill="#0F172A">📶 ${n} Mb/s · ${["480p", "1080p", "4K"][st.c.q || 0]}</text>`)}</div>`; },
       res: r => r.ok ? "✅ Video beží plynule." : "⏳ Video sa <b>seká</b> a stále načítava ⭕. Internet nestíha posielať dáta.",
       goals: [{ t: "Pusti 4K plynulo.", f: st => (st.runs || []).some(r => r.ok && r.qi === 2) }],
       qs: [{ id: "q1", q: "Platí tvrdenie kamaráta?", opts: ["Nie, pomalý internet nestíha vyššiu kvalitu", "Áno"], a: 0, need: st => (st.runs || []).some(r => !r.ok), needT: "Skús vysokú kvalitu na pomalom internete." },

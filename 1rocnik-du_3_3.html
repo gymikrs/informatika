@@ -688,6 +688,27 @@ const PST = (pal, items, cap, q) => PS(pal, items, cap, q, 220, 190);
 
 const MASCOT_FN = mood => "";
 
+/* ===== POHYBLIVÉ UKÁŽKY (SVG animácie v pokusoch – bežia dokola) ===== */
+const MV = (() => {
+  const f4 = x => (+x).toFixed(4);
+  /* skokovitá zmena hodnoty: pts = [[čas v s, hodnota], …], T = dĺžka slučky v s */
+  const seq = (attr, pts, T) => `<animate attributeName="${attr}" values="${pts.map(p => p[1]).join(";")}" keyTimes="${pts.map(p => f4(Math.min(p[0] / T, 1))).join(";")}" dur="${T}s" calcMode="discrete" repeatCount="indefinite"/>`;
+  /* plynulá zmena: pts musia začínať v 0 a končiť v T */
+  const lin = (attr, pts, T) => `<animate attributeName="${attr}" values="${pts.map(p => p[1]).join(";")}" keyTimes="${pts.map(p => f4(p[0] / T)).join(";")}" dur="${T}s" calcMode="linear" repeatCount="indefinite"/>`;
+  const tr = (type, pts, T, disc) => `<animateTransform attributeName="transform" type="${type}" values="${pts.map(p => p[1]).join(";")}" keyTimes="${pts.map(p => f4(Math.min(p[0] / T, 1))).join(";")}" dur="${T}s" calcMode="${disc ? "discrete" : "linear"}" repeatCount="indefinite"/>`;
+  const svg = (w, h, bg, body) => `<svg viewBox="0 0 ${w} ${h}" style="width:100%;max-width:420px;display:block;background:${bg};border:1px solid #CBD5E1;border-radius:10px">${body}</svg>`;
+  /* predmet letí zľava doprava; xs = polohy snímok (v px), každá snímka trvá 1/fps s; potom chvíľa pauza */
+  const fly = (o) => { const { xs, fps, y, w, h, bg, ghost, col, emoji, extra, r } = Object.assign({ y: 30, w: 320, h: 60, bg: "#F8FAFC", ghost: 1, col: "#3F6FA8", r: 10 }, o);
+    const dur = (xs.length - 1) / fps, T = dur + 0.6, pts = xs.map((x, i) => [i / fps, x.toFixed(1)]);
+    const g = ghost ? xs.map(x => emoji ? `<text x="${x.toFixed(1)}" y="${y + 7}" font-size="20" text-anchor="middle" opacity=".16">${emoji}</text>` : `<circle cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="${col}" opacity=".16"/>`).join("") : "";
+    const m = emoji ? `<text x="${xs[0]}" y="${y + 7}" font-size="20" text-anchor="middle">${emoji}${seq("x", pts, T)}</text>` : `<circle cx="${xs[0]}" cy="${y}" r="${r}" fill="${col}">${seq("cx", pts, T)}</circle>`;
+    return svg(w, h, bg, (extra || "") + g + m); };
+  /* polohy pri danom fps za 1 s medzi x0 a x1 */
+  const steps = (fps, x0, x1, ease) => Array.from({ length: fps + 1 }, (_, i) => { const t = i / fps; return x0 + (x1 - x0) * (ease ? ease(t) : t); });
+  const played = st => !!(st.last && st.last.c && JSON.stringify(st.last.c) === JSON.stringify(st.c || {}));
+  const wait = (txt) => `<div class="mini" style="text-align:center;color:#64748B">${txt || "▶ Stlač tlačidlo a pozri si ukážku."}</div>`;
+  return { seq, lin, tr, svg, fly, steps, played, wait };
+})();
 const W = {"name": "Hackathon: animovaná hra", "veh": "💻", "dir": "right", "unit": "", "vals": null, "start": "registrácia", "startE": "🪪", "btn": "💻 Začať hackathon", "next": "Ďalšia fáza:", "go": "⏱️ Hackathon pokračuje:", "particle": "▪", "story": "Tvoj tím je na 24-hodinovom hackathone. Prejdeš 6 fáz a pri každej úlohe uvidíš, či je hotová. Na konci váš projekt ohodnotí porota.", "empty": ["❌", "Nefunguje"], "cols": ["#3A4A8A", "#5A3A8A", "#2A6A8A", "#2A7A5A", "#8A5A1A", "#2A2A5A"], "bg": ["#ECEAFB", "#E6EEF7"], "trail": "#2A2A5A", "label": "#16163A", "ov": "linear-gradient(90deg,#3A4A8AF7,#2A2A5AF7)", "deco": [["☕", 0.06, 0.2, 22], ["🍕", 0.3, 0.9, 20], ["⌨️", 0.52, 0.12, 20], ["💡", 0.74, 0.9, 20], ["🏆", 0.95, 0.16, 22]], "levels": [{"t": "Zadanie", "e": "📋", "stop": "8:00"}, {"t": "Brainstorming", "e": "💡", "stop": "10:00"}, {"t": "Návrh", "e": "📐", "stop": "13:00"}, {"t": "Vývoj", "e": "⌨️", "stop": "16:00"}, {"t": "Nočné ladenie", "e": "🌙", "stop": "2:00"}, {"t": "Demo pre porotu", "e": "🎤", "stop": "8:00"}], "adult": {"full": ["✅", "Hotovo! Úloha je celá správne.", "hotovo"], "part": ["⚠️", "Čiastočne. Niečo ešte treba doladiť.", "čiastočne"], "endE": "🏆", "endLabel": "Porota", "finalBtn": "🏆 Ísť pred porotu", "finalGo": "🏆 Porota hodnotí projekt…", "finalH": "🏆 Hodnotenie poroty", "finalTally": "Stav úloh projektu", "finalIcon": "🏆", "ranks": [[90, "1. miesto"], [75, "2. miesto"], [50, "3. miesto"], [0, "Účasť"]], "legend": "Za každú úlohu:"}, "persona": {"name": "Lukáš", "role": "mentor hackathonu", "avatar": "🧑‍💻", "color": "#5A4AB0", "deco": [["☕", 60, 70], ["🍕", 360, 80], ["⌨️", 70, 170, 26], ["🏆", 350, 170, 26]], "startText": "Ahoj, som <b>Lukáš</b>, mentor hackathonu. 🧑‍💻 Tvoj tím má za 24 hodín dokončiť projekt. Téma tohto hackathonu: <b>princíp animácie</b>. Čaká ťa <b>6 fáz</b> a <b>15 úloh</b>: snímky a fps, kľúčové snímky, easing, druhy animácií, detektív animácie, animovaný GIF. Potrvá to asi <b>20 minút</b> a môžeš získať <b>{MAX} ⭐</b>.", "says": ["8:00, štart hackathonu. Prvá úloha tímu: <b>snímky a fps</b>.", "10:00, brainstorming. Na rade je <b>kľúčové snímky</b>.", "13:00, staviame riešenie. Téma: <b>easing</b>.", "16:00, projekt rastie. Pridávame <b>druhy animácií</b>.", "Je noc a ladíme. <b>detektív animácie</b> musí fungovať bez chýb.", "Ráno ide projekt pred porotu. Posledná časť: <b>animovaný GIF</b>."], "resultGood": "Výborne! Porota hodnotí váš projekt ako jeden z najlepších. 💻🏆", "resultOk": "Hackathon je za nami. Pozri si spätnú väzbu pri úlohách, ktoré nevyšli.", "fn": "KRI"}};
 const TH = (txt, figs) => `<div class="theory tsplit"><div>${txt}</div><div class="tfigs">${figs}</div></div>`;
 /* ===== OBSAH: 1. ročník DU_3.3 Princíp animácie (bádateľská, jazyk ako pre primu) ===== */
@@ -727,7 +748,7 @@ const CFG = {
     fps: { id: "fps", type: "lab", lab: {
       ins: "Zadanie: lopta preletí obrazovku za 1 sekundu. Meň počet snímok za sekundu (fps) a pozoruj.",
       ctrls: [{ k: "f", t: "fps:", opts: R33_FPS.map(x => x[0] + " fps") }], live: 1, run: st => ({ f: st.c.f || 0, ok: true }),
-      view: st => { const n = R33_FPS[st.c.f || 0][0]; const k = Math.min(n, 12); return `<div class="mini">${r33Ball(Array.from({ length: k }, (_, i) => i * 100 / (k - 1)))}<br>${n} snímok za 1 s ${n > 12 ? "(ukážka zjednodušená)" : ""}<br>${R33_FPS[st.c.f || 0][1]}</div>`; },
+      view: st => { const F = R33_FPS[st.c.f || 0], n = F[0]; return `<div class="mini">${MV.fly({ xs: MV.steps(n, 18, 302), fps: n, ghost: n <= 12 })}<br>${n} snímok za 1 s – lopta preletí obrazovku za 1 sekundu${n <= 12 ? " (slabé krúžky = jednotlivé snímky)" : ""}<br>${F[1]}</div>`; },
       goals: [{ t: "Vyskúšaj všetky 4 hodnoty fps.", f: st => new Set((st.runs || []).map(r => r.f)).size >= 4 }],
       qs: [{ id: "q1", q: "Čo sa stane pri 2 fps?", opts: ["pohyb sa trhá", "je najplynulejší", "lopta zmizne"], a: 0, need: st => (st.runs || []).some(r => r.f === 0), needT: "Skús 2 fps." },
         { id: "q2", q: "Akú nevýhodu má 60 fps?", opts: ["treba nakresliť / vypočítať viac snímok", "je trhané", "nemá farby"], a: 0, need: st => (st.runs || []).some(r => r.f === 3), needT: "Skús 60 fps." }],
@@ -736,7 +757,7 @@ const CFG = {
     key: { id: "key", type: "lab", lab: {
       ins: "Brainstorming: nakreslil si 2 <b>kľúčové snímky</b> – loptu vľavo a vpravo. Meň počet medzisnímok, ktoré dopočíta program.",
       ctrls: [{ k: "m", t: "Medzisnímky:", opts: ["0", "3", "9"] }], live: 1, run: st => ({ m: st.c.m || 0, ok: true }),
-      view: st => { const m = [0, 3, 9][st.c.m || 0]; return `<div class="mini">${r33Ball(Array.from({ length: m + 2 }, (_, i) => i * 100 / (m + 1)))}<br>🔑 2 kľúčové + ${m} medzisnímok</div>`; },
+      view: st => { const m = [0, 3, 9][st.c.m || 0], xs = Array.from({ length: m + 2 }, (_, i) => 18 + i * 284 / (m + 1)); return `<div class="mini">${MV.fly({ xs, fps: m + 1, extra: [xs[0], xs[xs.length - 1]].map(x => `<text x="${x.toFixed(0)}" y="55" font-size="11" text-anchor="middle">🔑</text>`).join(""), h: 62 })}<br>🔑 2 kľúčové + ${m} medzisnímok – pohyb trvá 1 sekundu</div>`; },
       goals: [{ t: "Vyskúšaj všetky 3 možnosti.", f: st => new Set((st.runs || []).map(r => r.m)).size >= 3 }],
       qs: [{ id: "q1", q: "Čo sa stane bez medzisnímok?", opts: ["lopta skočí z miesta na miesto", "letí plynulo", "zmizne"], a: 0, need: st => (st.runs || []).some(r => r.m === 0), needT: "Skús 0." },
         { id: "q2", q: "Kto kreslí medzisnímky v počítači?", opts: ["program ich dopočíta", "nikto", "vždy len človek ručne"], a: 0, need: st => (st.runs || []).some(r => r.m === 2), needT: "Skús 9." }],
@@ -747,7 +768,11 @@ const CFG = {
       ins: "Návrh: auto v hre zastavuje pred semaforom. Vyber easing a pozoruj polohy auta (bodky = snímky).",
       ctrls: [{ k: "e", t: "Easing:", opts: R33_EASE.map(x => x[0]) }], btn: "▶ Prehrať",
       run: st => ({ e: st.c.e || 0, ok: st.c.e === 2 }),
-      view: st => `<div class="mini">${r33Ball(R33_EASE[st.c.e || 0][1], "#DC2626")} 🚦</div>`,
+      view: st => { const E = st.c.e || 0, dots = R33_EASE[E][1].map(p => `<circle cx="${(30 + p * 2.4).toFixed(1)}" cy="54" r="4" fill="#DC2626" opacity=".45"/>`).join(""), road = `<line x1="8" y1="44" x2="312" y2="44" stroke="#CBD5E1" stroke-width="2"/><text x="298" y="38" font-size="22" text-anchor="middle">🚦</text>`;
+        const car = pts => `<g>${pts ? MV.tr("translate", pts, 1.9, 1) : ""}<rect x="14" y="24" width="32" height="13" rx="4" fill="#DC2626"/><rect x="20" y="17" width="18" height="9" rx="3" fill="#F87171"/><circle cx="22" cy="38" r="4" fill="#1E293B"/><circle cx="39" cy="38" r="4" fill="#1E293B"/></g>`;
+        if (!MV.played(st)) return `<div class="mini">${MV.svg(320, 62, "#F8FAFC", road + dots + car())}<span class="muted">Bodky = polohy auta v 5 snímkach. Stlač ▶ Prehrať a pozri sa, ako auto ide.</span></div>`;
+        const fn = [t => t, t => t * t, t => 1 - (1 - t) * (1 - t), t => t < .5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t)][E], pts = MV.steps(30, 0, 240, fn).map((x, i) => [i / 24, `${x.toFixed(1)} 0`]);
+        return `<div class="mini">${MV.svg(320, 62, "#F8FAFC", road + dots + car(pts))}<span class="muted">Bodky = polohy auta v 5 snímkach.</span></div>`; },
       res: r => R33_EASE[r.e][2],
       goals: [{ t: "Nájdi easing, pri ktorom auto zastaví prirodzene.", f: st => (st.runs || []).some(r => r.ok) }],
       qs: [{ id: "q1", q: "Čo ukazujú husté bodky na konci?", opts: ["auto tam ide pomaly", "auto ide rýchlo", "auto stojí celý čas"], a: 0, need: st => (st.runs || []).some(r => r.ok), needT: "Nájdi dobrý easing." },
@@ -762,7 +787,11 @@ const CFG = {
       ins: "Nočné ladenie: hra má 3 chyby v animácii. Vyšetri každú.",
       ctrls: [{ k: "b", t: "Chyba:", opts: R33_BUG.map(x => x[0]) }], btn: "🔍 Vyšetriť",
       run: st => ({ b: st.c.b || 0, ok: true }),
-      view: st => `<div class="mini" style="text-align:center;font-size:28px">🎮🐞</div>`,
+      view: st => { if (!MV.played(st)) return MV.wait("🎮🐞 Vyber chybu a stlač 🔍 Vyšetriť – uvidíš ju v hre."); const b = st.c.b || 0;
+        if (b === 0) return `<div class="mini">${MV.fly({ xs: MV.steps(3, 18, 302), fps: 3, ghost: 0 })}<span class="muted">Hra beží iba 3 snímkami za sekundu.</span></div>`;
+        if (b === 1) { const pts = MV.steps(24, 0, 240).map((x, i) => [i / 24, `${x.toFixed(1)} 0`]); return `<div class="mini">${MV.svg(320, 62, "#F8FAFC", `<line x1="8" y1="44" x2="312" y2="44" stroke="#CBD5E1" stroke-width="2"/><text x="298" y="38" font-size="22" text-anchor="middle">🚦</text><g>${MV.tr("translate", pts, 1.9, 1)}<rect x="14" y="24" width="32" height="13" rx="4" fill="#DC2626"/><rect x="20" y="17" width="18" height="9" rx="3" fill="#F87171"/><circle cx="22" cy="38" r="4" fill="#1E293B"/><circle cx="39" cy="38" r="4" fill="#1E293B"/></g>`)}<span class="muted">Auto ide stále rovnako rýchlo a zastaví naraz.</span></div>`; }
+        const xs = MV.steps(24, 18, 302), T = 1.6, pts = xs.map((x, i) => [i / 24, x.toFixed(1)]);
+        return `<div class="mini">${MV.svg(320, 60, "#F8FAFC", `<text x="18" y="38" font-size="22" text-anchor="middle">🏃${MV.seq("x", pts, T)}${MV.seq("opacity", [[0, 1], [0.5, 0], [0.6, 1]], T)}</text>`)}<span class="muted">Sleduj postavičku v strede cesty.</span></div>`; },
       res: r => R33_BUG[r.b][1],
       goals: [{ t: "Vyšetri všetky 3 chyby.", f: st => new Set((st.runs || []).map(r => r.b)).size >= 3 }],
       qs: [{ id: "q1", q: "Čo pomôže na robotický pohyb?", opts: ["easing", "viac farieb", "hlasnejší zvuk"], a: 0, need: st => (st.runs || []).some(r => r.b === 1), needT: "Vyšetri robotický pohyb." },
@@ -774,7 +803,11 @@ const CFG = {
       ins: "Demo pre porotu. Kolega tvrdí: <b>„GIF je najlepší formát na každú animáciu.“</b> Over to – skús uložiť ako GIF 3 rôzne animácie.",
       ctrls: [{ k: "g", t: "Animácia:", opts: R33_GIF.map(x => x[0]) }], btn: "💾 Uložiť ako GIF",
       run: st => ({ g: st.c.g || 0, ok: st.c.g === 0 }),
-      view: st => `<div class="mini" style="text-align:center;font-size:28px">${["🔄", "🎬🔊", "🌅"][st.c.g || 0]}</div>`,
+      view: st => { if (!MV.played(st)) return MV.wait("💾 Vyber animáciu a stlač Uložiť ako GIF – uvidíš výsledok."); const g = st.c.g || 0;
+        if (g === 0) return `<div class="mini">${MV.svg(320, 70, "#F8FAFC", `<g transform="translate(160 35)"><circle r="20" fill="none" stroke="#E2E8F0" stroke-width="6"/><path d="M 0 -20 A 20 20 0 0 1 20 0" fill="none" stroke="#2563EB" stroke-width="6" stroke-linecap="round">${MV.tr("rotate", [[0, "0"], [1, "360"]], 1)}</path></g><text x="196" y="40" font-size="12" fill="#16A34A">GIF · 12 kB · slučka</text>`)}</div>`;
+        if (g === 1) return `<div class="mini">${MV.svg(320, 70, "#0F172A", `<text x="150" y="42" font-size="22" text-anchor="middle">🎬<animate attributeName="x" values="60;240;60" dur="6s" repeatCount="indefinite"/></text><rect x="20" y="50" width="280" height="6" rx="3" fill="#334155"/><rect x="20" y="50" width="0" height="6" rx="3" fill="#EF4444">${MV.lin("width", [[0, 0], [6, 280]], 6)}</rect><text x="300" y="18" font-size="14" text-anchor="end">🔇</text><text x="20" y="16" font-size="11" fill="#F87171">GIF · bez zvuku · ~300 MB</text>`)}</div>`;
+        const bands = ["#1E1B4B", "#4C1D95", "#9D174D", "#DC2626", "#EA580C", "#F59E0B", "#FCD34D"].map((c, i) => `<rect x="0" y="${i * 10}" width="320" height="10" fill="${c}"/>`).join("");
+        return `<div class="mini">${MV.svg(320, 70, "#000", `${bands}<circle cx="160" cy="30" r="12" fill="#FEF3C7">${MV.lin("cy", [[0, 22], [4, 70]], 4)}</circle><text x="8" y="66" font-size="11" fill="#fff">GIF: len 256 farieb → pásiky namiesto plynulej oblohy</text>`)}</div>`; },
       res: r => R33_GIF[r.g][1],
       goals: [{ t: "Vyskúšaj všetky 3 animácie.", f: st => new Set((st.runs || []).map(r => r.g)).size >= 3 }],
       qs: [{ id: "q1", q: "Platí tvrdenie kolegu?", opts: ["Nie, GIF je len na krátke slučky s málo farbami", "Áno"], a: 0, need: st => new Set((st.runs || []).map(r => r.g)).size >= 2, needT: "Vyskúšaj aspoň 2 animácie." },

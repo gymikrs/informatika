@@ -773,6 +773,27 @@ const PST = (pal, items, cap, q) => PS(pal, items, cap, q, 220, 190);
 
 const MASCOT_FN = mood => SV(104, 98, animal(MAS, 0, 0, 1, mood), "Poník Efektík");
 
+/* ===== POHYBLIVÉ UKÁŽKY (SVG animácie v pokusoch – bežia dokola) ===== */
+const MV = (() => {
+  const f4 = x => (+x).toFixed(4);
+  /* skokovitá zmena hodnoty: pts = [[čas v s, hodnota], …], T = dĺžka slučky v s */
+  const seq = (attr, pts, T) => `<animate attributeName="${attr}" values="${pts.map(p => p[1]).join(";")}" keyTimes="${pts.map(p => f4(Math.min(p[0] / T, 1))).join(";")}" dur="${T}s" calcMode="discrete" repeatCount="indefinite"/>`;
+  /* plynulá zmena: pts musia začínať v 0 a končiť v T */
+  const lin = (attr, pts, T) => `<animate attributeName="${attr}" values="${pts.map(p => p[1]).join(";")}" keyTimes="${pts.map(p => f4(p[0] / T)).join(";")}" dur="${T}s" calcMode="linear" repeatCount="indefinite"/>`;
+  const tr = (type, pts, T, disc) => `<animateTransform attributeName="transform" type="${type}" values="${pts.map(p => p[1]).join(";")}" keyTimes="${pts.map(p => f4(Math.min(p[0] / T, 1))).join(";")}" dur="${T}s" calcMode="${disc ? "discrete" : "linear"}" repeatCount="indefinite"/>`;
+  const svg = (w, h, bg, body) => `<svg viewBox="0 0 ${w} ${h}" style="width:100%;max-width:420px;display:block;background:${bg};border:1px solid #CBD5E1;border-radius:10px">${body}</svg>`;
+  /* predmet letí zľava doprava; xs = polohy snímok (v px), každá snímka trvá 1/fps s; potom chvíľa pauza */
+  const fly = (o) => { const { xs, fps, y, w, h, bg, ghost, col, emoji, extra, r } = Object.assign({ y: 30, w: 320, h: 60, bg: "#F8FAFC", ghost: 1, col: "#3F6FA8", r: 10 }, o);
+    const dur = (xs.length - 1) / fps, T = dur + 0.6, pts = xs.map((x, i) => [i / fps, x.toFixed(1)]);
+    const g = ghost ? xs.map(x => emoji ? `<text x="${x.toFixed(1)}" y="${y + 7}" font-size="20" text-anchor="middle" opacity=".16">${emoji}</text>` : `<circle cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="${col}" opacity=".16"/>`).join("") : "";
+    const m = emoji ? `<text x="${xs[0]}" y="${y + 7}" font-size="20" text-anchor="middle">${emoji}${seq("x", pts, T)}</text>` : `<circle cx="${xs[0]}" cy="${y}" r="${r}" fill="${col}">${seq("cx", pts, T)}</circle>`;
+    return svg(w, h, bg, (extra || "") + g + m); };
+  /* polohy pri danom fps za 1 s medzi x0 a x1 */
+  const steps = (fps, x0, x1, ease) => Array.from({ length: fps + 1 }, (_, i) => { const t = i / fps; return x0 + (x1 - x0) * (ease ? ease(t) : t); });
+  const played = st => !!(st.last && st.last.c && JSON.stringify(st.last.c) === JSON.stringify(st.c || {}));
+  const wait = (txt) => `<div class="mini" style="text-align:center;color:#64748B">${txt || "▶ Stlač tlačidlo a pozri si ukážku."}</div>`;
+  return { seq, lin, tr, svg, fly, steps, played, wait };
+})();
 const W = {"name": "Agentúra efektných prezentácií", "veh": "🧑‍💼", "dir": "right", "unit": "", "vals": null, "start": "nástup", "startE": "🪪", "btn": "🪪 Nastúpiť do práce", "next": "Ďalšie pracovisko:", "go": "🧑‍💼 Presúvaš sa na:", "particle": "▪", "story": "Pracuješ ako junior v IT firme. Počas roka prejdeš 6 pracovísk a za každú zákazku dostaneš hodnotenie od klienta. Na konci roka ťa šéf ohodnotí a rozhodne o povýšení.", "empty": ["👎", "Klient nie je spokojný"], "cols": ["#2F5B8A", "#3A6A7A", "#4A5A7A", "#5A4A7A", "#2A4A6A", "#3A7A6A"], "bg": ["#E6EEF7", "#EEF1F6"], "trail": "#2A3A5A", "label": "#16213A", "ov": "linear-gradient(90deg,#2F5B8AF7,#3A7A6AF7)", "deco": [["🏢", 0.06, 0.2, 22], ["☕", 0.3, 0.9, 20], ["📋", 0.52, 0.12, 20], ["🖥️", 0.74, 0.9, 20], ["📈", 0.95, 0.16, 22]], "levels": [{"t": "Recepcia", "e": "🛎️", "stop": "január"}, {"t": "Kancelária", "e": "🗂️", "stop": "marec"}, {"t": "Zasadačka", "e": "📊", "stop": "máj"}, {"t": "Dielňa", "e": "🔧", "stop": "júl"}, {"t": "Serverovňa", "e": "🗄️", "stop": "september"}, {"t": "Helpdesk", "e": "🎧", "stop": "november"}], "adult": {"full": ["👍", "Klient je spokojný. Zákazka je celá správne.", "spokojný klient"], "part": ["🤏", "Čiastočne. Klient je spokojný len s časťou práce.", "čiastočne"], "endE": "📈", "endLabel": "Hodnotenie", "finalBtn": "📈 Ísť na ročné hodnotenie", "finalGo": "📈 Šéf pripravuje hodnotenie…", "finalH": "📈 Ročné hodnotenie od šéfa", "finalTally": "Hodnotenie zákaziek", "finalIcon": "🧑‍💼", "ranks": [[90, "Povýšenie: Senior"], [70, "Povýšenie: Medior"], [0, "Ostávaš Junior"]], "legend": "Za každú zákazku:"}, "persona": {"name": "Igor", "role": "vedúci tímu v IT firme", "avatar": "👨‍💼", "color": "#3F6FA8", "deco": [["🏢", 60, 70], ["🖥️", 360, 80], ["📋", 70, 170, 26], ["📈", 350, 170, 26]], "startText": "Vitaj, som <b>Igor</b>, vedúci tímu v IT firme. 👨‍💼 V našej firme dostávaš zákazky od klientov. Tento rok sa všetky točia okolo témy <b>animácie, prechody a hypertextové odkazy</b>. Čaká ťa <b>6 pracovísk</b> a <b>15 zákaziek</b>: prechody, typy animácií, spúšťanie animácií, hypertextové odkazy, akčné tlačidlá a kvíz a rozumné používanie efektov. Potrvá to asi <b>20 minút</b> a môžeš získať <b>{MAX} ⭐</b>.", "says": ["Prvá zákazka v novej práci: <b>prechody</b>. Klient čaká profesionálny prístup.", "Ďalší klient potrebuje pomoc s témou <b>animácie</b>.", "Na rade je zákazka <b>spúšťanie</b>. Prečítaj si podklady a pusti sa do toho.", "Polovica roka je za nami. Ďalšia zákazka: <b>odkazy</b>.", "Náročnejší klient a téma <b>tlačidlá a kvíz</b>. Ukáž, čo si sa naučil.", "Posledná zákazka pred ročným hodnotením: <b>S mierou</b>."], "resultGood": "Výborná práca. Klienti sú spokojní a navrhujem ťa na povýšenie. 🧑‍💼", "resultOk": "Prvý rok máš za sebou. Pozri si zákazky, s ktorými klienti neboli spokojní.", "fn": null}};
 const TH = (txt, figs) => `<div class="theory tsplit"><div>${txt}</div><div class="tfigs">${figs}</div></div>`;
 /* ===== OBSAH: 2. ročník DU_3.2 Animácie, prechody, hypertextové odkazy (bádateľská, jazyk ako pre primu) ===== */
@@ -812,7 +833,16 @@ const CFG = {
       ins: "Na recepcii skúšaš prechody medzi snímkami pre klienta. Vyber prechod a pozoruj publikum.",
       ctrls: [{ k: "t", t: "Prechod:", opts: R32T.map(x => x[0]) }], btn: "▶ Prehrať",
       run: st => ({ t: st.c.t || 0, ok: R32T[st.c.t || 0][2] === 1 }),
-      view: st => `<div class="mini" style="text-align:center;font-size:26px">🗂️ ➜ ${["🗂️", "🌫️🗂️", "🌀🗂️", "💥🗂️"][st.c.t || 0]}</div>`,
+      view: st => { if (!MV.played(st)) return MV.wait("▶ Vyber prechod a stlač Prehrať – uvidíš ho v prezentácii."); const t = st.c.t || 0;
+        const slide = (n, col, title) => `<rect x="40" y="6" width="240" height="70" rx="6" fill="${col}" stroke="#94A3B8"/><text x="160" y="34" font-size="15" font-weight="700" text-anchor="middle" fill="#0F172A">${title}</text><rect x="70" y="46" width="180" height="5" rx="2" fill="#94A3B8"/><rect x="70" y="56" width="140" height="5" rx="2" fill="#CBD5E1"/><text x="272" y="70" font-size="9" text-anchor="end" fill="#64748B">${n}</text>`;
+        const S1 = slide(1, "#fff", "Naša firma"), S2 = slide(2, "#EFF6FF", "Naše služby");
+        let T = 4, a, b, extra = "";
+        if (t === 0) { a = MV.seq("opacity", [[0, 1], [1.5, 0]], T); b = MV.seq("opacity", [[0, 0], [1.5, 1]], T); }
+        else if (t === 1) { a = MV.lin("opacity", [[0, 1], [1.5, 1], [2.2, 0], [T, 0]], T); b = MV.lin("opacity", [[0, 0], [1.5, 0], [2.2, 1], [T, 1]], T); }
+        else if (t === 2) { T = 6; a = MV.seq("opacity", [[0, 1], [4.5, 0]], T) + MV.tr("rotate", [[0, "0 160 41"], [1.5, "0 160 41"], [4.5, "1080 160 41"], [T, "1080 160 41"]], T); b = MV.seq("opacity", [[0, 0], [4.5, 1]], T); }
+        else { T = 4.5; a = MV.seq("opacity", [[0, 1], [1.5, 0]], T); b = MV.seq("opacity", [[0, 0], [2.6, 1]], T);
+          extra = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([dx, dy], i) => `<g opacity="0">${MV.seq("opacity", [[0, 0], [1.5, 1], [2.6, 0]], T)}${MV.tr("translate", [[0, "0 0"], [1.5, "0 0"], [2.6, `${dx * 120} ${dy * 50}`], [T, `${dx * 120} ${dy * 50}`]], T)}<rect x="${100 + (dx > 0 ? 60 : 0)}" y="${12 + (dy > 0 ? 30 : 0)}" width="58" height="28" fill="#fff" stroke="#94A3B8"/></g>`).join("") + `<text x="160" y="52" font-size="40" text-anchor="middle" opacity="0">💥${MV.seq("opacity", [[0, 0], [1.5, 1], [2.1, 0]], T)}</text>`; }
+        return `<div class="mini">${MV.svg(320, 82, "#E2E8F0", `<g opacity="0">${b}${S2}</g><g>${a}${S1}</g>${extra}`)}</div>`; },
       res: r => R32T[r.t][1],
       goals: [{ t: "Nájdi prechod, ktorý publikum neruší.", f: st => (st.runs || []).some(r => r.ok) }],
       qs: [{ id: "q1", q: "Prečo dlhý vír nie je dobrý?", opts: ["publikum čaká a pozerá na efekt", "je príliš krátky", "nemá farby"], a: 0, need: st => (st.runs || []).some(r => r.t === 2), needT: "Skús Vír." },
@@ -823,7 +853,14 @@ const CFG = {
       ins: "V kancelárii skúšaš skupiny animácií na logu klienta. Prepínaj ich a pozoruj.",
       ctrls: [{ k: "a", t: "Skupina:", opts: R32A.map(x => x[0]) }], btn: "✨ Animovať",
       run: st => ({ a: st.c.a || 0, ok: true }),
-      view: st => `<div class="mini" style="text-align:center;font-size:26px">${["⬜➜🏷️", "🏷️💓", "🏷️➜⬜", "🏷️〰️〰️➡️"][st.c.a || 0]}</div>`,
+      view: st => { if (!MV.played(st)) return MV.wait("✨ Vyber skupinu a stlač Animovať – uvidíš ju na logu."); const a = st.c.a || 0, T = 3.5;
+        const logo = `<rect x="-36" y="-14" width="72" height="28" rx="8" fill="#7C3AED"/><text x="0" y="5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">LOGO</text>`;
+        let body;
+        if (a === 0) body = `<g transform="translate(160 40)"><g>${MV.lin("opacity", [[0, 0], [0.2, 1], [T, 1]], T)}${MV.tr("translate", [[0, "-220 0"], [1, "0 0"], [T, "0 0"]], T)}${logo}</g></g>`;
+        else if (a === 1) body = `<g transform="translate(160 40)"><g>${MV.tr("scale", [[0, "1"], [0.5, "1"], [0.8, "1.3"], [1.1, "1"], [1.4, "1.3"], [1.7, "1"], [T, "1"]], T)}${logo}</g></g>`;
+        else if (a === 2) body = `<g transform="translate(160 40)"><g>${MV.lin("opacity", [[0, 1], [0.8, 1], [1.8, 0], [T, 0]], T)}${logo}</g></g>`;
+        else body = `<path d="M 50 60 C 110 0, 210 80, 270 22" fill="none" stroke="#7C3AED" stroke-width="2" stroke-dasharray="5 4" opacity=".6"/><g>${logo}<animateMotion path="M 50 60 C 110 0, 210 80, 270 22" dur="${T}s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;0.75;1" calcMode="linear"/></g>`;
+        return `<div class="mini">${MV.svg(320, 80, "#fff", `<rect x="4" y="4" width="312" height="72" rx="6" fill="none" stroke="#CBD5E1"/>${body}`)}</div>`; },
       res: r => `${R32A[r.a][0]}: ${R32A[r.a][1]}.`,
       goals: [{ t: "Vyskúšaj všetky 4 skupiny.", f: st => new Set((st.runs || []).map(r => r.a)).size >= 4 }],
       qs: [{ id: "q1", q: "Ktorá skupina nechá objekt zmiznúť?", opts: ["ukončovacia", "vstupná", "zvýraznenie"], a: 0, need: st => (st.runs || []).some(r => r.a === 2), needT: "Skús ukončovaciu." },
@@ -835,7 +872,11 @@ const CFG = {
       ins: "V zasadačke máš snímku s 3 bodmi. Nastav spúšťanie bodov 2 a 3 a pozoruj časovú os.",
       ctrls: [{ k: "s", t: "Spustiť:", opts: R32S.map(x => x[0]) }], btn: "▶ Prehrať",
       run: st => ({ s: st.c.s || 0, ok: true }),
-      view: st => { const s = st.c.s || 0; return `<div class="mini">⏱️ ${s === 0 ? "• 1 · 🖱️ · • 2 · 🖱️ · • 3" : s === 1 ? "• 1 • 2 • 3 (naraz)" : "• 1 → • 2 → • 3"}</div>`; },
+      view: st => { if (!MV.played(st)) return MV.wait("▶ Vyber spôsob spúšťania a stlač Prehrať."); const s = st.c.s || 0, T = 6;
+        const at = s === 0 ? [0.3, 2.2, 4.1] : s === 1 ? [0.3, 0.3, 0.3] : [0.3, 0.9, 1.5];
+        const pt = (i, t) => `<g opacity="0">${MV.seq("opacity", [[0, 0], [t, 1], [5.6, 0]], T)}<circle cx="70" cy="${26 + i * 18}" r="4" fill="#2563EB"/><text x="82" y="${30 + i * 18}" font-size="12" fill="#0F172A">bod ${i + 1}</text></g>`;
+        const clicks = s === 0 ? [1.9, 3.8].map(t => `<text x="230" y="60" font-size="22" opacity="0">🖱️${MV.seq("opacity", [[0, 0], [t, 1], [t + 0.35, 0]], T)}</text><text x="232" y="38" font-size="11" fill="#DC2626" opacity="0">klik!${MV.seq("opacity", [[0, 0], [t, 1], [t + 0.35, 0]], T)}</text>`).join("") : "";
+        return `<div class="mini">${MV.svg(320, 82, "#E2E8F0", `<rect x="40" y="6" width="240" height="70" rx="6" fill="#fff" stroke="#94A3B8"/>${pt(0, at[0])}${pt(1, at[1])}${pt(2, at[2])}${clicks}`)}</div>`; },
       res: r => R32S[r.s][1],
       goals: [{ t: "Vyskúšaj všetky 3 spôsoby.", f: st => new Set((st.runs || []).map(r => r.s)).size >= 3 }],
       qs: [{ id: "q1", q: "Pri ktorom spôsobe určuješ tempo ty?", opts: ["Pri kliknutí", "S predchádzajúcou", "Po predchádzajúcej"], a: 0, need: st => (st.runs || []).some(r => r.s === 0), needT: "Skús Pri kliknutí." },
@@ -862,7 +903,13 @@ const CFG = {
       ins: "Na helpdesku tvrdí nový kolega: <b>„Prechod a animácia sú to isté.“</b> Over to – použi na tú istú snímku 3 nástroje.",
       ctrls: [{ k: "n", t: "Nástroj:", opts: R32O.map(x => x[0]) }], btn: "▶ Vyskúšať v F5",
       run: st => ({ n: st.c.n || 0, ok: true }),
-      view: st => `<div class="mini" style="text-align:center;font-size:26px">${["🗂️➜🗂️", "🗂️ (🏷️✨)", "🗂️ 🔗➜🌐"][st.c.n || 0]}</div>`,
+      view: st => { if (!MV.played(st)) return MV.wait("▶ Vyber nástroj a stlač Vyskúšať v F5."); const n = st.c.n || 0, T = 4;
+        const s1 = `<rect x="40" y="6" width="240" height="70" rx="6" fill="#fff" stroke="#94A3B8"/><text x="160" y="30" font-size="14" font-weight="700" text-anchor="middle" fill="#0F172A">Snímka 1</text>`;
+        let body;
+        if (n === 0) body = `<g>${MV.lin("opacity", [[0, 1], [1.5, 1], [2.2, 0], [T, 0]], T)}${s1}<text x="160" y="56" font-size="22" text-anchor="middle">🏷️</text></g><g opacity="0">${MV.lin("opacity", [[0, 0], [1.5, 0], [2.2, 1], [T, 1]], T)}<rect x="40" y="6" width="240" height="70" rx="6" fill="#EFF6FF" stroke="#94A3B8"/><text x="160" y="30" font-size="14" font-weight="700" text-anchor="middle" fill="#0F172A">Snímka 2</text></g><text x="160" y="80" font-size="9" text-anchor="middle" fill="#64748B">mení sa celá snímka</text>`;
+        else if (n === 1) body = `${s1}<g transform="translate(160 52)"><g>${MV.tr("scale", [[0, "1"], [0.8, "1"], [1.1, "1.5"], [1.4, "1"], [1.7, "1.5"], [2, "1"], [T, "1"]], T)}<text x="0" y="8" font-size="22" text-anchor="middle">🏷️</text></g></g><text x="160" y="80" font-size="9" text-anchor="middle" fill="#64748B">hýbe sa iba jeden objekt</text>`;
+        else body = `<g>${MV.seq("opacity", [[0, 1], [1.6, 0]], T)}${s1}<text x="160" y="56" font-size="13" text-anchor="middle" fill="#2563EB" text-decoration="underline">🔗 www.firma.sk</text><text x="190" y="64" font-size="16" opacity="0">👆${MV.seq("opacity", [[0, 0], [0.9, 1], [1.6, 0]], T)}</text></g><g opacity="0">${MV.seq("opacity", [[0, 0], [1.6, 1]], T)}<rect x="40" y="6" width="240" height="70" rx="6" fill="#F1F5F9" stroke="#94A3B8"/><rect x="40" y="6" width="240" height="14" rx="6" fill="#CBD5E1"/><text x="50" y="17" font-size="9" fill="#0F172A">🌐 www.firma.sk</text><text x="160" y="50" font-size="13" text-anchor="middle" fill="#0F172A">webová stránka</text></g>`;
+        return `<div class="mini">${MV.svg(320, 84, "#E2E8F0", body)}</div>`; },
       res: r => R32O[r.n][1],
       goals: [{ t: "Vyskúšaj všetky 3 nástroje.", f: st => new Set((st.runs || []).map(r => r.n)).size >= 3 }],
       qs: [{ id: "q1", q: "Platí tvrdenie kolegu?", opts: ["Nie, prechod mení snímku, animácia objekt", "Áno"], a: 0, need: st => (st.runs || []).some(r => r.n === 0) && (st.runs || []).some(r => r.n === 1), needT: "Skús prechod aj animáciu." },
