@@ -318,6 +318,9 @@ code{font-family:var(--mono);background:var(--surface2);border:1px solid var(--b
 .rxhelp kbd,.task kbd,.theory kbd{font-family:var(--mono);background:var(--surface2);border:1px solid var(--border);border-bottom-width:3px;border-radius:6px;padding:0 6px;font-size:13px}
 .gls{list-style:none;padding:0;margin:6px 0 0}.gls li{padding:3px 0;display:flex;gap:8px}.gls li .gn{flex:0 0 24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--accSoft);color:var(--acc);font-size:13px;font-weight:700}
 .gls code{white-space:nowrap}
+.gls li{border-radius:8px;padding:3px 6px;transition:background .2s}
+.gls li.ok{background:var(--okSoft);color:var(--ok)}
+.gls li.ok .gn{background:var(--ok);color:#fff}
 @media (max-width:560px){.rx-title .rx-tt{margin-right:0}.rx-nb{width:58px;flex-basis:58px}.rx-rib{padding-bottom:0}}
 .tsplit>div>.tfig+.tfig,.tsplit>div>.tfig+.vedel{margin-top:12px}
 .why code{white-space:nowrap}
@@ -1033,7 +1036,11 @@ const SOL = {
 };
 function goalsBar(id) { const r = S.t[id];
   return !r ? SUBBAR(id) : !REVEAL() ? `<div class="checkbar">${r.skip ? `<span class="score part">Úlohu si pred testom nevyriešil.</span>` : SUBMITTED}</div>` : `<div class="checkbar"><span class="score ${r.score < r.max ? "part" : ""}">${r.skip ? "Úlohu si pred testom nevyriešil: 0 bodov" : `Splnené: ${r.score} z ${r.max}`}</span></div>${SOL[id] ? `<p class="why ${r.score === r.max ? "good" : "miss"}"><b>Správne riešenie:</b> ${SOL[id]}</p>` : ""}`; }
-function goalsList(id, list) { const G = GOALF[id](), r = S.t[id]; return `<ol class="gls">${list.map((t, i) => `<li><span class="gn">${G[i] ? "✅" : i + 1}</span><span>${t}</span></li>`).join("")}</ol>`; }
+function goalsList(id, list) { const G = GOALF[id]();
+  return `<ol class="gls" data-gid="${id}">${list.map((t, i) => `<li data-gi="${i}" class="${G[i] ? "ok" : ""}"><span class="gn">${G[i] ? "✓" : i + 1}</span><span>${t}</span></li>`).join("")}</ol>`; }
+/* splnený bod úlohy hneď ozelenie */
+function goalsLive() { document.querySelectorAll(".gls[data-gid]").forEach(ol => { const f = GOALF[ol.dataset.gid]; if (!f) return; let G; try { G = f(); } catch (e) { return; }
+  ol.querySelectorAll("li[data-gi]").forEach(li => { const i = +li.dataset.gi, ok = !!G[i]; li.classList.toggle("ok", ok); const n = li.querySelector(".gn"); if (n) n.textContent = ok ? "✓" : String(i + 1); }); }); }
 const rxReset = (k, id) => S.t[id] || RO() ? "" : `<div class="rxtools"><button class="ghost" data-rxreset="${k}" data-rxt="${id}">↺ Pôvodná tabuľka</button><span class="rxhelp">Údaje označ ťahaním myšou, graf vložíš na karte <b>Vložiť</b>. Klikni na graf a otvorí sa karta <b>Návrh grafu</b>. Na názov v grafe klikni a prepíš ho. <kbd>Ctrl</kbd>+<kbd>Z</kbd> vráti späť.</span></div>`;
 function sheetTask(id, k, list, pre) { return `<div class="task">${pre || ""}${goalsList(id, list)}${RX.html(k)}${rxReset(k, id)}${goalsBar(id)}</div>`; }
 const SCRS = { ch: { zones: {
@@ -1322,7 +1329,7 @@ function maxOf(T) { return T.max != null ? T.max : (T.qs ? T.qs.length : T.items
 const MAX = Object.values(TASKS).reduce((a, T) => a + maxOf(T), 0);
 function fresh() { return Object.assign({ v: 1, name: "", cls: CLASS_DEFAULT, guess: null, cur: 0, started: null, finished: null, testLocked: false, tconfirm: false, econfirm: false, revealed: false, t: {}, d: {}, ord: {} }, typeof EXTRA_STATE === "function" ? EXTRA_STATE() : {}); }
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 1) return Object.assign(fresh(), o); } } catch (e) {} return null; }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} if (typeof clQueue === "function") clQueue(); }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} if (typeof clQueue === "function") clQueue(); if (typeof goalsLive === "function") goalsLive(); }
 /* ===== POKRAČOVANIE: rozpracovaná hodina sa ukladá aj do Google tabuľky učiteľa –
    žiak pokračuje na inom počítači alebo doma (rovnaké meno, trieda a PIN) ===== */
 const PROGRESS_URL = "https://script.google.com/macros/s/AKfycbzx3u3hlphq6R0QVp_xQvYj2ivmt9LzBDMrElsSwFIiQE2OtdTrOQz4xACNgdn32NtK5Q/exec";
