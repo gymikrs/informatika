@@ -324,12 +324,14 @@ code{font-family:var(--mono);background:var(--surface2);border:1px solid var(--b
 @media (max-width:560px){div[style*="grid-template-columns:1fr 2"]{grid-template-columns:1fr!important}main select{max-width:100%}}
 .ptlock{pointer-events:none;opacity:.72;filter:grayscale(.25)}
 .pxsol ul{margin:4px 0 0;padding-left:20px}.pxsol li{margin:3px 0}
+.goals li.gok,.goals li.gbad{list-style:none;padding:6px 10px;margin:4px 0;border-radius:8px;border-left:4px solid;break-inside:avoid}.goals li.gok{background:var(--okSoft);border-color:var(--ok)}.goals li.gbad{background:var(--badSoft);border-color:var(--bad)}.goals li.gbad b{color:var(--bad)}
 </style>
 <style>@media(max-width:560px){.two{display:block!important;grid-template-columns:1fr!important}.two>*{max-width:100%}.opt{white-space:normal!important;overflow-wrap:anywhere}table.rz{display:block;overflow-x:auto;max-width:100%}.sl,.upd,.upd label,.songs,.song{flex-wrap:wrap;min-width:0;max-width:100%}.sl *,.upd *,.song *{min-width:0;overflow-wrap:anywhere}.songs{grid-template-columns:1fr!important}}</style></head>
 <body>
 <header class="top" id="top"></header>
 <main id="main" tabindex="-1"></main>
 <script>
+const GLI = (ok, t) => REVEAL() ? `<li class="${ok ? "gok" : "gbad"}"><span class="gi">${ok ? "✅" : "❌"}</span> ${t}${ok ? "" : " <b>– nesplnené</b>"}</li>` : `<li>• ${t}</li>`; /* ciele: po odoslaní výsledku ✅/❌ pri každom */
 /* ===== LENKA: typografia a pomôcky ===== */
 const VEDEL = t => `<div class="vedel"><b>💡 Vedel si?</b> ${t}</div>`;
 const ltfigs = (...a) => `<div class="tfigs${a.length === 1 ? " one" : ""}">${a.join("")}</div>`;
@@ -386,8 +388,8 @@ function posterHTML() { const P = PO(), G = poGoals();
     <label style="font-size:13px;font-weight:600">Autor (meno, trieda)</label><input type="text" data-po="author" value="${esc(P.author || "")}" style="width:100%;border:1.5px solid var(--border);border-radius:8px;padding:5px 8px;background:var(--surface2);color:var(--ink)">
     ${POF.map(([k, l, t]) => `<label style="display:block;font-size:13px;font-weight:600;margin:8px 0 3px">${l}</label>${t === "area" ? `<textarea data-po="${k}" rows="3" style="width:100%;border:1.5px solid var(--border);border-radius:8px;padding:5px 8px;font:inherit;font-size:14px;background:var(--surface2);color:var(--ink)">${esc(P[k] || "")}</textarea>` : `<input type="text" data-po="${k}" value="${esc(P[k] || "")}" style="width:100%;border:1.5px solid var(--border);border-radius:8px;padding:5px 8px;background:var(--surface2);color:var(--ink)">`}`).join("")}
     <label style="display:block;font-size:13px;font-weight:600;margin:8px 0 3px">Farba</label><div style="display:flex;gap:6px">${PCOL.map(c => `<button data-pocol="${c}" style="width:28px;height:28px;border-radius:50%;border:${P.col === c ? "3px solid #111" : "2px solid #fff"};background:${c};cursor:pointer"></button>`).join("")}</div></div>
-    <div><div id="poster">${posterInner()}</div><div id="pogl"><ul class="goals" style="list-style:none;padding:0">${POL.map(([k, t]) => `<li>• ${t}</li>`).join("")}</ul></div><div class="row"><button class="primary" data-podl>⬇ Stiahnuť plagát (HTML)</button></div></div></div><style>@media (max-width:900px){.pgrid{grid-template-columns:1fr!important}}</style>`; }
-function poUpd() { document.getElementById("poster").innerHTML = posterInner(); const G = poGoals(); document.getElementById("pogl").innerHTML = `<ul class="goals" style="list-style:none;padding:0">${POL.map(([k, t]) => `<li>• ${t}</li>`).join("")}</ul>`; const n = Object.values(G).filter(Boolean).length; awardC("g_po", n); }
+    <div><div id="poster">${posterInner()}</div><div id="pogl"><ul class="goals" style="list-style:none;padding:0">${POL.map(([k, t]) => GLI(!!G[k], t)).join("")}</ul></div><div class="row"><button class="primary" data-podl>⬇ Stiahnuť plagát (HTML)</button></div></div></div><style>@media (max-width:900px){.pgrid{grid-template-columns:1fr!important}}</style>`; }
+function poUpd() { document.getElementById("poster").innerHTML = posterInner(); const G = poGoals(); document.getElementById("pogl").innerHTML = `<ul class="goals" style="list-style:none;padding:0">${POL.map(([k, t]) => GLI(!!G[k], t)).join("")}</ul>`; const n = Object.values(G).filter(Boolean).length; awardC("g_po", n); }
 function poClick(e) { const el = e.target.closest("button"); if (!el) return false; if (el.dataset.pocol) { PO().col = el.dataset.pocol; save(); render(false); return true; }
   if (el.dataset.podl !== undefined) { const html = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(PO().nazov || "Projekt")}</title><style>body{margin:0;padding:24px;background:#f3f4f6}li{margin:3px 0}</style></head><body><div style="max-width:900px;margin:auto">${posterInner()}</div></body></html>`; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([html], { type: "text/html" })); a.download = (PO().nazov || "projekt").replace(/[^\p{L}\d]+/gu, "_") + ".html"; document.body.appendChild(a); a.click(); a.remove(); S.podl = true; awardC("g_dl", 1); save(); return true; }
   return false; }
