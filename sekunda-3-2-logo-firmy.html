@@ -343,6 +343,7 @@ code{font-family:var(--mono);background:var(--surface2);border:1px solid var(--b
 @media (max-width:560px){div[style*="grid-template-columns:1fr 2"]{grid-template-columns:1fr!important}main select{max-width:100%}}
 .ptlock{pointer-events:none;opacity:.72;filter:grayscale(.25)}
 .pxsol ul{margin:4px 0 0;padding-left:20px}.pxsol li{margin:3px 0}
+.goals li.gok,.goals li.gbad{list-style:none;padding:6px 10px;margin:4px 0;border-radius:8px;border-left:4px solid;break-inside:avoid}.goals li.gok{background:var(--okSoft);border-color:var(--ok)}.goals li.gbad{background:var(--badSoft);border-color:var(--bad)}.goals li.gbad b{color:var(--bad)}
 </style>
 
 <style>
@@ -365,6 +366,7 @@ code{font-family:var(--mono);background:var(--surface2);border:1px solid var(--b
 <header class="top" id="top"></header>
 <main id="main" tabindex="-1"></main>
 <script>
+const GLI = (ok, t) => REVEAL() ? `<li class="${ok ? "gok" : "gbad"}"><span class="gi">${ok ? "✅" : "❌"}</span> ${t}${ok ? "" : " <b>– nesplnené</b>"}</li>` : `<li>• ${t}</li>`; /* ciele: po odoslaní výsledku ✅/❌ pri každom */
 /* ===== LENKA: typografia a pomôcky ===== */
 const VEDEL = t => `<div class="vedel"><b>💡 Vedel si?</b> ${t}</div>`;
 const ltfigs = (...a) => `<div class="tfigs${a.length === 1 ? " one" : ""}">${a.join("")}</div>`;
@@ -586,7 +588,7 @@ const STEPS = [
 const STEP_TASKS = { typy: ["tsort", "tq"], farby: ["fq"], vektor: ["vsort"], proces: ["pord"], pravo: ["prq"], navrh: ["g_lf"], test: ["test"] };
 const START = {
   kicker: "Informatika, Sekunda",
-  lead: "Firmy platia grafikom veľké peniaze za dobré logo. Prečo? Logo musí za zlomok sekundy povedať, kto firma je a čo robí. Spoznáš druhy lôg, význam farieb a písma a potom ako grafik navrhneš logo podľa zadania klienta: pekárne, IT firmy alebo eko obchodu. Hotové logo si stiahneš ako vektorový súbor SVG. 6 zastávok, body a na konci výsledok.",
+  lead: "Firmy platia grafikom veľké peniaze za dobré logo. Prečo? Logo musí za zlomok sekundy povedať, kto firma je a čo robí. Spoznáš druhy lôg, význam farieb a písma a potom ako grafik navrhneš jedno logo podľa zadania klienta, ktorého dostaneš: pekárne, IT firmy alebo eko obchodu. Hotové logo si stiahneš ako vektorový súbor SVG. 6 zastávok, body a na konci výsledok.",
   guessQ: "Akú farbu často používajú banky a technologické firmy?",
   guessNote: "Tip sa neboduje. Na zastávke Farby a písmo zistíš, či si mal pravdu.",
   guesses: ["Ružovú", "Modrú, pôsobí dôveryhodne a spoľahlivo", "Hnedú", "Neónovo zelenú"],
@@ -613,7 +615,7 @@ const BRIEFS = [
   { n: "ByteSoft", t: "IT firma, ktorá robí aplikácie pre školy. Klient chce modernú, dôveryhodnú a technickú firmu.", sym: ["kod", "koliesko", "blesk"], hue: [190, 250], fam: "modrá" },
   { n: "Zelený kút", t: "Obchod s ekologickými výrobkami a rastlinami. Klient chce prírodný, svieži a zodpovedný dojem.", sym: ["list", "kvapka", "hora"], hue: [75, 165], fam: "zelená" }
 ];
-function EXTRA_STATE() { return { L: { br: 0, name: "", slogan: "", sym: "hviezda", c1: "#1565C0", c2: "#FFFFFF", tc: "#222222", font: "Arial (bezpätkové)", lay: "vľavo", bw: false }, lg: {} }; }
+function EXTRA_STATE() { return { L: { br: Math.floor(Math.random() * BRIEFS.length), name: "", slogan: "", sym: "hviezda", c1: "#1565C0", c2: "#FFFFFF", tc: "#222222", font: "Arial (bezpätkové)", lay: "vľavo", bw: false }, lg: {} }; }
 function hue(hex) { const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0; if (!d) return { h: 0, s: 0 }; if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h *= 60; if (h < 0) h += 360; const l = (mx + mn) / 2, s = d / (1 - Math.abs(2 * l - 1)); return { h, s, l }; }
 function gray(hex) { const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16), y = Math.round(0.299 * r + 0.587 * g + 0.114 * b); return "#" + y.toString(16).padStart(2, "0").repeat(3); }
 function logoSVG(bw, mini) { const L = S.L, c1 = bw ? "#111111" : L.c1, c2 = bw ? "#FFFFFF" : L.c2, tc = bw ? "#111111" : L.tc, F = FONTS[L.font], sym = SYM[L.sym].replace(/C1/g, c1).replace(/C2/g, c2), name = esc(L.name || "Názov firmy"), sl = esc(L.slogan || "");
@@ -621,14 +623,14 @@ function logoSVG(bw, mini) { const L = S.L, c1 = bw ? "#111111" : L.c1, c2 = bw 
   return `<svg viewBox="0 0 420 140" xmlns="http://www.w3.org/2000/svg"><rect width="420" height="140" fill="#fff"/><g transform="translate(14,20)">${sym}</g><text x="126" y="${sl ? 76 : 86}" font-family="${F}" font-size="38" font-weight="700" fill="${tc}">${name}</text>${sl ? `<text x="128" y="104" font-family="${F}" font-size="16" fill="${tc}" opacity=".8">${sl}</text>` : ""}</svg>`; }
 function lfGoals() { const L = S.L, B = BRIEFS[L.br], h = hue(L.c1); return { name: L.name.trim().toLowerCase() === B.n.toLowerCase(), sym: B.sym.includes(L.sym), col: h.s > 0.2 && h.h >= B.hue[0] && h.h <= B.hue[1], bw: !!S.lg.bw, dl: !!S.lg.dl }; }
 function lbHTML() { const L = S.L, B = BRIEFS[L.br];
-  return `<div class="brs">${BRIEFS.map((b, i) => `<button class="${i === L.br ? "on" : ""}" data-br="${i}">${b.n}</button>`).join("")}</div><div class="brief"><b>📋 Zadanie klienta: ${B.n}</b><br>${B.t}</div>
+  return `<div class="brief"><b>📋 Zadanie klienta: ${B.n}</b><br>${B.t}</div>
   <div class="lb" style="margin-top:10px"><div class="ctl"><label>Názov firmy</label><select data-l="name">${["", ...BRIEFS.map(b => b.n), "Super Firma"].map(n => `<option value="${esc(n)}" ${L.name === n ? "selected" : ""}>${n ? esc(n) : "— vyber názov —"}</option>`).join("")}</select><label>Slogan (nepovinné)</label><select data-l="slogan">${["", "Chlieb ako od babky", "Aplikácie pre múdre školy", "Príroda v každom nákupe", "Najlepší na svete!!!"].map(n => `<option value="${esc(n)}" ${L.slogan === n ? "selected" : ""}>${n ? esc(n) : "— bez sloganu —"}</option>`).join("")}</select>
     <label>Symbol</label><div class="syms">${Object.keys(SYM).map(k => `<button class="${L.sym === k ? "on" : ""}" data-sym="${k}" title="${SYMN[k]}"><svg viewBox="0 0 100 100">${SYM[k].replace(/C1/g, "#444").replace(/C2/g, "#fff")}</svg></button>`).join("")}</div>
     <label>Farby (hlavná, doplnková, text)</label><div class="row" style="gap:6px"><input type="color" data-l="c1" value="${L.c1}"><input type="color" data-l="c2" value="${L.c2}"><input type="color" data-l="tc" value="${L.tc}"></div>
     <label>Písmo</label><select data-l="font">${Object.keys(FONTS).map(f => `<option ${L.font === f ? "selected" : ""}>${f}</option>`).join("")}</select>
     <label>Rozloženie</label><select data-l="lay">${["vľavo", "hore"].map(f => `<option ${L.lay === f ? "selected" : ""}>${f}</option>`).join("")}</select></div>
     <div><div class="prevw" id="lprev">${logoSVG(L.bw)}</div><div class="row"><button class="ghost" data-bw>${L.bw ? "🎨 Farebná verzia" : "⚫ Čiernobiela verzia"}</button><button class="primary" data-ldl>⬇ Stiahnuť SVG</button></div></div></div>`; }
-const gl = (list, G) => `<ul class="goals" style="list-style:none;padding:0;margin:6px 0 0">${list.map(([k, t]) => `<li>${"•"} ${t}</li>`).join("")}</ul>`;
+const gl = (list, G) => `<ul class="goals" style="list-style:none;padding:0;margin:6px 0 0">${list.map(([k, t]) => GLI(!!(G || {})[k], t)).join("")}</ul>`;
 const Q = (q, opts, a, why) => ({ q, opts, a, why });
 const TASKS = {
   tsort: { id: "tsort", type: "sort",
@@ -696,7 +698,7 @@ const VIEWS = {
     <h3>Úloha: farby a písmo</h3><div class="task"><div class="ins">Pri každej firme nastav vhodnú farbu, písmo alebo počet.</div>${ptHTML("p_fq")}</div>` + nextBar(),
   navrh: () => { const B = BRIEFS[S.L.br]; return head() + `<h2>Navrhni logo firmy</h2>
     <div class="theory tsplit"><div>
-      <p>Si grafik. Vyber si jedného klienta, prečítaj zadanie a navrhni mu <b>kombinované logo</b>: symbol + názov. Mysli na význam farieb a písma, na jednoduchosť a čitateľnosť.</p>
+      <p>Si grafik. Dostal si <b>jedného klienta</b> – prečítaj jeho zadanie a navrhni mu jedno <b>kombinované logo</b>: symbol + názov. Mysli na význam farieb a písma, na jednoduchosť a čitateľnosť.</p>
       <table class="rtab num"><thead><tr><th>Krok</th><th>Čo robí grafik</th></tr></thead><tbody>
         <tr><td>1</td><td><b>zadanie</b>: rozhovor s klientom, čo firma robí</td></tr>
         <tr><td>2</td><td><b>náčrty</b> na papier</td></tr>
@@ -707,7 +709,7 @@ const VIEWS = {
     </div><div>${TFIG.svgkod}</div></div>
     ${ltfigs(TFIG.varianty, NFG.napad, ...(S.t.p_tq ? [TFIG.negativ] : []))}
     ${VEDEL("Prvé logo firmy <b>Apple</b> z roku 1976 bola zložitá kresba Isaaca Newtona pod jabloňou. Už o rok ho nahradilo jednoduché nahryznuté jablko.")}
-    <div class="task" id="lfgoals">${gl([["name", `názov firmy presne „${B.n}“`], ["sym", "symbol, ktorý sa hodí k činnosti firmy"], ["col", `hlavná farba z rodiny: ${B.fam}`], ["bw", "skontroluj čiernobielu verziu"], ["dl", "stiahni logo ako SVG"]], lfGoals())}${!S.t.g_lf ? "" : S.t.g_lf && !REVEAL() ? `<div class="checkbar">${S.t.g_lf.skip ? `<span class="score part">Úlohu si pred testom nevyriešil.</span>` : SUBMITTED}</div>` : S.t.g_lf ? `<div class="checkbar"><span class="score ${S.t.g_lf.score < 5 ? "part" : ""}">Splnené: ${S.t.g_lf.score} z 5</span></div>` : ""}</div>
+    <div class="task" id="lfgoals">${gl([["name", `názov firmy presne „${B.n}“`], ["sym", "symbol, ktorý sa hodí k činnosti firmy"], ["col", `hlavná farba z rodiny: ${B.fam}`], ["bw", "skontroluj čiernobielu verziu"], ["dl", "stiahni logo ako SVG"]], lfGoals())}${!S.t.g_lf ? "" : S.t.g_lf && !REVEAL() ? `<div class="checkbar">${S.t.g_lf.skip ? `<span class="score part">Úlohu si pred testom nevyriešil.</span>` : SUBMITTED}</div>` : S.t.g_lf ? `<div class="checkbar"><span class="score ${S.t.g_lf.score < 5 ? "part" : ""}">${S.t.g_lf.score === 5 ? "Výborne! " : ""}Splnené: ${S.t.g_lf.score} z 5</span></div>` : ""}</div>
     <div id="lbbox" class="${ptSX("g_lf") && !S.testLocked ? "ptlock" : ""}">${lbHTML()}</div>${ptSubX("g_lf", Object.values(lfGoals()).some(Boolean), "logo", "Najprv navrhni logo.")}` + nextBar(); },
   vektor: () => head() + `<h2>Vektor a formáty loga</h2>
     <div class="theory tsplit"><div><table class="rtab"><thead><tr><th>Formát</th><th>Na čo</th></tr></thead><tbody><tr><td><b>SVG</b>, <b>PDF</b>, AI</td><td>vektor: tlač, billboard, tričká</td></tr><tr><td><b>PNG</b></td><td>web, dokumenty (priehľadné pozadie)</td></tr><tr><td><b>JPEG</b></td><td>fotky, nie logá (rozmazané okraje)</td></tr></tbody></table><p>Firma potrebuje logo <b>farebné</b>, <b>čiernobiele</b> a ako malú <b>ikonu</b>.</p></div><div>${TFIG.vektor}</div></div>
