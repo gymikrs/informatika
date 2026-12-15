@@ -357,6 +357,11 @@ code{font-family:var(--mono);background:var(--surface2);border:1px solid var(--b
 .ptlock{pointer-events:none;opacity:.72;filter:grayscale(.25)}
 .pxsol ul{margin:4px 0 0;padding-left:20px}.pxsol li{margin:3px 0}
 .goals li.gok,.goals li.gbad{list-style:none;padding:6px 10px;margin:4px 0;border-radius:8px;border-left:4px solid;break-inside:avoid}.goals li.gok{background:var(--okSoft);border-color:var(--ok)}.goals li.gbad{background:var(--badSoft);border-color:var(--bad)}.goals li.gbad b{color:var(--bad)}
+.tcount{display:flex;align-items:center;gap:10px;margin:10px 0 4px;font-size:15px}.tcount .tbar{flex:1;max-width:220px;height:8px;background:#E3E8EF;border-radius:6px;overflow:hidden}.tcount .tbar i{display:block;height:100%;background:var(--ok);transition:width .4s}
+.goals.tlive li{padding:6px 10px;margin:4px 0;border-radius:8px;border-left:4px solid #CBD5E1;background:#F8FAFC}
+.goals.tlive li.tdone{background:var(--okSoft);border-color:var(--ok);animation:tpop .5s}
+@keyframes tpop{0%{transform:scale(1)}40%{transform:scale(1.03)}100%{transform:scale(1)}}
+.ttoast{margin:8px 0 0;padding:8px 12px;border-radius:8px;background:var(--okSoft);border-left:4px solid var(--ok);color:#1B5E20;font-weight:600;animation:tpop .5s}
 </style>
 
 <style>
@@ -861,21 +866,28 @@ const TCMD = ["pwd", "ls", "cd", "mkdir", "touch", "echo", "cat", "cp", "rm", "s
 const TARG = ["projekt", "poznamky.txt", "projekt/poznamky.txt", "\"Ahoj Linux\"", ">", "..", "~", "Dokumenty", "htop", "-r"];
 function termLine() { return (S.tl || []).join(" "); }
 function termHTML() { const p = S.cwd.replace("/home/ziak", "~"), L = S.tl || [];
-  return `<div class="term" id="term">${S.hist.map(h => `<div><span class="pr">ziak@gymrs-pc</span>:<span class="pa">${esc(h.p)}</span>$ ${esc(h.c)}</div>${h.o ? `<p class="o">${esc(h.o)}</p>` : ""}`).join("")}<div><span class="pr">ziak@gymrs-pc</span>:<span class="pa">${esc(p)}</span>$ <span class="tcur">${esc(termLine())}</span><span class="tblink">▌</span></div></div>
+  return `<div class="term" id="term">${S.hist.map(h => `<div><span class="pr">ziak@gymrs-pc</span>:<span class="pa">${esc(h.p)}</span>$ ${esc(h.c)}</div>${h.o ? `<p class="o">${esc(h.o)}</p>` : ""}`).join("")}<div><span class="pr">ziak@gymrs-pc</span>:<span class="pa">${esc(p)}</span>$ <span class="tcur">${esc(termLine())}</span><span class="tblink">▌</span></div></div>${tToastHTML()}
   <div class="tpal"><div class="tlab">Príkazy</div><div class="trow">${TCMD.map(c => `<button class="chipb mono" data-tk="${esc(c)}">${esc(c)}</button>`).join("")}</div>
   <div class="tlab">Argumenty a znaky</div><div class="trow">${TARG.map(c => `<button class="chipb mono" data-tk="${esc(c)}">${esc(c)}</button>`).join("")}</div>
   <div class="row"><button class="primary" data-trun ${L.length ? "" : "disabled"}>⏎ Spustiť (Enter)</button><button class="ghost" data-tback ${L.length ? "" : "disabled"}>⌫ Zmazať posledný dielik</button><button class="ghost" data-tclr ${L.length ? "" : "disabled"}>✕ Vymazať riadok</button><button class="ghost" data-tnew>↺ Nový terminál</button></div></div>`; }
 function termClick(e) { const el = e.target.closest && e.target.closest("button"); if (!el) return false; const ds = el.dataset;
-  if (ds.tk !== undefined) { S.tl = (S.tl || []).concat(ds.tk); save(); render(false); return true; }
+  if (ds.tk !== undefined) { tToast = []; S.tl = (S.tl || []).concat(ds.tk); save(); render(false); return true; }
   if (ds.tback !== undefined) { S.tl = (S.tl || []).slice(0, -1); save(); render(false); return true; }
   if (ds.tclr !== undefined) { S.tl = []; save(); render(false); return true; }
-  if (ds.tnew !== undefined) { S.fs = null; S.cwd = "/home/ziak"; S.hist = []; S.pk = []; S.tg = {}; S.tl = []; save(); render(false); return true; }
-  if (ds.trun !== undefined) { const c = termLine(), p = S.cwd.replace("/home/ziak", "~"); if (!c) return true; const o = exec(c); if (o !== null) S.hist.push({ p, c, o });
+  if (ds.tnew !== undefined) { tToast = []; S.fs = null; S.cwd = "/home/ziak"; S.hist = []; S.pk = []; S.tg = {}; S.tl = []; save(); render(false); return true; }
+  if (ds.trun !== undefined) { const c = termLine(), p = S.cwd.replace("/home/ziak", "~"); if (!c) return true; const G0 = tGoals(); const o = exec(c); if (o !== null) S.hist.push({ p, c, o });
     const a = c.trim().split(/\s+/); if (a[0] === "htop" && S.pk.includes("htop")) S.tg.htop = true;
     if (a[0] === "cat" && abs(a[1]) === "/home/ziak/projekt/poznamky.txt" && (F().files["/home/ziak/projekt/poznamky.txt"] || "").trim().length >= 3) S.tg.cat = true;
-    S.tl = []; const n = Object.values(tGoals()).filter(Boolean).length; awardC("g_term", n); save(); render(false); return true; }
+    S.tl = []; const G1 = tGoals(); tToast = TGOALS.filter(([k]) => G1[k] && !G0[k]).map(g => g[2]); const n = Object.values(G1).filter(Boolean).length; awardC("g_term", n); save(); render(false); return true; }
   return false; }
 function tGoals() { const fs = F(); return { dir: isDir("/home/ziak/projekt"), file: isFile("/home/ziak/projekt/poznamky.txt"), text: (fs.files["/home/ziak/projekt/poznamky.txt"] || "").trim().length >= 3, cat: !!S.tg.cat, pkg: S.pk.includes("htop"), run: !!S.tg.htop }; }
+/* 2.5: živé označovanie splnených cieľov v termináli (body až na Výsledku) */
+const TGOALS = [["dir", "v domovskom priečinku vytvor adresár <code>projekt</code>", "vytvoril si adresár projekt"], ["file", "v ňom vytvor súbor <code>poznamky.txt</code>", "vytvoril si súbor poznamky.txt"], ["text", "zapíš doň text príkazom <code>echo</code>", "zapísal si text do súboru"], ["cat", "vypíš obsah súboru príkazom <code>cat</code>", "vypísal si obsah súboru"], ["pkg", "nainštaluj program <code>htop</code>", "nainštaloval si program htop"], ["run", "spusti <code>htop</code>", "spustil si program htop"]];
+let tToast = [];
+function tGoalsHTML() { if (REVEAL()) return `<ul class="goals" style="list-style:none;padding:0" id="tgl">${TGOALS.map(([k, t]) => GLI(!!tGoals()[k], t)).join("")}</ul>`;
+  const G = tGoals(), n = TGOALS.filter(([k]) => G[k]).length;
+  return `<div class="tcount"><b>Splnené ${n} z ${TGOALS.length}</b><span class="tbar"><i style="width:${Math.round(n / TGOALS.length * 100)}%"></i></span></div><ul class="goals tlive" style="list-style:none;padding:0" id="tgl">${TGOALS.map(([k, t]) => G[k] ? `<li class="tdone"><span class="gi">✅</span> ${t}</li>` : `<li><span class="gi">⬜</span> ${t}</li>`).join("")}</ul>`; }
+function tToastHTML() { return !REVEAL() && tToast.length ? `<div class="ttoast">${tToast.map(t => `<div>✔ Splnené: ${t}</div>`).join("")}</div>` : ""; }
 function AFTER_RENDER(id) { const t = document.getElementById("term"); if (t) t.scrollTop = t.scrollHeight; }
 
 /* zastávky */
@@ -895,7 +907,7 @@ VIEWS.terminal = () => { const G = tGoals(); return head() + `<h2>Terminál</h2>
     </div><div>${TFIG.prompt}</div></div>
     ${ltfigs(TFIG.klavesy, TFIG.rm)}
     ${VEDEL("Prvé počítače nemali myš ani okná, ovládali sa iba príkazmi. Linux zdedil terminál zo systému <b>Unix</b>, ktorý vznikol v roku 1969 v Bellových laboratóriách.")}
-    <h3>Úloha: splň zadanie v termináli</h3><div class="task">${pic("g_term", "tpic")}<ul class="goals" style="list-style:none;padding:0" id="tgl">${[["dir", "v domovskom priečinku vytvor adresár <code>projekt</code>"], ["file", "v ňom vytvor súbor <code>poznamky.txt</code>"], ["text", "zapíš doň text príkazom <code>echo</code>"], ["cat", "vypíš obsah súboru príkazom <code>cat</code>"], ["pkg", "nainštaluj program <code>htop</code>"], ["run", "spusti <code>htop</code>"]].map(([k, t]) => GLI(!!tGoals()[k], t)).join("")}</ul>
+    <h3>Úloha: splň zadanie v termináli</h3><div class="task">${pic("g_term", "tpic")}${tGoalsHTML()}
     <p class="muted" style="font-size:15px;margin:8px 0 0">Klikaj na dieliky, poskladaj príkaz a stlač ⏎ Spustiť. Skúšať môžeš, koľkokrát chceš. Keď si hotový, úlohu odovzdaj.</p></div>
     ${ptWrap("g_term", termHTML())}${ptSubX("g_term", (S.hist || []).length > 0 || (S.tl || []).length > 0, "terminál", "Najprv zadaj príkazy v termináli.")}` + nextBar(); };
 VIEWS.subory = () => head() + `<h2>Súborový systém</h2>
