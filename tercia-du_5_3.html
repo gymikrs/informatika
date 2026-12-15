@@ -141,6 +141,8 @@ table.res td:last-child,table.res th:last-child{text-align:right}
 .say svg{width:92px;height:92px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips .opt{padding:6px 12px;font-size:14.5px;border-radius:999px}
+.chips .opt .lbadge{margin-left:8px;font-weight:700;white-space:nowrap}
+.chips .opt.sel.ok,.chips .opt.sel.bad{box-shadow:0 0 0 2px var(--acc)}
 .tnum{display:inline-block;background:var(--accSoft);color:var(--acc);border-radius:999px;padding:1px 10px;font-size:13px;font-weight:700;margin-right:6px}
 .msg{margin:10px 0 0;padding:10px 14px;border-radius:12px;background:var(--accSoft);font-size:15.5px;min-height:44px}
 /* izba (misia 1) */
@@ -1061,6 +1063,9 @@ const CFG = {
       ctrls: [{ k: "u", t: "Chcem:", opts: T53_USE.map(x => x[0]) }, { k: "g", t: "Graf:", opts: T53_TYPES }], btn: "📊 Vložiť",
       run: st => { const u = st.c.u || 0, g = st.c.g || 0; return { ok: T53_USE[u][1] === g || (u === 0 && g === 3) || (u === 3 && g === 0 && false), u, g }; },
       view: st => `<div class="mini" style="text-align:center;font-size:30px">${["📊", "📈", "🥧", "📶"][st.c.g || 0]}</div>`,
+      /* vložený graf ostane pri úlohe zvýraznený (posledný pokus k danej úlohe) */
+      mark: (st, k, i) => { if (k !== "u") return null; const r = (st.runs || []).filter(x => x.u === i).pop(); return r ? { cls: r.ok ? "ok" : "bad", badge: `→ ${T53_TYPES[r.g]} ${r.ok ? "✅" : "❌"}` } : null; },
+      onCtrl: (st, k, i) => { if (k !== "u") return; const r = (st.runs || []).filter(x => x.u === i).pop(); if (r) st.c.g = r.g; st.last = r || null; },
       res: r => r.ok ? "✅ Graf je jasný na prvý pohľad." : ["😕 Na porovnanie je lepší stĺpcový alebo pruhový.", "😕 Vývoj v čase ukáže najlepšie čiarový graf.", "😕 Podiel z celku ukáže koláčový graf.", "😕 Dlhé názvy sa pod stĺpce nezmestia – lepší je pruhový."][r.u],
       goals: [{ t: "Ku každej úlohe nájdi vhodný graf.", f: st => new Set((st.runs || []).filter(r => r.ok).map(r => r.u)).size >= 4 }],
       qs: [{ id: "q1", q: "Kedy je lepší pruhový graf ako stĺpcový?", opts: ["pri dlhých názvoch kategórií", "pri vývoji v čase", "nikdy"], a: 0, need: st => (st.runs || []).some(r => r.ok && r.u === 3), needT: "Vyrieš úlohu s dlhými názvami." },
@@ -1275,8 +1280,8 @@ SCORE.seq = T => { const p = S.seq[T.id] || [], n = T.items.filter((x, i) => p[i
 RENDER.lab = T => {
   const L = T.lab, st = X(T.id), done = S.t[T.id], d = S.d[T.id] || {}; st.c = st.c || {}; st.runs = st.runs || [];
   (L.ctrls || []).forEach(c => { if (st.c[c.k] === undefined) st.c[c.k] = c.multi ? {} : (c.init || 0); });
-  const ctrl = (L.ctrls || []).map(c => `<div class="lctl"><span class="lct">${c.t}</span><div class="chips">${c.opts.map((o, i) => { const on = c.multi ? !!st.c[c.k][i] : st.c[c.k] === i;
-      return `<button class="opt ${on ? "sel" : ""}" data-x="lab|${T.id}~${c.k}~${i}" ${done ? "disabled" : ""}>${o}</button>`; }).join("")}</div></div>`).join("");
+  const ctrl = (L.ctrls || []).map(c => `<div class="lctl"><span class="lct">${c.t}</span><div class="chips">${c.opts.map((o, i) => { const on = c.multi ? !!st.c[c.k][i] : st.c[c.k] === i, mk = L.mark ? L.mark(st, c.k, i) : null;
+      return `<button class="opt ${on ? "sel" : ""} ${mk ? mk.cls : ""}" data-x="lab|${T.id}~${c.k}~${i}" ${done ? "disabled" : ""}>${o}${mk && mk.badge ? `<span class="lbadge">${mk.badge}</span>` : ""}</button>`; }).join("")}</div></div>`).join("");
   const goals = (L.goals || []).map(g => [g.t, !!g.f(st)]);
   const qs = (L.qs || []).map((q, n) => { const lock = q.need && !q.need(st) && !done;
     return `<div class="zrow ${done ? (d[q.id] === q.a ? "okc" : "badc") : ""}"><span class="zl"><b>${n + 1}.</b> ${q.q}</span>${pick(T.id, q.id, q.opts, q.a, lock, q.fixed ? "!" : undefined)}${lock && q.needT ? `<span class="muted" style="font-size:13.5px">💡 Tip: ${q.needT}</span>` : ""}</div>`; }).join("");
