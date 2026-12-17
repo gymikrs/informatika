@@ -1,0 +1,317 @@
+/* ===== ANIMÁCIE A VZHĽAD – spoločný súbor pre všetky hodiny (gymrs.eu/anim.js) =====
+   Iba vzhľad: body, ukladanie, PIN a vyhodnocovanie ostávajú bez zmeny.
+   Hodina ho načíta riadkom <script src="anim.js"></script> pred </body>; bez neho funguje ako predtým.
+   Nastavenia pre konkrétnu hodinu (nepovinné): window.ANIM_CFG = { bucketIcons: { idUlohy: { idKosa: "🎨" } }, hideSortPic: ["idUlohy"] } */
+(() => {
+  if (window.__ANIM_ON || typeof render !== "function" || typeof S === "undefined" || typeof STEPS === "undefined") return;
+  window.__ANIM_ON = true; window.ANIM_VER = "1.0";
+  const CFG = window.ANIM_CFG || {};
+  const RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
+  const escA = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const main = document.getElementById("main"); if (!main) return;
+  let lastCur = -1, LAST = null, justRan = null, justSub = null, dropRect = null;
+  const typed = new Set(), prevPct = {}, prevCnt = {};
+  const ATTRS = ["mc", "pick", "bucket", "place", "unplace", "tord", "tun", "tpk", "tg", "tus", "chs"];
+
+  /* čo žiak práve klikol – len na krátku animáciu toho prvku */
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(ATTRS.map(a => "[data-" + a + "]").join(","));
+    if (!b) return; for (const a of ATTRS) if (b.dataset[a] !== undefined) { LAST = { a, v: b.dataset[a], cur: S.cur }; break; } }, true);
+
+  /* kľúč kartičky, aby sa dala sledovať, kam sa presunula */
+  const FK = el => { const d = el.dataset, v = d.pick || d.place || d.unplace || d.tord || d.tun || d.tpk || d.tus; if (v === undefined) return null; const p = v.split("|"); return p[0] + "|" + p[1]; };
+  function snapshot() { const m = new Map(); $$("button", main).forEach(el => { const k = FK(el); if (k) m.set(k, el.getBoundingClientRect()); });
+    if (dropRect) { m.set(dropRect.k, dropRect.r); dropRect = null; } return m; }
+
+  /* --- vstup do zastávky: čo je nad spodným okrajom obrazovky, sa ukáže (aj pri skoku na koniec) --- */
+  let pend = [], raf = 0;
+  function reveal() { raf = 0; if (!pend.length) return; let k = 0; const H = innerHeight;
+    pend = pend.filter(el => { if (!el.isConnected) return false; if (el.getBoundingClientRect().top < H - 30) { const d = Math.min(k++, 6) * 70;
+      el.style.transitionDelay = d + "ms"; el.classList.add("wshow"); chartsReveal(el, d); setTimeout(() => { el.style.transitionDelay = ""; }, 1200 + d); return false; } return true; }); }
+  const ask = () => { if (!raf) raf = requestAnimationFrame(reveal); };
+  addEventListener("scroll", ask, { passive: true }); addEventListener("resize", ask);
+  function entry() {
+    pend.forEach(el => el.classList.add("wshow")); pend = [];
+    if (RM) return;
+    const els = [...main.children].filter(x => !x.classList.contains("lockban"));
+    els.forEach(el => { if (el.classList.contains("ublock") || el.classList.contains("tsplit") || el.classList.contains("theory")) {
+        $$(":scope > .pstbody > .task > fieldset.q, :scope > .pstbody > .task > .tq, :scope > .pstbody > .task > .buckets, :scope > .pstbody > .ide", el).forEach(x => { x.classList.add("wrv"); pend.push(x); }); }
+      el.classList.add("wrv"); pend.push(el); });
+    pend.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+    requestAnimationFrame(() => requestAnimationFrame(reveal));
+  }
+
+  /* --- farebný kód v editore --- */
+  const KW = /^(import|from|as|for|in|if|elif|else|while|def|return|and|or|not|True|False|None|break|continue|pass|global)$/;
+  const BI = /^(print|range|str|int|float|len|input|round|abs|min|max)$/;
+  function hl2(code) {
+    return code.split("\n").map(line => { let out = "", i = 0;
+      while (i < line.length) { const c = line[i];
+        if (c === "#") { out += `<span class="c">${escA(line.slice(i))}</span>`; break; }
+        if (c === "'" || c === '"') { let j = line.indexOf(c, i + 1); if (j < 0) j = line.length - 1; out += `<span class="s">${escA(line.slice(i, j + 1))}</span>`; i = j + 1; continue; }
+        if (/[0-9]/.test(c) && !/[A-Za-z_]/.test(line[i - 1] || "")) { let j = i; while (j < line.length && /[0-9.]/.test(line[j])) j++; out += `<span class="n">${line.slice(i, j)}</span>`; i = j; continue; }
+        if (/[A-Za-z_]/.test(c)) { let j = i; while (j < line.length && /\w/.test(line[j])) j++; const w = line.slice(i, j), prev = line[i - 1], rest = line.slice(j);
+          if (KW.test(w)) out += `<span class="k">${w}</span>`;
+          else if (prev === "." && /^\s*\(/.test(rest)) out += `<span class="f">${w}</span>`;
+          else if (BI.test(w) && /^\s*\(/.test(rest)) out += `<span class="b">${w}</span>`;
+          else if (/^\s*=(?!=)/.test(rest) && /[(,]\s*$/.test(line.slice(0, i))) out += `<span class="p">${w}</span>`;
+          else out += w;
+          i = j; continue; }
+        out += escA(c); i++; }
+      return out; }).join("\n");
+  }
+  function syncEd(ta) { const w = ta.closest(".edw"); if (!w) return; const pre = w.querySelector(".hlp"), g = w.querySelector(".gut");
+    pre.innerHTML = hl2(ta.value) + "\n\n"; const n = ta.value.split("\n").length; g.textContent = Array.from({ length: n }, (_, i) => i + 1).join("\n") + "\n\n";
+    pre.scrollTop = ta.scrollTop; pre.scrollLeft = ta.scrollLeft; g.scrollTop = ta.scrollTop; }
+  function enhanceEditors() {
+    $$("textarea[data-ied]", main).forEach(ta => { if (ta.closest(".edw")) return;
+      const cs = getComputedStyle(ta), w = document.createElement("div"), g = document.createElement("div"), box = document.createElement("div"), pre = document.createElement("pre");
+      w.className = "edw"; g.className = "gut"; box.className = "edb"; pre.className = "hlp"; pre.setAttribute("aria-hidden", "true");
+      ["fontFamily", "fontSize", "lineHeight", "letterSpacing", "tabSize", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft"].forEach(p => { pre.style[p] = cs[p]; });
+      g.style.lineHeight = cs.lineHeight; g.style.fontSize = cs.fontSize; g.style.paddingTop = cs.paddingTop;
+      ta.parentNode.insertBefore(w, ta); box.appendChild(pre); box.appendChild(ta); w.appendChild(g); w.appendChild(box);
+      ta.addEventListener("scroll", () => { pre.scrollTop = ta.scrollTop; pre.scrollLeft = ta.scrollLeft; g.scrollTop = ta.scrollTop; });
+      syncEd(ta); });
+  }
+  document.addEventListener("input", e => { if (e.target.dataset && e.target.dataset.ied) syncEd(e.target); });
+  document.addEventListener("keydown", e => { if (e.target.dataset && e.target.dataset.ied) setTimeout(() => syncEd(e.target), 0); });
+
+  /* --- cieľový obrázok: okno tk, písací stroj, bod ukotvenia --- */
+  function taskOfBlock(el) { const b = el.closest(".pstbody") || el.closest(".ublock") || main; const c = b.querySelector("[data-chs]"); return c ? c.dataset.chs.split("|")[0] : null; }
+  function enhanceTargets() {
+    $$(".tgt .pv", main).forEach(pv => { if (pv.classList.contains("wmini")) return; const t = taskOfBlock(pv); if (!t || typeof CH === "undefined" || !CH[t]) return;
+      const sel = Math.min((S.chsel || {})[t] || 0, CH[t].length - 1), it = CH[t][sel];
+      pv.classList.add("wmini"); pv.insertAdjacentHTML("afterbegin", `<div class="wt">🪶 tk · <b>takto to má vyzerať</b><span class="dots">— ▢ ✕</span></div>`);
+      const svg = pv.querySelector("svg"); if (!svg) return; const texts = $$("text", svg);
+      if (texts.length && texts.length <= 2 && it && it.ref) { let env = null; try { env = tkRun(it.ref); } catch (er) {}
+        if (env) env.shapes.filter(s => s.t === "text").forEach(s => { const [x, y] = s.pts, W = env.canv.w, H = env.canv.h;
+          svg.insertAdjacentHTML("beforeend", `<line class="wcross" x1="${x}" y1="0" x2="${x}" y2="${H}"/><line class="wcross" x1="0" y1="${y}" x2="${W}" y2="${y}"/><circle class="wdot" cx="${x}" cy="${y}" r="3.5" fill="#E53935"/><text class="wlab" x="${Math.min(x + 8, W - 70)}" y="${y > H - 20 ? y - 10 : y + 20}">(${x}, ${y})</text>`); }); }
+      const key = t + ":" + sel; if (RM || typed.has(key)) return; typed.add(key);
+      let dl = 0.25; texts.filter(x => !x.classList.contains("wlab")).forEach(x => { const n = Math.max(3, (x.textContent || "").length), d = Math.min(1.8, 0.07 * n + 0.3);
+        x.classList.add("wtype"); x.style.setProperty("--n", n); x.style.setProperty("--d", d + "s"); x.style.setProperty("--dl", dl + "s"); dl += d * 0.6; });
+    });
+  }
+
+  /* --- označenie zvolených odpovedí a pruh postupu --- */
+  function prog(task, key, n, tot, word) { if (!tot) return; const pct = Math.round(100 * n / tot), from = prevPct[key] !== undefined ? prevPct[key] : 0; prevPct[key] = pct;
+    const d = document.createElement("div"); d.className = "wprog" + (n === tot ? " full" : ""); d.innerHTML = `<div class="wbar"><i style="width:${from}%"></i></div><span>${n === tot ? "✓ " : ""}${word} ${n} / ${tot}</span>`;
+    const cb = task.querySelector(":scope > .checkbar"); if (cb) task.insertBefore(d, cb); else task.appendChild(d);
+    requestAnimationFrame(() => requestAnimationFrame(() => { const i = d.querySelector("i"); if (i) i.style.width = pct + "%"; })); }
+  const BIC = CFG.bucketIcons || {}, HIDEPIC = CFG.hideSortPic || [];
+  function decorate() {
+    const isTest = STEPS[S.cur].id === "test", rv = typeof REVEAL === "function" && REVEAL();
+    $$(".task", main).forEach((task, ti) => {
+      const qs = $$(":scope > fieldset.q", task);
+      if (qs.length && !isTest) {
+        let n = 0; qs.forEach(q => { const s = q.querySelector(".opt.sel"); if (s) { n++; const f = q.querySelector(".hq"); if (f && !rv && !f.querySelector(".zv")) f.insertAdjacentHTML("beforeend", `<span class="zv">✓ zvolené</span>`); } });
+        if (!rv) prog(task, "mc" + S.cur + ":" + ti, n, qs.length, "Zodpovedané");
+      }
+      const bk = task.querySelector(":scope > .buckets"); const bb = bk ? $$(".bucket[data-bucket]", bk) : [];
+      if (bb.length) { const tid = bb[0].dataset.bucket.split("|")[0];
+        if (HIDEPIC.includes(tid)) { const fig = task.querySelector(":scope > figure.tpic"); if (fig) fig.remove(); }
+        bb.forEach(b => { const bid = b.dataset.bucket.split("|")[1], h = b.querySelector(".bh"), c = b.querySelectorAll(".bc .chipb").length;
+          const ic = (BIC[tid] || {})[bid]; if (ic && h && !h.querySelector(".bic")) h.insertAdjacentHTML("afterbegin", `<span class="bic">${ic}</span>`);
+          if (h && !rv) { h.insertAdjacentHTML("beforeend", `<span class="bcnt">${c}</span>`); const pk = b.dataset.bucket; if (prevCnt[pk] !== undefined && prevCnt[pk] !== c) h.querySelector(".bcnt").classList.add("jn"); prevCnt[pk] = c; } });
+        if (task.querySelector(".chipb.sel[data-pick]")) bk.classList.add("armed");
+        const all = $$(".chipb[data-pick]", task).length + bb.reduce((a, b) => a + b.querySelectorAll(".bc .chipb").length, 0) - $$(".bucket .chipb[data-pick]", task).length;
+        const placed = bb.reduce((a, b) => a + b.querySelectorAll(".bc .chipb").length, 0);
+        if (!rv && !S.t[tid]) prog(task, "s:" + tid, placed, all, "Roztriedené");
+      }
+    });
+    if (isTest) $$(".tq .buckets", main).forEach(bk => { if (bk.parentNode.querySelector(".chipb.sel[data-tpk]")) bk.classList.add("armed"); });
+    $$("[data-pick],[draggable]", main).forEach(x => x.setAttribute("draggable", "false"));
+    $$(".tool select[data-sel], .mtt select", main).forEach(s => { s.classList.toggle("wpicked", !!s.value); const r = s.parentNode; if (r && r.tagName === "DIV" && s.dataset.sel) r.classList.add("wrow"); });
+  }
+
+  /* --- krátke animácie toho, čo sa práve zmenilo --- */
+  function justNow() {
+    if (!LAST || LAST.cur !== S.cur || RM) { LAST = null; return; }
+    const { a, v } = LAST; LAST = null; const css = s => (window.CSS && CSS.escape ? CSS.escape(s) : s.replace(/"/g, '\\"'));
+    if (a === "mc") { const el = main.querySelector(`[data-mc="${css(v)}"]`); if (el) { el.classList.add("jn"); const z = el.closest(".q") && el.closest(".q").querySelector(".zv"); if (z) z.classList.add("jn"); } }
+    if (a === "pick" || a === "tpk") { const el = main.querySelector(`[data-${a}="${css(v)}"]`); if (el && el.classList.contains("sel")) el.classList.add("jn"); }
+    if (a === "bucket" || a === "tg") { const el = main.querySelector(`[data-${a}="${css(v)}"]`); if (el) { el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump"); } }
+    if (a === "chs") { const el = main.querySelector(`[data-chs="${css(v)}"]`); if (el) el.classList.add("jn"); }
+  }
+  function flip(snap) {
+    if (RM || !snap.size) return;
+    $$("button", main).forEach(el => { const k = FK(el); if (!k || !snap.has(k)) return; const o = snap.get(k), n = el.getBoundingClientRect(); const dx = o.left - n.left, dy = o.top - n.top;
+      if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return; if (!el.animate) return;
+      el.animate([{ transform: `translate(${dx}px,${dy}px)`, zIndex: 5 }, { transform: "none", zIndex: 5 }], { duration: 480, easing: "cubic-bezier(.2,.8,.2,1)" }); });
+  }
+  function afterRun() {
+    if (!justRan) return; const k = justRan; justRan = null; if (RM) return;
+    const ta = main.querySelector(`[data-ied="${k}"]`), ide = ta && ta.closest(".ide"); if (!ide) return;
+    const sh = ide.querySelector(".shell"); if (sh && sh.querySelector(".e")) { sh.classList.add("shake"); return; }
+    const tw = ide.querySelector(".tkwin"); if (!tw) return; tw.classList.add("open");
+    $$(".body svg > *", tw).forEach((x, i) => { x.style.animationDelay = (0.15 + Math.min(i, 25) * 0.07) + "s"; });
+  }
+  function afterSub() {
+    if (!justSub) return; const j = justSub; justSub = null;
+    const s = typeof chSub === "function" ? chSub(j.t, j.sel) : null; if (!s || (j.at !== null && s.at === j.at)) return;
+    const tab = main.querySelector(`[data-chs="${j.t}|${j.sel}"]`); if (!tab) return; tab.classList.add("jn");
+    if (RM) return; const blk = tab.closest(".ublock") || tab.parentNode; const n = CH[j.t][j.sel] && CH[j.t][j.sel].n;
+    const st = document.createElement("div"); st.className = "wstamp"; st.innerHTML = `ODOVZDANÉ<small>${n && n.length <= 2 ? "úloha " + n : ""}</small>`;
+    blk.appendChild(st); blk.classList.add("stamped"); setTimeout(() => { st.remove(); blk.classList.remove("stamped"); }, 2400);
+  }
+
+  /* --- GRAFY: stĺpce vyrastú, čiara sa nakreslí, koláč sa roztočí; pri zmene údajov sa graf plynulo prekreslí --- */
+  const GEO = new Map(), SEEN = new WeakSet(), PEND = new WeakSet();
+  const SPRING = "cubic-bezier(.34,1.4,.64,1)", EASE = "cubic-bezier(.2,.8,.2,1)";
+  const nm = (el, a) => parseFloat(el.getAttribute(a)) || 0;
+  function dark(f) { if (!f) return false; f = f.trim(); let m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(f); if (!m) return false; let h = m[1]; if (h.length === 3) h = h.split("").map(x => x + x).join("");
+    const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16); return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.78; }
+  function marks(svg) {
+    const vb = svg.viewBox && svg.viewBox.baseVal, VW = vb && vb.width ? vb.width : 600;
+    const R = [...svg.querySelectorAll("rect")].filter(r => { if (r.classList.contains("hit") || r.closest("defs,pattern,mask,clipPath,marker")) return false; const w = nm(r, "width"), h = nm(r, "height");
+      if (w < 3 || h < 3 || (w <= 16 && h <= 16) || w > VW * 0.6 || nm(r, "rx") > 4) return false; return dark(r.getAttribute("fill")); }).map(r => ({ el: r, x: nm(r, "x"), y: nm(r, "y"), w: nm(r, "width"), h: nm(r, "height") }));
+    const key = (a, b) => a.toFixed(1) + "_" + b.toFixed(1), gv = {}, gh = {};
+    R.forEach(r => { (gv[key(r.w, r.y + r.h)] = gv[key(r.w, r.y + r.h)] || []).push(r); (gh[key(r.x, r.h)] = gh[key(r.x, r.h)] || []).push(r); });
+    const vb2 = new Set(), hb = new Set();
+    Object.values(gv).forEach(g => { if (g.length >= 2 && new Set(g.map(r => r.h.toFixed(1))).size > 1) g.forEach(r => vb2.add(r)); });
+    Object.values(gh).forEach(g => { if (g.length >= 2 && new Set(g.map(r => r.w.toFixed(1))).size > 1) g.forEach(r => { if (!vb2.has(r)) hb.add(r); }); });
+    /* klamlivý graf a podobné: 2 stĺpce rovnakej šírky, ktoré stoja na tej istej osi */
+    const bars = [...vb2].map(r => Object.assign(r, { o: "v" })).concat([...hb].map(r => Object.assign(r, { o: "h" })));
+    const pies = {}; [...svg.querySelectorAll("path")].forEach(p => { const d = p.getAttribute("d") || "", m = /^M\s*(-?[\d.]+)[ ,]\s*(-?[\d.]+)\s*L.*A/i.exec(d); if (!m || !dark(p.getAttribute("fill"))) return; const k = m[1] + "," + m[2]; (pies[k] = pies[k] || []).push(p); });
+    const slices = Object.entries(pies).filter(([, a]) => a.length >= 2).flatMap(([k, a]) => a.map(el => ({ el, cx: +k.split(",")[0], cy: +k.split(",")[1] })));
+    const lines = [...svg.querySelectorAll("polyline,path")].filter(p => { if ((p.getAttribute("fill") || "") !== "none" || p.getAttribute("stroke-dasharray") || p.closest("marker,defs")) return false;
+      const sw = parseFloat(p.getAttribute("stroke-width") || "1"); if (sw < 2 || !dark(p.getAttribute("stroke"))) return false; try { return p.getTotalLength() > 40; } catch (e) { return false; } });
+    const pts = [...svg.querySelectorAll("circle")].filter(c => { const r = nm(c, "r"); return r >= 2.5 && r <= 6.5 && dark(c.getAttribute("fill")) && !c.closest("marker,defs"); }).map(c => ({ el: c, x: nm(c, "cx"), y: nm(c, "cy") }));
+    const labels = bars.length ? [...svg.querySelectorAll("text")].filter(t => { const x = nm(t, "x"), y = nm(t, "y"); return bars.some(b => b.o === "v" ? Math.abs(x - (b.x + b.w / 2)) < 3 && y < b.y + 4 && y > b.y - 24 : y > b.y && y < b.y + b.h + 6 && x >= b.x + b.w - 2 && x < b.x + b.w + 40); }) : [];
+    return { bars, slices, lines, pts, labels, sig: JSON.stringify([bars.map(b => [b.o, Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h)]), slices.map(s => s.el.getAttribute("d")), lines.map(l => l.getAttribute("points") || l.getAttribute("d")), pts.map(p => [Math.round(p.x), Math.round(p.y)])]) };
+  }
+  const has = g => g.bars.length || g.slices.length || g.lines.length || g.pts.length > 1;
+  function grow(svg, g, d0) {
+    if (RM || !svg.isConnected) return; d0 = d0 || 0; const A = (el, kf, o) => { if (el.animate) el.animate(kf, Object.assign({ fill: "backwards" }, o)); };
+    g.bars.forEach((b, i) => { b.el.style.transformBox = "view-box"; b.el.style.transformOrigin = b.o === "v" ? `${b.x + b.w / 2}px ${b.y + b.h}px` : `${b.x}px ${b.y + b.h / 2}px`;
+      A(b.el, [{ transform: b.o === "v" ? "scaleY(0)" : "scaleX(0)" }, { transform: "none" }], { duration: 750, delay: d0 + i * 90, easing: SPRING }); });
+    const lastBar = d0 + g.bars.length * 90 + 450;
+    g.labels.forEach(t => A(t, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 400, delay: lastBar }));
+    g.slices.forEach((s, i) => { s.el.style.transformBox = "view-box"; s.el.style.transformOrigin = `${s.cx}px ${s.cy}px`;
+      A(s.el, [{ transform: "scale(0) rotate(-120deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 700, delay: d0 + i * 120, easing: EASE }); });
+    let lineEnd = d0;
+    g.lines.forEach(l => { let L = 0; try { L = l.getTotalLength(); } catch (e) {} if (!L) return; l.style.strokeDasharray = L; l.style.strokeDashoffset = L;
+      const an = l.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: 1100, delay: d0, easing: "ease-in-out", fill: "forwards" });
+      an.onfinish = () => { l.style.strokeDasharray = ""; l.style.strokeDashoffset = ""; an.cancel(); }; lineEnd = d0 + 300; });
+    g.pts.forEach((p, i) => { p.el.style.transformBox = "view-box"; p.el.style.transformOrigin = `${p.x}px ${p.y}px`;
+      A(p.el, [{ transform: "scale(0)" }, { transform: "scale(1.6)", offset: .7 }, { transform: "none" }], { duration: 450, delay: lineEnd + i * 110, easing: EASE }); });
+  }
+  function morph(svg, o, g) {
+    if (RM) return; const A = (el, kf, d) => el.animate && el.animate(kf, { duration: d || 650, easing: SPRING });
+    if (o.bars.length === g.bars.length && g.bars.length) g.bars.forEach((b, i) => { const a = o.bars[i]; if (!b.w || !b.h) return; const sx = a.w / b.w, sy = a.h / b.h, tx = a.x - b.x * sx, ty = a.y - b.y * sy;
+      if (Math.abs(sx - 1) < 0.01 && Math.abs(sy - 1) < 0.01 && Math.abs(tx) < 0.5 && Math.abs(ty) < 0.5) return; b.el.style.transformBox = "view-box"; b.el.style.transformOrigin = "0 0";
+      A(b.el, [{ transform: `matrix(${sx},0,0,${sy},${tx},${ty})` }, { transform: "none" }]); });
+    else if (g.bars.length) grow(svg, { bars: g.bars, slices: [], lines: [], pts: [], labels: g.labels }, 0);
+    if (g.pts.length && o.pts.length === g.pts.length) g.pts.forEach((p, i) => { const a = o.pts[i], dx = a.x - p.x, dy = a.y - p.y; if (Math.abs(dx) + Math.abs(dy) < 0.5) return; A(p.el, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: "none" }]); });
+    if (g.lines.length && JSON.stringify(o.lines) !== JSON.stringify(g.lines.map(l => l.getAttribute("points") || l.getAttribute("d")))) grow(svg, { bars: [], slices: [], lines: g.lines, pts: o.pts.length === g.pts.length ? [] : g.pts, labels: [] }, 0);
+    else if (g.pts.length && o.pts.length !== g.pts.length) grow(svg, { bars: [], slices: [], lines: [], pts: g.pts, labels: [] }, 0);
+    if (g.slices.length && JSON.stringify(o.slices) !== JSON.stringify(g.slices.map(s => s.el.getAttribute("d")))) grow(svg, { bars: [], slices: g.slices, lines: [], pts: [], labels: [] }, 0);
+    g.labels.forEach(t => t.animate && t.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 250 }));
+  }
+  const store = g => ({ bars: g.bars.map(b => ({ x: b.x, y: b.y, w: b.w, h: b.h })), pts: g.pts.map(p => ({ x: p.x, y: p.y })), lines: g.lines.map(l => l.getAttribute("points") || l.getAttribute("d")), slices: g.slices.map(s => s.el.getAttribute("d")), sig: g.sig });
+  const gio = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(x => { if (!x.isIntersecting) return; gio.unobserve(x.target); const g = marks(x.target); if (has(g)) grow(x.target, g, 100); }), { threshold: 0.35 }) : null;
+  function keyOf(svg, cnt) { const host = svg.closest("[id]"), hid = host && host !== main && main.contains(host) ? host.id : ""; const t = svg.querySelector("text");
+    const base = STEPS[S.cur].id + "|" + hid + "|" + (svg.getAttribute("aria-label") || "") + "|" + (t ? t.textContent.slice(0, 24) : "") + "|" + svg.querySelectorAll("*").length; cnt[base] = (cnt[base] || 0) + 1; return base + "#" + cnt[base]; }
+  function chartsScan(root, fresh) {
+    const cnt = {}; [...main.querySelectorAll("svg")].forEach(svg => { if (svg.closest(".wghost")) return; const k = keyOf(svg, cnt); if (root && !root.contains(svg)) return; if (SEEN.has(svg)) return; SEEN.add(svg);
+      const g = marks(svg); if (!has(g)) return; const o = GEO.get(k); GEO.set(k, store(g));
+      if (o && !fresh) { if (o.sig !== g.sig) morph(svg, o, g); return; }
+      if (RM) return; const hid = svg.closest(".wrv:not(.wshow)"); if (hid) { PEND.add(svg); return; }
+      const r = svg.getBoundingClientRect(); if (r.top < innerHeight - 40 && r.bottom > 0) grow(svg, g, 150); else if (gio) gio.observe(svg); });
+  }
+  function chartsReveal(el, d) { [el, ...el.querySelectorAll("svg")].forEach(svg => { if (!PEND.has(svg)) return; PEND.delete(svg); const g = marks(svg);
+    const r = svg.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) grow(svg, g, d + 250); else if (gio) gio.observe(svg); }); }
+  let moT = 0; new MutationObserver(() => { if (moT) return; moT = requestAnimationFrame(() => { moT = 0; chartsScan(null, false); }); }).observe(main, { childList: true, subtree: true });
+
+  /* --- body úlohy v Exceli: splnený bod „vyskočí“ --- */
+  if (typeof goalsLive === "function") { const _gl = goalsLive; goalsLive = function () { const before = new Set($$(".gls li.ok").map(li => li.closest(".gls").dataset.gid + ":" + li.dataset.gi)); const r = _gl.apply(this, arguments);
+    if (!RM) $$(".gls li.ok").forEach(li => { const k = li.closest(".gls").dataset.gid + ":" + li.dataset.gi; if (!before.has(k)) { li.classList.remove("jn"); void li.offsetWidth; li.classList.add("jn"); } }); return r; }; }
+
+  /* --- VÝSLEDOK: body sa napočítajú, známka dopadne ako pečiatka, pruhy zastávok vyrastú, pri 1 a 2 konfety --- */
+  let resDone = null, revWas = !!S.revealed;
+  function confetti() {
+    if (RM) return; const c = document.createElement("canvas"); c.className = "wconf"; document.body.appendChild(c); const x = c.getContext("2d");
+    const W = c.width = innerWidth, H = c.height = innerHeight, col = ["#2F5BEA", "#F2A516", "#12805A", "#E53935", "#8E24AA", "#00ACC1", "#FFD54F"];
+    const P = Array.from({ length: 140 }, (_, i) => ({ x: W / 2 + (Math.random() - 0.5) * W * 0.3, y: H * 0.35, vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 13 - 4, r: Math.random() * 6 + 4, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.3, c: col[i % col.length] }));
+    const t0 = performance.now(); (function f(t) { const e = t - t0; x.clearRect(0, 0, W, H); P.forEach(p => { p.vy += 0.32; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.a += p.va;
+      x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.globalAlpha = Math.max(0, 1 - e / 3200); x.fillStyle = p.c; x.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); x.restore(); });
+      if (e < 3200) requestAnimationFrame(f); else c.remove(); })(t0); }
+  function resultFx() {
+    if (STEPS[S.cur].id !== "vysledok" || !S.t || !S.t.test) return;
+    const box = main.querySelector(".result"); if (!box) return;
+    const nEl = box.querySelector(".big .n"), gEl = box.querySelector(".grade"), total = nEl ? parseInt(nEl.textContent, 10) || 0 : 0;
+    const of = box.querySelector(".big .of"), m = of && /z\s*(\d+)/.exec(of.textContent), max = m ? +m[1] : 0, pct = max ? Math.round(total / max * 100) : 0;
+    const g = gEl ? parseInt(gEl.querySelector("b").textContent, 10) : 0; if (gEl) gEl.classList.add("wg" + g);
+    const big = box.querySelector(".big"); if (big && !box.querySelector(".wpbar")) big.insertAdjacentHTML("afterend", `<div class="wpbar"><i></i></div>`);
+    const rows = $$("tbody tr", box); rows.forEach(tr => { const td = tr.children[1], mm = td && /(\d+)\s*\/\s*(\d+)/.exec(td.textContent); if (!mm || td.querySelector(".wrbar")) return;
+      const p = +mm[2] ? Math.round(+mm[1] / +mm[2] * 100) : 0; td.insertAdjacentHTML("beforeend", `<span class="wrbar"><i data-w="${p}" class="${p >= 75 ? "hi" : p >= 50 ? "mid" : "lo"}"></i></span>`); });
+    const key = (S.finished || 0) + ":" + total, first = resDone !== key; resDone = key;
+    const fill = () => { const pb = box.querySelector(".wpbar i"); if (pb) pb.style.width = pct + "%"; $$(".wrbar i", box).forEach(i => { i.style.width = i.dataset.w + "%"; }); };
+    if (!first || RM) { box.classList.add("wfin"); fill(); return; }
+    box.classList.add("wanim"); if (nEl) nEl.textContent = "0";
+    requestAnimationFrame(() => requestAnimationFrame(() => { const pb = box.querySelector(".wpbar i"); if (pb) pb.style.width = pct + "%"; }));
+    const dur = Math.min(2200, 600 + total * 25), t0 = performance.now();
+    (function step(t) { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); if (nEl && nEl.isConnected) nEl.textContent = Math.round(total * e);
+      if (k < 1) return requestAnimationFrame(step);
+      if (nEl) { nEl.classList.add("wbump"); } box.classList.add("wfin");
+      setTimeout(() => { $$(".wrbar i", box).forEach((i, n) => setTimeout(() => { i.style.width = i.dataset.w + "%"; }, n * 120)); }, 300);
+      if (g && g <= 2) setTimeout(confetti, 450); })(t0);
+  }
+  function revealFx() { const now = !!S.revealed; if (now && !revWas && !RM) { const n = document.getElementById("revnote"); if (n) { n.classList.add("wunlock"); n.insertAdjacentHTML("afterbegin", "🔓 "); } } revWas = now; }
+
+  /* --- obal okolo pôvodných funkcií (logika ostáva rovnaká) --- */
+  const _render = render;
+  render = function (toTop) {
+    const snap = snapshot(), stepChanged = S.cur !== lastCur;
+    _render(toTop);
+    try {
+      enhanceEditors(); enhanceTargets(); decorate();
+      if (stepChanged || toTop) { lastCur = S.cur; GEO.clear(); entry(); LAST = null; chartsScan(null, true); }
+      else { flip(snap); justNow(); chartsScan(null, false); }
+      afterRun(); afterSub(); resultFx(); revealFx();
+    } catch (er) { console.warn("anim", er); }
+  };
+  if (typeof runIde === "function") { const _runIde = runIde; runIde = function (k) { justRan = k; return _runIde(k); }; }
+  if (typeof chSubmit === "function") { const _chSubmit = chSubmit; chSubmit = function (t, base) { try { const st = chState(t, base), s = chSub(t, st.sel); justSub = { t, sel: st.sel, at: s ? s.at : null }; } catch (er) {} return _chSubmit(t, base); }; }
+
+  /* --- skúšačka ukotvenia: text sa plynulo presunie --- */
+  let axOld = null;
+  document.addEventListener("input", e => { if (!/^ax[asft]$/.test(e.target.id || "")) return; const t = document.querySelector("#axbox svg text"); axOld = t ? t.getBoundingClientRect() : null;
+    setTimeout(() => { const box = document.getElementById("axbox"); if (!box) return; const pc = box.querySelector(".pcode"); if (pc && !RM) pc.classList.add("flash");
+      const t2 = box.querySelector("svg text"), svg = box.querySelector("svg"); if (!t2 || !axOld || RM || !t2.animate) return;
+      const n = t2.getBoundingClientRect(), vb = svg.viewBox.baseVal, sc = vb && vb.width ? svg.getBoundingClientRect().width / vb.width : 1;
+      const dx = ((axOld.left + axOld.width / 2) - (n.left + n.width / 2)) / sc, dy = ((axOld.top + axOld.height / 2) - (n.top + n.height / 2)) / sc;
+      t2.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: "none" }], { duration: 450, easing: "cubic-bezier(.2,.8,.2,1)" }); }, 0); }, true);
+  document.addEventListener("change", e => { const s = e.target; if (!s.matches || !s.matches(".tool select[data-sel], .mtt select")) return;
+    s.classList.toggle("wpicked", !!s.value); const r = s.closest(".wrow"); if (r && !RM) { r.classList.remove("jn"); void r.offsetWidth; r.classList.add("jn"); } }, true);
+
+  /* --- ťahanie kartičiek myšou aj prstom (kliknutie funguje ako doteraz) --- */
+  let PD = null, ghost = null, overEl = null, suppress = false;
+  const canDrag = src => { if (src.disabled || !main.contains(src)) return false; const d = src.dataset;
+    if (d.pick) return !S.testLocked && !S.t[d.pick.split("|")[0]] && !(typeof RO === "function" && RO());
+    return STEPS[S.cur].id === "test" && S.testLocked && !S.t.test; };
+  const targetAt = (x, y, P) => { P = P || PD; const el = document.elementFromPoint(x, y); if (!el || !P) return null;
+    if (P.attr === "pick") { const b = el.closest("[data-bucket]"); return b && b.dataset.bucket.split("|")[0] === P.val.split("|")[0] ? b : null; }
+    if (P.attr === "tpk") { const b = el.closest("[data-tg]"); return b && b.dataset.tg.split("|")[0] === P.val.split("|")[0] ? b : null; }
+    if (P.attr === "tord") { const sec = el.closest(".tq"), sq = sec && sec.querySelector(".seq"); return sq && sec.querySelector(`[data-tord="${P.val}"]`) ? sq : null; }
+    return null; };
+  document.addEventListener("pointerdown", e => { if (e.button !== 0 && e.pointerType === "mouse") return; const src = e.target.closest && e.target.closest("[data-pick],[data-tpk],[data-tord]"); if (!src || !canDrag(src)) return;
+    const attr = src.dataset.pick !== undefined ? "pick" : src.dataset.tpk !== undefined ? "tpk" : "tord"; PD = { attr, val: src.dataset[attr], x: e.clientX, y: e.clientY, drag: false, src }; }, true);
+  document.addEventListener("pointermove", e => { if (!PD) return;
+    if (!PD.drag) { if (Math.hypot(e.clientX - PD.x, e.clientY - PD.y) < 7) return; PD.drag = true; const r = PD.src.getBoundingClientRect();
+      ghost = PD.src.cloneNode(true); ghost.classList.add("wghost"); ghost.classList.remove("jn"); ghost.style.width = r.width + "px"; ghost.style.left = r.left + "px"; ghost.style.top = r.top + "px"; PD.ox = e.clientX - r.left; PD.oy = e.clientY - r.top; document.body.appendChild(ghost); document.body.classList.add("wdrag");
+      if (PD.attr !== "tord" && !PD.src.classList.contains("sel")) { LAST = null; PD.src.click(); } else if (PD.attr === "tord") PD.src.classList.add("wsrc"); }
+    e.preventDefault(); if (e.clientY > innerHeight - 70) scrollBy(0, 14); else if (e.clientY < 150) scrollBy(0, -14); ghost.style.left = (e.clientX - PD.ox) + "px"; ghost.style.top = (e.clientY - PD.oy) + "px";
+    const t = targetAt(e.clientX, e.clientY); if (t !== overEl) { if (overEl) overEl.classList.remove("dover"); overEl = t; if (t) t.classList.add("dover"); } }, { capture: true, passive: false });
+  function endDrag(e, cancel) { if (!PD) return; const p = PD; PD = null; if (!p.drag) return;
+    const t = !cancel && e ? targetAt(e.clientX, e.clientY, p) : null; if (overEl) overEl.classList.remove("dover"); overEl = null; document.body.classList.remove("wdrag");
+    const gr = ghost ? ghost.getBoundingClientRect() : null; if (ghost) ghost.remove(); ghost = null;
+    if (t) { const k = p.val.split("|"); dropRect = gr ? { k: k[0] + "|" + k[1], r: gr } : null;
+      if (p.attr === "tord") { const s = main.querySelector(`[data-tord="${p.val}"]`); if (s) s.click(); } else { LAST = { a: t.dataset.bucket !== undefined ? "bucket" : "tg", v: t.dataset.bucket !== undefined ? t.dataset.bucket : t.dataset.tg, cur: S.cur }; t.click(); } }
+    else { $$(".wsrc", main).forEach(x => x.classList.remove("wsrc")); }
+    suppress = true; setTimeout(() => { suppress = false; }, 0); }
+  document.addEventListener("pointerup", e => endDrag(e, false), true);
+  document.addEventListener("pointercancel", e => endDrag(e, true), true);
+  document.addEventListener("click", e => { if (suppress && e.isTrusted) { e.stopPropagation(); e.preventDefault(); suppress = false; } }, true);
+
+  render(true);
+})();
