@@ -307,7 +307,7 @@ button.sl{cursor:pointer}button.sl:disabled{cursor:default;color:var(--ink)}
 .phish .ph{color:#1B1F2A}
 .ph .dg{display:inline-block;background:#16213A;color:#F2C94C;font-family:var(--mono);font-weight:700;border-radius:6px;padding:0 6px;margin-left:4px;font-size:14px;line-height:1.5}
 @media (max-width:640px){.room{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:14px}.room svg{min-width:720px}.room::after{content:"↔️ Obrázok posúvaj prstom do strany.";display:block;font-size:13.5px;color:var(--muted);padding:4px 2px}}
-</style><link rel="stylesheet" href="du-sablona.css">
+</style><link rel="stylesheet" href="du-sablona.css"><link rel="stylesheet" href="sim.css"><script src="sim.js"></script>
 </head><body>
 <header class="top" id="top"></header><main id="main" tabindex="-1"></main>
 <script>
@@ -619,6 +619,7 @@ const THEORY = {
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function maxOf(T) { return T.max || (T.qs ? T.qs.length : T.items ? T.items.length : T.panels ? T.panels.filter(p => p.q).length : 0); }
+SIMDU.install(STEPS, STEP_TASKS, TASKS, THEORY, { sims: [["mail", "a"], ["paket", "a"]] }); /* SIMULÁTORY (sim.js) */
 const MAX = Object.values(TASKS).reduce((a, T) => a + maxOf(T), 0);
 function fresh() { return { v: 1, name: "", cls: CLASS_DEFAULT, cur: 0, started: null, finished: null, t: {}, d: {}, ord: {}, found: {}, rmsg: "", sc: "ok", seen: {}, rev: {}, sortSel: null, fsel: {}, mail: {} }; }
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 1) return Object.assign(fresh(), o); } } catch (e) {} return null; }
@@ -757,9 +758,10 @@ function memo() { const L = THEORY[STEPS[S.cur].id]; return L ? `<section class=
 function nextBar() { const n = STEPS[S.cur + 1]; return memo() + (n ? `<div class="next"><button class="primary" data-go="${S.cur + 1}">${n.id === "vysledok" ? "🏆 Zobraziť výsledok" : "Ďalšia misia: " + n.title + " ▶"}</button></div>` : ""); }
 
 const VIEWS = {
+  sim() { return SIMDU.view(); },
   start() {
     return `<div class="hero"><div><p class="kicker">Informatika · Prima · domáca úloha k hodine 2.1</p><h1>Domáca úloha: Princíp e-mailu a tvar adresy</h1>
-      <p style="font-size:18.5px">Ahoj! Som <b>Pípo</b>, poštový holub. Celý život nosím listy, no ľudia dnes posielajú e-maily, ktoré obletia svet za 2 sekundy. Pomôž mi zistiť, ako to robia! Čaká nás <b>6 misií</b> a <b>15 úloh</b>: pátranie na ulici, pokus s cestou e-mailu do Austrálie, vykopávky adries, záchrana stratených e-mailov, komiks a lov na podvodníkov. Potrvá to asi <b>20 minút</b> a môžeš získať <b>${MAX} ⭐</b>.</p>
+      <p style="font-size:18.5px">Ahoj! Som <b>Pípo</b>, poštový holub. Celý život nosím listy, no ľudia dnes posielajú e-maily, ktoré obletia svet za 2 sekundy. Pomôž mi zistiť, ako to robia! Čaká nás <b>7 misií</b> a <b>17 úloh</b>: pátranie na ulici, pokus s cestou e-mailu do Austrálie, vykopávky adries, záchrana stratených e-mailov, komiks a lov na podvodníkov. Potrvá to asi <b>26 minút</b> a môžeš získať <b>${MAX} ⭐</b>.</p>
       <div class="mlist">${STEPS.slice(1, -1).map((s, i) => `<div class="mcard" style="background:${s.col}">${s.ic} Misia ${i + 1}<small>${s.title}</small></div>`).join("")}</div></div>${HERO}</div>
       <div class="task" style="margin-top:16px"><label class="f" for="nm">Meno a priezvisko</label><input class="in" id="nm" data-field="name" value="${esc(S.name)}" autocomplete="name" placeholder="napr. Jana Nová">
       <label class="f">Trieda</label><div class="row" style="margin-top:0">${CLASSES.map(c => `<button class="ghost ${S.cls === c ? "on" : ""}" data-cls="${c}">${c}</button>`).join("")}</div>
@@ -880,7 +882,7 @@ const VIEWS = {
       <div class="vedel" style="margin-top:16px;background:#EEF3FB;border-color:#B9C8EA;border-left-color:#2F5BEA;color:#16213A"><b>🔒 Domáca úloha je odoslaná a uzamknutá.</b> Platí známka z tohto pokusu, opakovať ju nie je možné. Svoje odpovede aj vysvetlenia si môžeš kedykoľvek pozrieť v jednotlivých misiách hore.</div></div>`;
   }
 };
-function scoreOf(id) {
+function scoreOf(id) { if (TASKS[id] && TASKS[id].sim) return Math.max(0, Math.min(SIMDU.score(id), maxOf(TASKS[id])));
   const T = TASKS[id], d = S.d[id] || {}; let sc = 0;
   if (T.type === "mc") sc = T.qs.filter(q => d[q.id] === q.a).length;
   if (T.type === "room") sc = HOTS.filter(h => d[h.id] === h.a).length;

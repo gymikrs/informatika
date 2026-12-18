@@ -321,7 +321,7 @@ table.res td:last-child,table.res th:last-child{text-align:right}
 .cflock .checkbar,.cflock [data-check]{display:none!important}
 .svd{color:#1E7B34;font-weight:600}
 .cfmsg{margin-top:14px;padding:8px 14px;border-radius:10px;background:var(--amberSoft);font-weight:600;font-size:15.5px}
-</style><link rel="stylesheet" href="du-sablona.css">
+</style><link rel="stylesheet" href="du-sablona.css"><link rel="stylesheet" href="sim.css"><script src="sim.js"></script>
 </head><body>
 <header class="top" id="top"></header><main id="main" tabindex="-1"></main>
 <script>
@@ -642,6 +642,7 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 function maxOf(T) { return T.max || (T.qs ? T.qs.length : T.items ? T.items.length : T.panels ? T.panels.filter(p => p.q).length : 0); }
 /* triedenie a poradie: 1 ⭐ za každé 2 správne kartičky */
 ["rgbsort", "usesort"].forEach(k => { TASKS[k].max = Math.floor(TASKS[k].items.length / 2); });
+SIMDU.install(STEPS, STEP_TASKS, TASKS, THEORY, { sims: [["rgb", "a"], ["pixel", "b"]] }); /* SIMULÁTORY (sim.js) */
 const MAX = Object.values(TASKS).reduce((a, T) => a + maxOf(T), 0);
 function fresh() { return { v: 1, attempt: 1, early: false, confirmEarly: false, name: "", cls: CLASS_DEFAULT, cur: 0, started: null, finished: null, t: {}, d: {}, ord: {}, sel: {}, msg: {}, sfound: {}, sorder: [], smsg: "" }; }
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 1) return Object.assign(fresh(), o); } } catch (e) {} return null; }
@@ -808,9 +809,10 @@ function memo() { const L = THEORY[STEPS[S.cur].id]; return L ? `<section class=
 function nextBar() { const n = STEPS[S.cur + 1]; return memo() + (n ? `<div class="next"><button class="primary" data-go="${S.cur + 1}">${n.id === "vysledok" ? "🏆 Zobraziť výsledok" : "Ďalšia misia: " + n.title + " ▶"}</button></div>` : ""); }
 
 const VIEWS = {
+  sim() { return SIMDU.view(); },
   start() {
     return `<div class="hero"><div><p class="kicker">Informatika · 1. ročník · domáca úloha k hodine 2.2</p><h1>Domáca úloha: Kódovanie farieb</h1>
-      <p style="font-size:18.5px">Ahoj! Som <b>Pixo</b>, chameleón, ktorý sa vie prefarbiť na akúkoľvek farbu. Čaká nás <b>5 misií</b> a <b>9 úloh</b>: svetielka v pixeli, tlačiareň, farebný kruh, farebná hĺbka a skutočné zadania grafika. Potrvá to asi <b>14 minút</b> a môžeš získať <b>${MAX} ⭐</b>.</p>
+      <p style="font-size:18.5px">Ahoj! Som <b>Pixo</b>, chameleón, ktorý sa vie prefarbiť na akúkoľvek farbu. Čaká nás <b>6 misií</b> a <b>11 úloh</b>: svetielka v pixeli, tlačiareň, farebný kruh, farebná hĺbka a skutočné zadania grafika. Potrvá to asi <b>20 minút</b> a môžeš získať <b>${MAX} ⭐</b>.</p>
       <p class="muted" style="font-size:15.5px">Priprav si papier a pero na pomocné výpočty. Kalkulačku nepotrebuješ.</p>
       <div class="mlist">${STEPS.slice(1, -1).map((s, i) => `<div class="mcard" style="background:${s.col}">${s.ic} Misia ${i + 1}<small>${s.title}</small></div>`).join("")}</div></div>${HERO}</div>
       <div class="task" style="margin-top:16px"><label class="f" for="nm">Meno a priezvisko</label><input class="in" id="nm" data-field="name" value="${esc(S.name)}" autocomplete="name" placeholder="napr. Jana Nová">
@@ -938,7 +940,7 @@ function render(scroll) { const L = lockedDone(); if (L) { document.getElementBy
   window.scrollTo({ top: scroll ? 0 : y }); }
 function hitAreas(m) { m.querySelectorAll(".room [data-hot]").forEach(g => { try { const r = g.getBBox(), pad = 6, n = document.createElementNS("http://www.w3.org/2000/svg", "rect");
   n.setAttribute("x", r.x - pad); n.setAttribute("y", r.y - pad); n.setAttribute("width", r.width + 2 * pad); n.setAttribute("height", r.height + 2 * pad); n.setAttribute("fill", "transparent"); g.insertBefore(n, g.firstChild); } catch (e) {} }); }
-function scoreOf(id) {
+function scoreOf(id) { if (TASKS[id] && TASKS[id].sim) return Math.max(0, Math.min(SIMDU.score(id), maxOf(TASKS[id])));
   const T = TASKS[id], d = S.d[id] || {}; let sc = 0;
   if (T.type === "mc" || T.type === "camo") sc = T.qs.filter(q => d[q.id] === q.a).length;
   if (T.type === "sort") sc = Math.floor(T.items.filter(x => d[x.id] === x.a).length / 2);
