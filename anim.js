@@ -4,7 +4,7 @@
    Nastavenia pre konkrétnu hodinu (nepovinné): window.ANIM_CFG = { bucketIcons: { idUlohy: { idKosa: "🎨" } }, hideSortPic: ["idUlohy"] } */
 (() => {
   if (window.__ANIM_ON || typeof render !== "function" || typeof S === "undefined" || typeof STEPS === "undefined") return;
-  window.__ANIM_ON = true; window.ANIM_VER = "1.2";
+  window.__ANIM_ON = true; window.ANIM_VER = "1.3";
   const CFG = window.ANIM_CFG || {};
   const RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
@@ -27,7 +27,7 @@
   let pend = [], raf = 0;
   function reveal() { raf = 0; if (!pend.length) return; let k = 0; const H = innerHeight;
     pend = pend.filter(el => { if (!el.isConnected) return false; if (el.getBoundingClientRect().top < H - 30) { const d = Math.min(k++, 6) * 70;
-      el.style.transitionDelay = d + "ms"; el.classList.add("wshow"); chartsReveal(el, d); setTimeout(() => { el.style.transitionDelay = ""; }, 1200 + d); return false; } return true; }); }
+      el.style.transitionDelay = d + "ms"; el.classList.add("wshow"); chartsReveal(el, d); themeReveal(el, d); setTimeout(() => { el.style.transitionDelay = ""; }, 1200 + d); return false; } return true; }); }
   const ask = () => { if (!raf) raf = requestAnimationFrame(reveal); };
   addEventListener("scroll", ask, { passive: true }); addEventListener("resize", ask);
   function entry() {
@@ -219,7 +219,7 @@
   }
   function chartsReveal(el, d) { [el, ...el.querySelectorAll("svg")].forEach(svg => { if (!PEND.has(svg)) return; PEND.delete(svg); const g = marks(svg);
     const r = svg.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) grow(svg, g, d + 250); else if (gio) gio.observe(svg); }); }
-  let moT = 0; new MutationObserver(() => { if (moT) return; moT = requestAnimationFrame(() => { moT = 0; chartsScan(null, false); }); }).observe(main, { childList: true, subtree: true });
+  let moT = 0; new MutationObserver(() => { if (moT) return; moT = requestAnimationFrame(() => { moT = 0; chartsScan(null, false); try { themeScan(); } catch (e) {} }); }).observe(main, { childList: true, subtree: true });
 
   /* --- body úlohy v Exceli: splnený bod „vyskočí“ --- */
   if (typeof goalsLive === "function") { const _gl = goalsLive; goalsLive = function () { const before = new Set($$(".gls li.ok").map(li => li.closest(".gls").dataset.gid + ":" + li.dataset.gi)); const r = _gl.apply(this, arguments);
@@ -349,7 +349,7 @@
   const XLRE = /(\$?)([A-Z]{1,2})(\$?)(\d{1,4})(?::(\$?)([A-Z]{1,2})(\$?)(\d{1,4}))?(?![A-Za-z(\d])/g;
   const colN = s => s.split("").reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1, colS = n => { let s = ""; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
   function xlRefs(f) { const out = [], seen = {}; let m; XLRE.lastIndex = 0; const src = f.toUpperCase();
-    while ((m = XLRE.exec(src))) { const pre = src[m.index - 1] || ""; if (/[A-Z_]/.test(pre)) continue; const key = m[0].replace(/\$/g, ""); if (seen[key] === undefined) seen[key] = Object.keys(seen).length;
+    while ((m = XLRE.exec(src))) { const pre = src[m.index - 1] || ""; if (/[A-Z_!\]'.]/.test(pre)) continue; const key = m[0].replace(/\$/g, ""); if (seen[key] === undefined) seen[key] = Object.keys(seen).length;
       out.push({ i: m.index, len: m[0].length, c1: colN(m[2]), r1: +m[4], c2: m[6] ? colN(m[6]) : colN(m[2]), r2: m[8] ? +m[8] : +m[4], col: XLC[seen[key] % XLC.length] }); } return out; }
   function xlMirror(inp, f, refs) { let mir = inp.parentNode.querySelector(":scope > .wxmir"); if (!refs.length || f[0] !== "=") { if (mir) mir.remove(); inp.classList.remove("wxcol"); return; }
     if (!mir) { mir = document.createElement("div"); mir.className = "wxmir"; inp.parentNode.insertBefore(mir, inp); }
@@ -357,10 +357,10 @@
     mir.style.left = inp.offsetLeft + "px"; mir.style.top = inp.offsetTop + "px"; mir.style.width = inp.offsetWidth + "px"; mir.style.height = inp.offsetHeight + "px"; mir.style.zIndex = (parseInt(cs.zIndex, 10) || 1) + 1;
     let h = "", p = 0; refs.forEach(r => { h += escA(f.slice(p, r.i)) + `<b style="color:${r.col}">${escA(f.slice(r.i, r.i + r.len))}</b>`; p = r.i + r.len; }); h += escA(f.slice(p));
     mir.innerHTML = `<span style="display:inline-block;transform:translateX(${-inp.scrollLeft}px)">${h}</span>`; inp.classList.add("wxcol"); }
-  function xlBoxes(rx, refs) { const grid = rx.querySelector(".rx-grid"); if (!grid) return; let lay = grid.querySelector(":scope > .wxlay");
+  function xlBoxes(rx, refs, gsel, cell) { gsel = gsel || ".rx-grid"; cell = cell || (ref => rx.querySelector(`td[data-rc="${ref}"]`)); const grid = rx.querySelector(gsel); if (!grid) return; let lay = grid.querySelector(":scope > .wxlay");
     if (!refs.length) { if (lay) lay.remove(); return; } if (!lay) { lay = document.createElement("div"); lay.className = "wxlay"; grid.appendChild(lay); }
     const g = grid.getBoundingClientRect(), html = [];
-    refs.forEach(r => { const a = rx.querySelector(`td[data-rc="${colS(Math.min(r.c1, r.c2))}${Math.min(r.r1, r.r2)}"]`), b = rx.querySelector(`td[data-rc="${colS(Math.max(r.c1, r.c2))}${Math.max(r.r1, r.r2)}"]`); if (!a || !b) return;
+    refs.forEach(r => { const a = cell(colS(Math.min(r.c1, r.c2)) + Math.min(r.r1, r.r2)), b = cell(colS(Math.max(r.c1, r.c2)) + Math.max(r.r1, r.r2)); if (!a || !b) return;
       const A = a.getBoundingClientRect(), B = b.getBoundingClientRect(), x = A.left - g.left + grid.scrollLeft, y = A.top - g.top + grid.scrollTop;
       html.push(`<div class="wxbox" style="left:${x - 1}px;top:${y - 1}px;width:${B.right - A.left + 1}px;height:${B.bottom - A.top + 1}px;--c:${r.col}"><i></i><i></i><i></i><i></i></div>`); });
     const sig = html.join(""); if (lay.dataset.sig !== sig) { lay.innerHTML = sig; lay.dataset.sig = sig; } }
@@ -373,11 +373,47 @@
       if (inp) return; const prev = XLVAL.get(rx.id) || {}, now = {}; let changed = [];
       $$("td[data-rc]", rx).forEach(td => { const v = td.textContent; now[td.dataset.rc] = v; if (prev.__ok && prev[td.dataset.rc] !== v && v.trim() !== "") changed.push(td); });
       now.__ok = true; XLVAL.set(rx.id, now); if (!RM && changed.length && changed.length <= 6) changed.forEach(td => { td.classList.remove("wxflash"); void td.offsetWidth; td.classList.add("wxflash"); });
-    }); }
+    });
+    $$(".qxl[id^='qx-']", main).forEach(qx => { const k = qx.id.slice(3), fi = qx.querySelector(".qfi"), f = fi ? fi.value : "", refs = f[0] === "=" ? xlRefs(f) : [];
+      xlBoxes(qx, refs, ".qgw", ref => qx.querySelector(`td[data-qc="${k}|${ref}"]`)); if (fi) xlMirror(fi, f, refs);
+      const prev = XLVAL.get(qx.id) || {}, now = {}, changed = [];
+      $$("td[data-qc]", qx).forEach(td => { const v = td.textContent, r = td.dataset.qc; now[r] = v; if (prev.__ok && prev[r] !== v && v.trim() !== "") changed.push(td); });
+      now.__ok = true; XLVAL.set(qx.id, now); if (!RM && changed.length && changed.length <= 6) changed.forEach(td => { td.classList.remove("wxflash"); void td.offsetWidth; td.classList.add("wxflash"); }); }); }
   let xlT = 0; const xlAsk = () => { if (xlT) return; xlT = requestAnimationFrame(() => { xlT = 0; try { xlScan(); } catch (e) {} }); };
-  ["input", "focusin", "focusout", "keyup", "click"].forEach(ev => document.addEventListener(ev, e => { if (e.target && e.target.closest && e.target.closest(".rx")) setTimeout(xlAsk, 0); }));
+  ["input", "focusin", "focusout", "keyup", "click"].forEach(ev => document.addEventListener(ev, e => { if (e.target && e.target.closest && e.target.closest(".rx,.qxl")) setTimeout(xlAsk, 0); }));
   document.addEventListener("scroll", e => { if (e.target && e.target.classList && (e.target.classList.contains("rx-in") || e.target.classList.contains("rx-fb"))) xlAsk(); }, true);
   new MutationObserver(xlAsk).observe(main, { childList: true, subtree: true });
+
+  /* ===== OBRÁZKY V TEÓRII: šípky ožijú, kroky 1 → 2 → 3 sa rozsvietia, riadky tabuliek sa objavia postupne ===== */
+  let wuid = 0;
+  function arrowsAlive(svg) { if (RM || svg.dataset.wfx) return; svg.dataset.wfx = 1; let n = 0;
+    [...svg.querySelectorAll("line[marker-end],path[marker-end],polyline[marker-end],line[marker-start],path[marker-start]")].forEach(el => { if (n >= 8 || el.closest("defs,marker")) return;
+      let L = 0; try { L = el.getTotalLength(); } catch (e) {} if (L < 30) return; const col = el.getAttribute("stroke") || "#2F5BEA"; let d;
+      if (el.tagName === "line") { const a = ["x1", "y1", "x2", "y2"].map(k => +el.getAttribute(k) || 0); d = el.getAttribute("marker-end") ? `M${a[0]} ${a[1]}L${a[2]} ${a[3]}` : `M${a[2]} ${a[3]}L${a[0]} ${a[1]}`; }
+      else if (el.tagName === "polyline") d = "M" + (el.getAttribute("points") || "").trim().replace(/\s+/g, " L"); else d = el.getAttribute("d");
+      if (!d) return; const tr = el.getAttribute("transform"), dur = Math.max(1.1, Math.min(2.6, L / 90));
+      el.insertAdjacentHTML("afterend", `<circle class="wflow" opacity="0" r="${Math.max(2.5, Math.min(4.5, (parseFloat(el.getAttribute("stroke-width")) || 1.5) + 1.5))}" fill="${col}"${tr ? ` transform="${tr}"` : ""}><animateMotion dur="${dur}s" repeatCount="indefinite" begin="${(n * 0.35).toFixed(2)}s" path="${d}"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.85;1" dur="${dur}s" repeatCount="indefinite" begin="${(n * 0.35).toFixed(2)}s"/></circle>`); n++; }); }
+  function linksAlive(svg) { if (RM || svg.dataset.wlx) return; svg.dataset.wlx = 1;
+    const N = [...svg.querySelectorAll("rect,circle,ellipse")].map(e => { if (e.closest("defs,marker")) return null; if (e.tagName === "rect") { const w = nm(e, "width"), h = nm(e, "height"); return w >= 14 && h >= 14 && w <= 120 && h <= 110 ? { x1: nm(e, "x"), y1: nm(e, "y"), x2: nm(e, "x") + w, y2: nm(e, "y") + h } : null; }
+      const r = e.tagName === "circle" ? nm(e, "r") : Math.max(nm(e, "rx"), nm(e, "ry")); return r >= 7 && r <= 50 ? { x1: nm(e, "cx") - r, y1: nm(e, "cy") - r, x2: nm(e, "cx") + r, y2: nm(e, "cy") + r } : null; }).filter(Boolean)
+      .concat([...svg.querySelectorAll("text")].filter(t => [...(t.textContent || "").trim()].length <= 2 && /[^\w\s.,:;()+\-=]/.test(t.textContent)).map(t => { try { const b = t.getBBox(); return b.width ? { x1: b.x, y1: b.y, x2: b.x + b.width, y2: b.y + b.height } : null; } catch (e) { return null; } }).filter(Boolean));
+    if (N.length < 3) return; const near = (x, y) => N.some(b => x >= b.x1 - 7 && x <= b.x2 + 7 && y >= b.y1 - 7 && y <= b.y2 + 7);
+    const L = [...svg.querySelectorAll("line")].filter(l => { if (l.getAttribute("marker-end") || l.getAttribute("marker-start") || l.closest("defs,marker,pattern") || l.getAttribute("transform") || l.closest("[transform*='rotate']")) return false;
+      const a = ["x1", "y1", "x2", "y2"].map(k => nm(l, k)), len = Math.hypot(a[2] - a[0], a[3] - a[1]); if (len < 35 || len > 420) return false;
+      const st = l.getAttribute("stroke") || ""; if (!st || st === "none" || /^#(E|F|D)[0-9A-F]/i.test(st)) return false; return near(a[0], a[1]) && near(a[2], a[3]); });
+    if (L.length < 2) return; L.slice(0, 10).forEach((l, i) => { const a = ["x1", "y1", "x2", "y2"].map(k => nm(l, k)), d = i % 2 ? `M${a[2]} ${a[3]}L${a[0]} ${a[1]}` : `M${a[0]} ${a[1]}L${a[2]} ${a[3]}`, dur = Math.max(1.2, Math.min(2.4, Math.hypot(a[2] - a[0], a[3] - a[1]) / 70)), bg = (i * 0.45 % 2.4).toFixed(2);
+      l.insertAdjacentHTML("afterend", `<rect class="wflow" opacity="0" x="-4.5" y="-3.5" width="9" height="7" rx="2" fill="#F2A516" stroke="#fff" stroke-width="1"><animateMotion dur="${dur}s" repeatCount="indefinite" begin="${bg}s" path="${d}"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.1;.88;1" dur="${dur}s" repeatCount="indefinite" begin="${bg}s"/></rect>`); }); }
+  function stepsGlow(svg, d0) { if (RM) return; const T = [...svg.querySelectorAll("text")].filter(t => /^\s*[1-9]\s*$/.test(t.textContent)); if (T.length < 3) return;
+    const C = [...svg.querySelectorAll("circle,rect")]; const badge = t => { const x = nm(t, "x"), y = nm(t, "y"); return C.find(c => c.tagName === "circle" ? Math.abs(nm(c, "cx") - x) < 4 && Math.abs(nm(c, "cy") - y) < 12 && nm(c, "r") < 22 : false); };
+    const S2 = T.map(t => ({ n: +t.textContent.trim(), t, c: badge(t) })).filter(x => x.c).sort((a, b) => a.n - b.n); if (S2.length < 3 || S2[0].n !== 1) return;
+    S2.forEach((x, i) => { [x.c, x.t].forEach(e => { e.style.transformBox = "fill-box"; e.style.transformOrigin = "center"; });
+      const o = { duration: 700, delay: d0 + 250 + i * 450, easing: "cubic-bezier(.34,1.56,.64,1)" };
+      x.c.animate([{ transform: "scale(1)" }, { transform: "scale(1.45)", filter: "drop-shadow(0 0 6px rgba(242,165,22,.9))" }, { transform: "scale(1)" }], o);
+      x.t.animate([{ transform: "scale(1)" }, { transform: "scale(1.45)" }, { transform: "scale(1)" }], o); }); }
+  function rowsIn(el, d0) { if (RM) return; $$("table.rtab tbody tr, .theory table tbody tr", el).forEach((tr, i) => { if (tr.dataset.wfx) return; tr.dataset.wfx = 1; if (i > 14) return;
+    tr.animate([{ opacity: 0, transform: "translateX(-14px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: d0 + 150 + i * 90, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" }); }); }
+  function themeReveal(el, d) { try { rowsIn(el, d); $$("svg", el).forEach(svg => { if (svg.closest(".hq,.tqfig,.twin,.tkwin,.wghost,.rx,.qxl")) return; stepsGlow(svg, d); }); } catch (e) {} }
+  function themeScan() { $$("svg", main).forEach(svg => { if (svg.closest(".hq,.tqfig,.twin,.tkwin,.wghost,.rx,.qxl,.scr,.tgt,#axbox")) return; try { arrowsAlive(svg); linksAlive(svg); } catch (e) {} }); }
 
   /* --- obal okolo pôvodných funkcií (logika ostáva rovnaká) --- */
   const _render = render;
@@ -388,7 +424,7 @@
       enhanceEditors(); enhanceTargets(); decorate();
       if (stepChanged || toTop) { lastCur = S.cur; GEO.clear(); entry(); LAST = null; chartsScan(null, true); }
       else { flip(snap); justNow(); chartsScan(null, false); }
-      afterRun(); afterSub(); resultFx(); revealFx(); drawScan();
+      afterRun(); afterSub(); resultFx(); revealFx(); drawScan(); themeScan();
     } catch (er) { console.warn("anim", er); }
   };
   if (typeof runIde === "function") { const _runIde = runIde; runIde = function (k) { justRan = k; return _runIde(k); }; }
