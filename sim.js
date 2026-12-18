@@ -2715,6 +2715,32 @@
   .sx-code{background:#1E2A44;color:#D5DFFB;font-family:Consolas,monospace;font-size:12.5px;border-radius:10px;padding:10px 12px;line-height:1.6;min-height:60px}.sx-browser{background:#fff;border:1.6px solid #9AA6B8;border-radius:10px;padding:10px 14px;margin-top:6px;min-height:60px}`;
   const st = document.createElement("style"); st.textContent = css; (document.head || document.documentElement).appendChild(st);
 })();
+/* Tercia 4.2 – video */
+(function () {
+  const { mk, meter, cards } = SIMDU.P, G = SIMDU.G, Q = SIMDU.Q, add = (k, s) => { SIMDU.SIMS[k] = mk(s); };
+  add("t_pomer", { name: "Pomer strán pre sieť", ic: "📐",
+    intro: "To isté video zverejňuješ na rôznych miestach. Vyber cieľ, pomer strán a spôsob prispôsobenia a sleduj náhľad.",
+    c: [{ k: "kam", t: "one", l: "Zverejním na:", o: [["yt", "YouTube (na šírku)"], ["tt", "TikTok / Reels (na výšku)"], ["ig", "príspevok Instagram (štvorec)"]] }, { k: "p", t: "one", l: "Pomer strán exportu:", o: [["169", "16 : 9"], ["916", "9 : 16"], ["11", "1 : 1"]] }, { k: "fit", t: "one", l: "Pôvodné video 16 : 9 prispôsobím:", o: [["pasy", "čierne pásy"], ["orez", "orezať a posunúť záber na postavu"]] }],
+    f(s) { const want = { yt: "169", tt: "916", ig: "11" }[s.kam], okp = s.p === want; const w = { 169: 160, 916: 68, 11: 110 }[s.p], h = { 169: 90, 916: 120, 11: 110 }[s.p];
+      const fill = s.p === "169" ? 100 : s.fit === "orez" ? 100 : s.p === "11" ? 56 : 32;
+      return { html: `<div style="display:flex;justify-content:center"><div style="width:${w}px;height:${h}px;background:#111;border-radius:6px;display:flex;align-items:center;justify-content:center;overflow:hidden"><div style="width:100%;height:${fill}%;background:linear-gradient(#7FB3FF,#2F5BEA);display:flex;align-items:center;justify-content:center;font-size:${fill > 60 ? 34 : 18}px">🧍</div></div></div>` + meter("Využitie obrazovky", fill), out: okp ? ["ok", "✅ Pomer sedí so sieťou."] : ["warn", "⚠️ Sieť video oreže alebo zmenší."], v: { okp, fill, kam: s.kam } }; },
+    d: s => `${s.kam}: pomer ${s.okp ? "sedí" : "nesedí"}, využitie ${s.fill} %`,
+    g: [G("Priprav video na <b>TikTok</b> tak, aby vyplnilo celú obrazovku.", s => s.kam === "tt" && s.okp && s.fill === 100, "9 : 16 a orezať na postavu"),
+        G("Priprav video na <b>YouTube</b> so správnym pomerom.", s => s.kam === "yt" && s.okp, "16 : 9"),
+        Q("Aké rozlíšenie má video Full HD na šírku?", ["1920 × 1080", "1080 × 1920", "1280 × 1280", "640 × 480"], "16 : 9")],
+    memo: ["Pomer strán: <b>16 : 9</b> YouTube, <b>9 : 16</b> TikTok/Reels, <b>1 : 1</b> štvorec."], vedel: "Strihové programy vedia pri zmene pomeru automaticky sledovať tvár a posúvať záber." });
+
+  add("t_titulky", { name: "Čitateľné titulky", ic: "💬",
+    intro: "Pridávaš titulky do videa. Nastav dĺžku riadku, čas zobrazenia a vzhľad a sleduj, či ich divák stihne prečítať.",
+    c: [{ k: "zn", t: "num", l: "Znakov v titulku:", min: 20, max: 120, s: 10, def: 100, u: "" }, { k: "cas", t: "num", l: "Čas zobrazenia:", min: 1, max: 7, def: 2, u: "s" }, { k: "vz", t: "one", l: "Vzhľad:", o: [["biele", "biele písmo bez obrysu"], ["obrys", "biele písmo s čiernym obrysom"]] }],
+    f(s) { const cps = Math.round(s.zn / s.cas), read = cps <= 17, rows = s.zn <= 84; const p = (read ? 40 : 10) + (rows ? 30 : 0) + (s.vz === "obrys" ? 30 : 0);
+      return { html: `<div style="background:linear-gradient(#cfe8ff,#fff);height:90px;border-radius:8px;display:flex;align-items:flex-end;justify-content:center;padding:6px"><span style="color:#fff;font-weight:700;${s.vz === "obrys" ? "text-shadow:0 0 3px #000,0 0 3px #000" : ""}">${"Toto je ukážka titulku ".repeat(5).slice(0, Math.min(s.zn, 60))}${s.zn > 60 ? "…" : ""}</span></div>` + cards([{ e: read ? "✅" : "❌", t: cps + " znakov/s", s: "max 17" }, { e: rows ? "✅" : "❌", t: "max 2 riadky", s: "do 84 znakov" }, { e: s.vz === "obrys" ? "✅" : "❌", t: "kontrast" }]), reads: [["čitateľnosť", p + " %", 1, p < 100]], v: { p, cps } }; },
+    d: s => `čitateľnosť ${s.p} % (${s.cps} zn./s)`,
+    g: [G("Nastav titulky so <b>100 %</b> čitateľnosťou.", s => s.p === 100, "napr. 60 znakov, 4 s, obrys"),
+        Q("Komu titulky najviac pomôžu?", ["nepočujúcim a ľuďom, ktorí pozerajú bez zvuku", "nikomu", "len cudzincom", "len učiteľom"], "prístupnosť"),
+        Q("Ako sa volá bežný súbor s titulkami?", [".srt", ".mp4", ".exe", ".docx"], "SubRip")],
+    memo: ["Titulky: <b>max. 2 riadky</b>, do ~<b>17 znakov/s</b>, kontrastné písmo."], vedel: "Väčšina videí na sociálnych sieťach sa pozerá bez zvuku – titulky sú preto skoro povinné." });
+})();
 /* ===== SIMULÁTORY – 1. ROČNÍK ===== */
 (function () {
   "use strict";
