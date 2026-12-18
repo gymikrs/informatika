@@ -4,7 +4,7 @@
    Nastavenia pre konkrétnu hodinu (nepovinné): window.ANIM_CFG = { bucketIcons: { idUlohy: { idKosa: "🎨" } }, hideSortPic: ["idUlohy"] } */
 (() => {
   if (window.__ANIM_ON || typeof render !== "function" || typeof S === "undefined" || typeof STEPS === "undefined") return;
-  window.__ANIM_ON = true; window.ANIM_VER = "1.4";
+  window.__ANIM_ON = true; window.ANIM_VER = "1.5";
   const CFG = window.ANIM_CFG || {};
   const RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
@@ -219,7 +219,8 @@
   }
   function chartsReveal(el, d) { [el, ...el.querySelectorAll("svg")].forEach(svg => { if (!PEND.has(svg)) return; PEND.delete(svg); const g = marks(svg);
     const r = svg.getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0) grow(svg, g, d + 250); else if (gio) gio.observe(svg); }); }
-  let moT = 0; new MutationObserver(() => { if (moT) return; moT = requestAnimationFrame(() => { moT = 0; chartsScan(null, false); try { themeScan(); } catch (e) {} }); }).observe(main, { childList: true, subtree: true });
+  const inCard = ms => ms.every(m => m.target && m.target.closest && m.target.closest(".wfx-card"));
+  let moT = 0; new MutationObserver(ms => { if (inCard(ms) || moT) return; moT = requestAnimationFrame(() => { moT = 0; chartsScan(null, false); try { themeScan(); } catch (e) {} }); }).observe(main, { childList: true, subtree: true });
 
   /* --- body úlohy v Exceli: splnený bod „vyskočí“ --- */
   if (typeof goalsLive === "function") { const _gl = goalsLive; goalsLive = function () { const before = new Set($$(".gls li.ok").map(li => li.closest(".gls").dataset.gid + ":" + li.dataset.gi)); const r = _gl.apply(this, arguments);
@@ -382,7 +383,7 @@
   let xlT = 0; const xlAsk = () => { if (xlT) return; xlT = requestAnimationFrame(() => { xlT = 0; try { xlScan(); } catch (e) {} }); };
   ["input", "focusin", "focusout", "keyup", "click"].forEach(ev => document.addEventListener(ev, e => { if (e.target && e.target.closest && e.target.closest(".rx,.qxl")) setTimeout(xlAsk, 0); }));
   document.addEventListener("scroll", e => { if (e.target && e.target.classList && (e.target.classList.contains("rx-in") || e.target.classList.contains("rx-fb"))) xlAsk(); }, true);
-  new MutationObserver(xlAsk).observe(main, { childList: true, subtree: true });
+  new MutationObserver(ms => { if (!inCard(ms)) xlAsk(); }).observe(main, { childList: true, subtree: true });
 
   /* ===== OBRÁZKY V TEÓRII: šípky ožijú, kroky 1 → 2 → 3 sa rozsvietia, riadky tabuliek sa objavia postupne ===== */
   let wuid = 0;
@@ -412,8 +413,8 @@
       x.t.animate([{ transform: "scale(1)" }, { transform: "scale(1.45)" }, { transform: "scale(1)" }], o); }); }
   function rowsIn(el, d0) { if (RM) return; $$("table.rtab tbody tr, .theory table tbody tr", el).forEach((tr, i) => { if (tr.dataset.wfx) return; tr.dataset.wfx = 1; if (i > 14) return;
     tr.animate([{ opacity: 0, transform: "translateX(-14px)" }, { opacity: 1, transform: "none" }], { duration: 420, delay: d0 + 150 + i * 90, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" }); }); }
-  function themeReveal(el, d) { try { rowsIn(el, d); $$("svg", el).forEach(svg => { if (svg.closest(".hq,.tqfig,.twin,.tkwin,.wghost,.rx,.qxl")) return; stepsGlow(svg, d); }); } catch (e) {} }
-  function themeScan() { $$("svg", main).forEach(svg => { if (svg.closest(".hq,.tqfig,.twin,.tkwin,.wghost,.rx,.qxl,.scr,.tgt,#axbox")) return; try { arrowsAlive(svg); linksAlive(svg); } catch (e) {} }); }
+  function themeReveal(el, d) { try { rowsIn(el, d); $$("svg", el).forEach(svg => { if (svg.closest(".hq,.tqfig,.twin,.tkwin,.wghost,.rx,.qxl,.wfx-card")) return; stepsGlow(svg, d); }); } catch (e) {} }
+  function themeScan() { $$("svg", main).forEach(svg => { if (svg.closest(".hq,.tqfig,.twin,.tkwin,.wghost,.rx,.qxl,.scr,.tgt,#axbox,.wfx-card")) return; try { arrowsAlive(svg); linksAlive(svg); } catch (e) {} }); }
 
   /* ===== ČASŤ C: animované ilustrácie k teórii podľa témy hodiny (neprezrádzajú odpovede úloh) ===== */
   const LESSON = (location.pathname.split("/").pop() || "").replace(/\.html$/i, "").replace(/-UKAZKA$/i, "");
@@ -456,7 +457,126 @@
         await stp.animate([{ strokeDashoffset: L2 }, { strokeDashoffset: 0 }], { duration: 2000, fill: "forwards" }).finished.catch(() => {}); if (!alive(c)) return;
         w.animate([{ opacity: 1 }, { opacity: .25 }], { duration: 600, fill: "forwards" }); await wait(2600); w.getAnimations().forEach(a => a.cancel()); } })();
     return c; }
-  const THEMES = { "1rocnik-1-4-binarna-hexa": { binarna: bitsCard }, "1rocnik-2-2-kodovanie-farieb": { rgb: rgbCard }, "1rocnik-4-1-digitalizacia-zvuku": { vzorkovanie: waveCard } };
+  const loop = (c, fn) => { (async () => { await wait(500); while (alive(c)) { try { await fn(); } catch (e) { return; } } })(); return c; };
+  const q = (c, s) => c.querySelector(s), qa = (c, s) => [...c.querySelectorAll(s)];
+  const anim = (el, kf, o) => el.animate(kf, Object.assign({ fill: "forwards" }, o)).finished.catch(() => {});
+  /* 1.2 kódovanie: správa → kóder → bity → dekóder → správa */
+  function codecCard() {
+    const s = `<svg viewBox="0 0 560 170" role="img" aria-label="Kódovanie a dekódovanie"><rect x="10" y="55" width="80" height="60" rx="10" fill="#EEF3FF" stroke="#2F5BEA"/><text x="50" y="94" text-anchor="middle" font-size="30">📄</text>
+      <rect x="110" y="50" width="100" height="70" rx="12" fill="#2F5BEA"/><text x="160" y="90" text-anchor="middle" fill="#fff" font-weight="700" font-size="15">kóder</text>
+      <rect x="350" y="50" width="100" height="70" rx="12" fill="#12805A"/><text x="400" y="90" text-anchor="middle" fill="#fff" font-weight="700" font-size="15">dekóder</text>
+      <rect x="470" y="55" width="80" height="60" rx="10" fill="#E8F6F1" stroke="#12805A"/><text class="wout" x="510" y="94" text-anchor="middle" font-size="30" opacity="0">📄</text>
+      <line x1="210" y1="85" x2="350" y2="85" stroke="#9AA7C4" stroke-width="2" stroke-dasharray="4 4"/><g class="wbits"></g>
+      <text x="280" y="150" text-anchor="middle" font-size="14" fill="#566381">po kábli idú len <tspan font-weight="700">0</tspan> a <tspan font-weight="700">1</tspan></text></svg>`;
+    const c = card("Kódovanie: z informácie na signály a späť", s, "Kóder zmení informáciu podľa pravidla na znaky (tu 0 a 1), dekóder ich podľa toho istého pravidla prečíta späť.");
+    return loop(c, async () => { const g = q(c, ".wbits"), o = q(c, ".wout"); o.setAttribute("opacity", 0); g.innerHTML = "";
+      for (let i = 0; i < 10 && alive(c); i++) { const t = document.createElementNS("http://www.w3.org/2000/svg", "text"); t.setAttribute("y", 80); t.setAttribute("font-size", 18); t.setAttribute("font-weight", 800); t.setAttribute("font-family", "Consolas,monospace"); t.setAttribute("fill", i % 2 ? "#B07400" : "#1E3FA8"); t.textContent = Math.random() < .5 ? "0" : "1"; g.appendChild(t);
+        t.animate([{ transform: "translateX(212px)", opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .85 }, { transform: "translateX(338px)", opacity: 0 }], { duration: 1400, fill: "forwards" }); await wait(260); }
+      await wait(1300); if (!alive(c)) return; o.setAttribute("opacity", 1); await anim(o, [{ transform: "scale(.3)", transformOrigin: "510px 85px" }, { transform: "scale(1)", transformOrigin: "510px 85px" }], { duration: 450 }); await wait(1800); }); }
+  /* 1.3 počítadlo: tachometer sa pretáča */
+  function odoCard() {
+    const D = 4; let s = `<svg viewBox="0 0 560 160" role="img" aria-label="Počítadlo"><rect x="140" y="30" width="280" height="84" rx="14" fill="#16213A"/>`;
+    for (let i = 0; i < D; i++) s += `<rect x="${156 + i * 64}" y="42" width="56" height="60" rx="8" fill="#fff"/><svg x="${156 + i * 64}" y="42" width="56" height="60" viewBox="0 0 56 60"><g class="wdig" data-i="${i}"><text x="28" y="44" text-anchor="middle" font-size="38" font-weight="800" font-family="Consolas,monospace" fill="#16213A">0</text></g></svg>`;
+    s += `<text class="wnote" x="280" y="146" text-anchor="middle" font-size="15" fill="#566381"> </text></svg>`;
+    const c = card("Počítadlo: keď cifra prejde 9, pretočí sa na 0", s, "V pozičnej sústave sa po najväčšej cifre vráti miesto na 0 a o jedno vyššie miesto sa zvýši. V dvojkovej sústave sa to stane už po cifre 1.");
+    let n = 0; const show = async (v, roll) => { const t = String(v).padStart(D, "0"); for (let i = 0; i < D; i++) { const g = qa(c, ".wdig")[i], tx = g.querySelector("text"); if (tx.textContent !== t[i]) { if (roll) await anim(g, [{ transform: "translateY(0)" }, { transform: "translateY(-60px)" }], { duration: 220 }); tx.textContent = t[i]; if (roll) { g.animate([{ transform: "translateY(60px)" }, { transform: "none" }], { duration: 220, fill: "forwards" }); } } } };
+    return loop(c, async () => { for (const [a, b, note] of [[6, 12, "jednotky sa pretočia 9 → 0, desiatky +1"], [95, 102, "pri 99 sa pretočia aj desiatky"], [996, 1002, "999 → 1000"]]) { q(c, ".wnote").textContent = note; await show(a, false);
+      for (let v = a; v <= b && alive(c); v++) { await show(v, true); await wait(v % 10 === 0 ? 1300 : 600); } await wait(800); } }); }
+  /* 1.5 prevod delením: 45 → 101101 */
+  function divCard() {
+    const N = 45, rows = []; let n = N; while (n > 0) { rows.push([n, Math.floor(n / 2), n % 2]); n = Math.floor(n / 2); }
+    let s = `<svg viewBox="0 0 560 ${60 + rows.length * 30}" role="img" aria-label="Prevod delením dvomi">`;
+    rows.forEach((r, i) => { const y = 40 + i * 30; s += `<g class="wrow2" opacity="0"><text x="150" y="${y}" font-size="18" font-family="Consolas,monospace" fill="#16213A" text-anchor="end">${r[0]} : 2</text><text x="165" y="${y}" font-size="18" font-family="Consolas,monospace" fill="#16213A">= ${r[1]}</text><text x="250" y="${y}" font-size="16" fill="#566381">zvyšok</text><text class="wrem" x="320" y="${y}" font-size="22" font-weight="800" font-family="Consolas,monospace" fill="#C0392B">${r[2]}</text></g>`; });
+    const yb = 40 + (rows.length - 1) * 30; s += `<path class="warr" d="M350 ${yb} L350 ${30}" stroke="#2F5BEA" stroke-width="3" marker-end="url(#wdarr)" fill="none" opacity="0"/><defs><marker id="wdarr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2F5BEA"/></marker></defs>
+      <text class="wres" x="380" y="${(yb + 30) / 2 + 8}" font-size="22" font-weight="800" fill="#1E3FA8" font-family="Consolas,monospace"> </text></svg>`;
+    const c = card("Prevod do dvojkovej sústavy delením dvomi", s, "Delíme dvomi, kým nedostaneme 0. Zvyšky čítame <b>zdola nahor</b>.");
+    return loop(c, async () => { const R = qa(c, ".wrow2"), res = q(c, ".wres"), ar = q(c, ".warr"); R.forEach(r => r.setAttribute("opacity", 0)); ar.setAttribute("opacity", 0); res.textContent = " ";
+      for (const r of R) { if (!alive(c)) return; r.setAttribute("opacity", 1); r.animate([{ transform: "translateX(-20px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 350 }); const rem = r.querySelector(".wrem"); rem.style.transformBox = "fill-box"; rem.style.transformOrigin = "center"; rem.animate([{ transform: "translateY(-14px) scale(1.5)" }, { transform: "none" }], { duration: 450, delay: 250 }); await wait(900); }
+      ar.setAttribute("opacity", 1); const L = ar.getTotalLength(); ar.style.strokeDasharray = L; await anim(ar, [{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: 900 });
+      let out = ""; for (let i = rows.length - 1; i >= 0 && alive(c); i--) { out += rows[i][2]; res.textContent = out; await wait(300); } res.textContent = `${N} = ${out}₂`; await wait(3000); }); }
+  /* 1.6 Unicode: každý znak má svoje číslo */
+  function uniCard() {
+    const CH = [["A", "U+0041"], ["ž", "U+017E"], ["€", "U+20AC"], ["ω", "U+03C9"], ["😀", "U+1F600"], ["字", "U+5B57"]];
+    const s = `<svg viewBox="0 0 560 150" role="img" aria-label="Unicode"><rect x="40" y="25" width="140" height="100" rx="16" fill="#EEF3FF" stroke="#2F5BEA" stroke-width="2"/><text class="wch" x="110" y="95" text-anchor="middle" font-size="56">A</text>
+      <path d="M200 75 L340 75" stroke="#2F5BEA" stroke-width="3" marker-end="url(#wuarr)"/><defs><marker id="wuarr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2F5BEA"/></marker></defs>
+      <rect x="360" y="45" width="170" height="60" rx="12" fill="#16213A"/><text class="wcp" x="445" y="84" text-anchor="middle" font-size="24" font-weight="800" fill="#FFD43B" font-family="Consolas,monospace">U+0041</text></svg>`;
+    const c = card("Unicode: každý znak na svete má svoje číslo", s, "Písmená, symboly aj emoji majú v Unicode jedinečné číslo (kódový bod), zapisované ako U+ a šestnástkové číslo.");
+    let i = 0; return loop(c, async () => { const [ch, cp] = CH[i++ % CH.length], a = q(c, ".wch"), b = q(c, ".wcp"); await anim(a, [{ opacity: 1 }, { opacity: 0 }], { duration: 250 }); a.textContent = ch; b.textContent = "…"; a.animate([{ opacity: 0, transform: "scale(.5)", transformOrigin: "110px 75px" }, { opacity: 1, transform: "none", transformOrigin: "110px 75px" }], { duration: 400, fill: "forwards" }); await wait(700); b.textContent = cp; b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 }); await wait(1700); }); }
+  /* 2.1 digitalizácia obrazu: z hrubých pixelov na ostrý obrázok */
+  function pixCard() {
+    const F = (x, y) => { if (y > .8) return "#3E9B4F"; if (Math.hypot(x - .25, y - .25) < .12) return "#FFC21A"; if (x > .55 && x < .85 && y > .55) return "#D9534F"; if (y > .36 && y <= .55 && Math.abs(x - .7) < (y - .36) * 1.0) return "#8B4513"; return "#8FD0FF"; };
+    const s = `<svg viewBox="0 0 560 230" role="img" aria-label="Digitalizácia obrazu"><g class="wpx" transform="translate(150,10)"></g><text class="wres2" x="280" y="226" text-anchor="middle" font-size="15" font-weight="700" fill="#16213A"> </text></svg>`;
+    const c = card("Digitalizácia: obraz rozdelíme na pixely", s, "Čím viac pixelov (vyššie rozlíšenie), tým presnejšie digitálny obrázok zachytí skutočnosť, ale tým viac miesta zaberie.");
+    return loop(c, async () => { for (const n of [4, 8, 16, 32, 64]) { if (!alive(c)) return; const g = q(c, ".wpx"), W = 260, h = W / n; let o = "";
+        for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) o += `<rect x="${(x * h).toFixed(2)}" y="${(y * h * .76).toFixed(2)}" width="${(h + .4).toFixed(2)}" height="${(h * .76 + .4).toFixed(2)}" fill="${F((x + .5) / n, (y + .5) / n)}"/>`;
+        g.innerHTML = o; q(c, ".wres2").textContent = `${n} × ${n} pixelov`; g.animate([{ opacity: .4 }, { opacity: 1 }], { duration: 350 }); await wait(n === 64 ? 2600 : 1400); } }); }
+  /* 2.3 PNG verzus JPG: stratová kompresia */
+  function jpgCard() {
+    const n = 16, F = (x, y) => (Math.hypot(x - 8, y - 8) < 5.5 ? [230, 60, 60] : (x + y) % 2 ? [250, 250, 250] : [235, 240, 250]);
+    let a = "", b = ""; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const c0 = F(x + .5, y + .5); a += `<rect x="${x * 12}" y="${y * 12}" width="12.4" height="12.4" fill="rgb(${c0})"/>`; b += `<rect class="wj" data-x="${x}" data-y="${y}" x="${x * 12}" y="${y * 12}" width="12.4" height="12.4" fill="rgb(${c0})"/>`; }
+    const s = `<svg viewBox="0 0 560 240" role="img" aria-label="PNG a JPG"><g transform="translate(60,20)">${a}</g><g transform="translate(308,20)">${b}</g><text x="156" y="228" text-anchor="middle" font-weight="700" font-size="15" fill="#12805A">PNG – bez straty</text><text class="wjq" x="404" y="228" text-anchor="middle" font-weight="700" font-size="15" fill="#C0392B">JPG – kvalita 100 %</text></svg>`;
+    const c = card("Stratová kompresia: čím menší súbor, tým viac „kociek“", s, "JPG zahodí detaily, ktoré oko ťažko vidí. Pri silnej kompresii sa objavia kocky a rozmazané hrany. PNG ukladá obrázok bez straty.");
+    return loop(c, async () => { const J = qa(c, ".wj"); for (const k of [1, 2, 4, 8]) { if (!alive(c)) return; J.forEach(r => { const x = +r.dataset.x, y = +r.dataset.y, bx = Math.floor(x / k) * k + k / 2, by = Math.floor(y / k) * k + k / 2; let acc = [0, 0, 0], m = 0; for (let yy = Math.floor(y / k) * k; yy < Math.floor(y / k) * k + k; yy++) for (let xx = Math.floor(x / k) * k; xx < Math.floor(x / k) * k + k; xx++) { const v = F(xx + .5, yy + .5); acc = acc.map((s0, i) => s0 + v[i]); m++; } r.setAttribute("fill", `rgb(${acc.map(v => Math.round(v / m))})`); });
+      q(c, ".wjq").textContent = `JPG – kvalita ${({ 1: 100, 2: 60, 4: 30, 8: 10 })[k]} %`; await wait(1500); } await wait(1200); }); }
+  /* 3.1 vektor verzus raster pri zväčšení */
+  function vecCard() {
+    let px = ""; const n = 12; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (Math.hypot(x + .5 - 6, y + .5 - 6) < 5) px += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="#2F5BEA"/>`;
+    const s = `<svg viewBox="0 0 560 230" role="img" aria-label="Vektor a raster pri zväčšení"><defs><clipPath id="wvc1"><rect x="20" y="20" width="240" height="180" rx="10"/></clipPath><clipPath id="wvc2"><rect x="300" y="20" width="240" height="180" rx="10"/></clipPath></defs>
+      <rect x="20" y="20" width="240" height="180" rx="10" fill="#F5F7FA" stroke="#D6DCE6"/><rect x="300" y="20" width="240" height="180" rx="10" fill="#F5F7FA" stroke="#D6DCE6"/>
+      <g clip-path="url(#wvc1)"><g class="wz1"><g transform="translate(140,110) scale(4) translate(-6,-6)">${px}</g></g></g><g clip-path="url(#wvc2)"><g class="wz2"><circle cx="420" cy="110" r="20" fill="#12805A"/></g></g>
+      <text x="140" y="222" text-anchor="middle" font-weight="700" font-size="15" fill="#2F5BEA">raster (pixely)</text><text x="420" y="222" text-anchor="middle" font-weight="700" font-size="15" fill="#12805A">vektor (tvar)</text><text class="wzl" x="280" y="14" text-anchor="middle" font-size="13" fill="#566381">zväčšenie 1×</text></svg>`;
+    const c = card("Zväčšenie: raster sa rozkockuje, vektor ostane ostrý", s, "Rastrový obrázok tvoria pixely, pri zväčšení sa zväčšia aj ony. Vektorový obrázok je opísaný tvarmi a prepočíta sa pre každú veľkosť.");
+    return loop(c, async () => { const z1 = q(c, ".wz1"), z2 = q(c, ".wz2"); [z1, z2].forEach(z => { z.style.transformBox = "view-box"; }); z1.style.transformOrigin = "140px 110px"; z2.style.transformOrigin = "420px 110px";
+      q(c, ".wzl").textContent = "zväčšujeme…"; await Promise.all([anim(z1, [{ transform: "scale(1)" }, { transform: "scale(4)" }], { duration: 3000, easing: "ease-in-out" }), anim(z2, [{ transform: "scale(1)" }, { transform: "scale(4)" }], { duration: 3000, easing: "ease-in-out" })]);
+      q(c, ".wzl").textContent = "zväčšenie 4×"; await wait(2200); await Promise.all([anim(z1, [{ transform: "scale(4)" }, { transform: "scale(1)" }], { duration: 1200 }), anim(z2, [{ transform: "scale(4)" }, { transform: "scale(1)" }], { duration: 1200 })]); q(c, ".wzl").textContent = "zväčšenie 1×"; await wait(1200); }); }
+  /* 3.3 listovačka: snímky za sebou vytvoria pohyb */
+  function flipCard() {
+    const fr = i => { const t = (i + .5) / 8 * Math.PI * 2, lx = 20 * Math.sin(t), ax = 18 * Math.sin(t + Math.PI); return `<g class="wfr" opacity="${i ? 0 : 1}"><circle cx="280" cy="${55 - Math.abs(Math.sin(t)) * 4}" r="14" fill="none" stroke="#16213A" stroke-width="4"/><line x1="280" y1="70" x2="280" y2="120" stroke="#16213A" stroke-width="4"/><line x1="280" y1="82" x2="${280 + ax}" y2="108" stroke="#16213A" stroke-width="4" stroke-linecap="round"/><line x1="280" y1="82" x2="${280 - ax}" y2="108" stroke="#16213A" stroke-width="4" stroke-linecap="round"/><line x1="280" y1="120" x2="${280 + lx}" y2="160" stroke="#16213A" stroke-width="4" stroke-linecap="round"/><line x1="280" y1="120" x2="${280 - lx}" y2="160" stroke="#16213A" stroke-width="4" stroke-linecap="round"/></g>`; };
+    const s = `<svg viewBox="0 0 560 200" role="img" aria-label="Listovačka"><rect x="190" y="25" width="180" height="150" rx="12" fill="#FFFBEA" stroke="#E0C66B"/>${Array.from({ length: 8 }, (_, i) => fr(i)).join("")}<line x1="200" y1="162" x2="360" y2="162" stroke="#C9B46A" stroke-width="2"/><text class="wfps" x="280" y="195" text-anchor="middle" font-size="15" font-weight="700" fill="#16213A"> </text></svg>`;
+    const c = card("Listovačka: rýchlo za sebou idúce obrázky vytvoria pohyb", s, "Každá snímka je obrázok, ktorý sa trochu líši od predchádzajúceho. Ak sa striedajú dosť rýchlo, oko ich spojí do plynulého pohybu.");
+    return loop(c, async () => { const F = qa(c, ".wfr"); for (const [ms, lab] of [[700, "pomaly – vidno jednotlivé snímky"], [230, "rýchlejšie"], [80, "rýchlo – plynulý pohyb"]]) { q(c, ".wfps").textContent = lab; for (let k = 0; k < (ms > 300 ? 8 : 24) && alive(c); k++) { F.forEach((f, j) => f.setAttribute("opacity", j === k % 8 ? 1 : 0)); await wait(ms); } } }); }
+  /* 5.1 video = veľa obrázkov za sekundu */
+  function filmCard() {
+    let fr = ""; for (let i = 0; i < 12; i++) { const x = i * 90, bx = 45 + 30 * Math.sin(i / 12 * Math.PI * 2), by = 70 - Math.abs(Math.sin(i / 6 * Math.PI)) * 34; fr += `<rect x="${x + 8}" y="22" width="74" height="86" rx="4" fill="#fff"/><circle cx="${x + bx}" cy="${by + 20}" r="9" fill="#E53935"/><line x1="${x + 12}" y1="102" x2="${x + 78}" y2="102" stroke="#3E9B4F" stroke-width="3"/>`; }
+    let holes = ""; for (let i = 0; i < 48; i++) holes += `<rect x="${i * 22.5 + 6}" y="6" width="10" height="8" rx="2" fill="#fff" opacity=".85"/><rect x="${i * 22.5 + 6}" y="116" width="10" height="8" rx="2" fill="#fff" opacity=".85"/>`;
+    const s = `<svg viewBox="0 0 560 190" role="img" aria-label="Filmový pás"><defs><clipPath id="wfc"><rect x="20" y="20" width="520" height="130" rx="8"/></clipPath></defs><g clip-path="url(#wfc)"><g class="wstrip" transform="translate(20,20)"><rect width="1080" height="130" fill="#1B1B1F"/>${holes}${fr}<g transform="translate(1080,0)"><rect width="1080" height="130" fill="#1B1B1F"/>${holes}${fr}</g></g></g>
+      <rect x="236" y="14" width="88" height="142" rx="6" fill="none" stroke="#FFD43B" stroke-width="3"/><text x="280" y="180" text-anchor="middle" font-size="15" font-weight="700" fill="#16213A">každá snímka je jeden obrázok</text></svg>`;
+    const c = card("Video: veľa obrázkov za sebou", s, "Video je rad snímok, ktoré sa premietajú rýchlo za sebou (napr. 25 alebo 30 za sekundu). Preto má video veľa dát a potrebuje kompresiu.");
+    return loop(c, async () => { const st = q(c, ".wstrip"); await anim(st, [{ transform: "translate(20px,20px)" }, { transform: "translate(-1060px,20px)" }], { duration: 9000, easing: "linear", fill: "none" }); }); }
+  /* 9.1 šírenie vírusu a antivírus */
+  function virCard() {
+    const P = [[70, 60], [190, 40], [310, 60], [430, 40], [130, 140], [250, 150], [370, 140], [490, 130]];
+    let s = `<svg viewBox="0 0 560 200" role="img" aria-label="Šírenie vírusu">`; P.forEach(([x, y], i) => s += `<g class="wfile" data-i="${i}"><rect x="${x - 22}" y="${y - 26}" width="44" height="52" rx="6" fill="#EEF3FF" stroke="#2F5BEA" stroke-width="2"/><path d="M${x + 8} ${y - 26} L${x + 22} ${y - 12}" stroke="#2F5BEA" stroke-width="2"/><text x="${x}" y="${y + 10}" text-anchor="middle" font-size="18">📄</text></g>`);
+    s += `<text class="wbug" x="0" y="0" font-size="24" opacity="0">🦠</text><text class="wshield" x="280" y="110" text-anchor="middle" font-size="46" opacity="0">🛡️</text><text class="wvl" x="280" y="196" text-anchor="middle" font-size="15" font-weight="700" fill="#16213A"> </text></svg>`;
+    const c = card("Vírus sa šíri zo súboru na súbor", s, "Vírus sa pripojí k súboru a pri jeho spustení nakazí ďalšie súbory. Antivírus ho rozpozná a súbory vyčistí, preto ho treba mať zapnutý a aktualizovaný.");
+    return loop(c, async () => { const F = qa(c, ".wfile"), bug = q(c, ".wbug"), sh = q(c, ".wshield"), lab = q(c, ".wvl"); F.forEach(f => { f.querySelector("rect").setAttribute("fill", "#EEF3FF"); f.querySelector("rect").setAttribute("stroke", "#2F5BEA"); }); sh.setAttribute("opacity", 0); lab.textContent = "nakazený súbor sa spustí…"; bug.setAttribute("opacity", 1);
+      let prev = P[0]; for (const i of [0, 1, 4, 2, 5, 6]) { if (!alive(c)) return; const [x, y] = P[i]; await anim(bug, [{ transform: `translate(${prev[0] - 12}px,${prev[1] - 30}px)` }, { transform: `translate(${x - 12}px,${y - 30}px)` }], { duration: 650, easing: "ease-in-out" }); prev = P[i];
+        const r = F[i].querySelector("rect"); r.setAttribute("fill", "#FDECEA"); r.setAttribute("stroke", "#C0392B"); F[i].animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "none" }], { duration: 350 }); F[i].style.transformBox = "fill-box"; F[i].style.transformOrigin = "center"; await wait(250); }
+      lab.textContent = "antivírus ho zachytí a vyčistí"; bug.setAttribute("opacity", 0); sh.setAttribute("opacity", 1); sh.style.transformBox = "fill-box"; sh.style.transformOrigin = "center"; await anim(sh, [{ transform: "scale(0)" }, { transform: "scale(1.3)" }, { transform: "scale(1)" }], { duration: 600 });
+      for (const f of F) { const r = f.querySelector("rect"); r.setAttribute("fill", "#E8F6EF"); r.setAttribute("stroke", "#12805A"); await wait(120); } await wait(2200); }); }
+  /* 10.1 časti URL adresy */
+  function urlCard() {
+    const P = [["https://", "protokol", "#C0392B"], ["www.priklad.sk", "doména (server)", "#2F5BEA"], ["/oznamy/", "priečinok", "#B07400"], ["rozvrh.html", "súbor", "#12805A"]];
+    let x = 30, s = `<svg viewBox="0 0 560 150" role="img" aria-label="Časti URL adresy">`; P.forEach(([t, lab, col], i) => { const w = t.length * 11.4 + 8; s += `<g class="wup" data-i="${i}"><rect x="${x}" y="30" width="${w}" height="40" rx="7" fill="${col}" opacity=".12"/><text x="${x + 4}" y="58" font-size="19" font-family="Consolas,monospace" font-weight="700" fill="${col}">${t}</text><text class="wul" x="${x + w / 2}" y="100" text-anchor="middle" font-size="14" font-weight="700" fill="${col}" opacity="0">${lab}</text><line class="wul" x1="${x + w / 2}" y1="72" x2="${x + w / 2}" y2="86" stroke="${col}" stroke-width="2" opacity="0"/></g>`; x += w + 2; });
+    s += `</svg>`; const c = card("Časti URL adresy", s, "URL adresa hovorí, <b>ako</b> (protokol), <b>odkiaľ</b> (doména servera) a <b>čo</b> (cesta k súboru) má prehliadač načítať.");
+    return loop(c, async () => { const G = qa(c, ".wup"); G.forEach(g => { g.style.transform = ""; g.querySelectorAll(".wul").forEach(l => l.setAttribute("opacity", 0)); }); await wait(900);
+      for (let i = 0; i < G.length && alive(c); i++) { G.forEach((g, j) => g.animate([{ transform: "none" }, { transform: `translateX(${(j - 1.5) * 8}px)` }], { duration: 400, fill: "forwards" })); G[i].querySelectorAll(".wul").forEach(l => l.setAttribute("opacity", 1)); G[i].animate([{ transform: "translateY(0)" }, { transform: "translateY(-8px)" }, { transform: "translateY(0)" }], { duration: 450 }); await wait(1000); }
+      await wait(2200); G.forEach(g => g.getAnimations().forEach(a => a.cancel())); }); }
+  /* 10.2 TCP: dáta sa rozdelia na očíslované pakety a v cieli sa zložia */
+  function tcpCard() {
+    const s = `<svg viewBox="0 0 560 210" role="img" aria-label="Pakety TCP"><rect x="10" y="70" width="80" height="70" rx="10" fill="#EEF3FF" stroke="#2F5BEA"/><text x="50" y="114" text-anchor="middle" font-size="30">💻</text><rect x="470" y="70" width="80" height="70" rx="10" fill="#E8F6F1" stroke="#12805A"/><text x="510" y="114" text-anchor="middle" font-size="30">🖥️</text>
+      ${[[180, 40], [280, 105], [380, 40], [180, 170], [380, 170]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="13" fill="#fff" stroke="#9AA7C4" stroke-width="2"/>`).join("")}
+      <path d="M90 105 L180 40 L380 40 L470 105 M90 105 L280 105 L470 105 M90 105 L180 170 L380 170 L470 105" fill="none" stroke="#D6DCE6" stroke-width="3"/><g class="wpk"></g><text class="wtl" x="280" y="206" text-anchor="middle" font-size="15" font-weight="700" fill="#16213A"> </text></svg>`;
+    const c = card("TCP: dáta idú po častiach a v cieli sa zložia v poradí", s, "Súbor sa rozdelí na očíslované pakety. Každý môže ísť inou cestou a prísť v inom poradí, TCP ich v cieli zoradí a chýbajúce si vyžiada znova.");
+    const R = ["M90 105 L180 40 L380 40 L470 105", "M90 105 L280 105 L470 105", "M90 105 L180 170 L380 170 L470 105"];
+    return loop(c, async () => { const g = q(c, ".wpk"); g.innerHTML = ""; q(c, ".wtl").textContent = "posielame pakety 1, 2, 3, 4…"; const order = [2, 0, 1, 0];
+      for (let i = 0; i < 4 && alive(c); i++) { const p = document.createElementNS("http://www.w3.org/2000/svg", "g"); p.innerHTML = `<rect x="-13" y="-11" width="26" height="22" rx="5" fill="${["#2F5BEA", "#B07400", "#7A3FC2", "#13A10E"][i]}"/><text y="6" text-anchor="middle" fill="#fff" font-weight="800" font-size="14">${i + 1}</text>`; p.style.offsetPath = `path("${R[order[i]]}")`; g.appendChild(p);
+        p.animate([{ offsetDistance: "0%" }, { offsetDistance: "100%" }], { duration: [2400, 1500, 3000, 2000][i], easing: "ease-in-out", fill: "forwards" }); await wait(350); }
+      await wait(2800); if (!alive(c)) return; q(c, ".wtl").textContent = "TCP ich v cieli zoradí: 1 2 3 4 ✓"; [...g.children].forEach((p, i) => { p.style.offsetPath = "none"; p.animate([{ transform: "translate(510px,105px)" }, { transform: `translate(${455 + i * 30}px,170px)` }], { duration: 600, fill: "forwards" }); }); await wait(2600); }); }
+  const THEMES = { "1rocnik-1-4-binarna-hexa": { binarna: bitsCard }, "1rocnik-2-2-kodovanie-farieb": { rgb: rgbCard }, "1rocnik-4-1-digitalizacia-zvuku": { vzorkovanie: waveCard },
+    "1rocnik-1-2-informatika-kodovanie": { kodovanie: codecCard }, "1rocnik-1-3-ciselne-sustavy": { pozicne: odoCard }, "1rocnik-1-5-prevody-sustav": { z10: divCard }, "1rocnik-1-6-reprezentacia-znakov": { unicode: uniCard },
+    "1rocnik-2-1-digitalizacia-obrazu": { digitalizacia: pixCard }, "1rocnik-2-3-graficke-formaty": { prehlad: jpgCard }, "1rocnik-3-1-vektorova-grafika": { princip: vecCard }, "1rocnik-3-3-princip-animacie": { princip: flipCard },
+    "1rocnik-5-1-digitalizacia-videa": { video: filmCard }, "1rocnik-9-1-kriminalita-malver": { sirenie: virCard }, "1rocnik-10-1-internet-url-isp": { url: urlCard }, "1rocnik-10-2-protokoly-internetu": { tcpudp: tcpCard } };
   function themeInsert() { const T = THEMES[LESSON]; if (!T) return; const f = T[STEPS[S.cur].id]; if (!f || main.querySelector(".wfx-card")) return;
     const th = main.querySelector(".theory"); if (!th) return; try { th.insertAdjacentElement("afterend", f()); } catch (e) {} }
 
