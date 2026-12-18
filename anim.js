@@ -4,7 +4,7 @@
    Nastavenia pre konkrétnu hodinu (nepovinné): window.ANIM_CFG = { bucketIcons: { idUlohy: { idKosa: "🎨" } }, hideSortPic: ["idUlohy"] } */
 (() => {
   if (window.__ANIM_ON || typeof render !== "function" || typeof S === "undefined" || typeof STEPS === "undefined") return;
-  window.__ANIM_ON = true; window.ANIM_VER = "1.0";
+  window.__ANIM_ON = true; window.ANIM_VER = "1.1";
   const CFG = window.ANIM_CFG || {};
   const RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
@@ -64,7 +64,7 @@
     pre.innerHTML = hl2(ta.value) + "\n\n"; const n = ta.value.split("\n").length; g.textContent = Array.from({ length: n }, (_, i) => i + 1).join("\n") + "\n\n";
     pre.scrollTop = ta.scrollTop; pre.scrollLeft = ta.scrollLeft; g.scrollTop = ta.scrollTop; }
   function enhanceEditors() {
-    $$("textarea[data-ied]", main).forEach(ta => { if (ta.closest(".edw")) return;
+    $$("textarea[data-ied], textarea[data-ed]", main).forEach(ta => { if (ta.closest(".edw")) return;
       const cs = getComputedStyle(ta), w = document.createElement("div"), g = document.createElement("div"), box = document.createElement("div"), pre = document.createElement("pre");
       w.className = "edw"; g.className = "gut"; box.className = "edb"; pre.className = "hlp"; pre.setAttribute("aria-hidden", "true");
       ["fontFamily", "fontSize", "lineHeight", "letterSpacing", "tabSize", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft"].forEach(p => { pre.style[p] = cs[p]; });
@@ -73,8 +73,8 @@
       ta.addEventListener("scroll", () => { pre.scrollTop = ta.scrollTop; pre.scrollLeft = ta.scrollLeft; g.scrollTop = ta.scrollTop; });
       syncEd(ta); });
   }
-  document.addEventListener("input", e => { if (e.target.dataset && e.target.dataset.ied) syncEd(e.target); });
-  document.addEventListener("keydown", e => { if (e.target.dataset && e.target.dataset.ied) setTimeout(() => syncEd(e.target), 0); });
+  document.addEventListener("input", e => { if (e.target.dataset && (e.target.dataset.ied || e.target.dataset.ed)) syncEd(e.target); });
+  document.addEventListener("keydown", e => { if (e.target.dataset && (e.target.dataset.ied || e.target.dataset.ed)) setTimeout(() => syncEd(e.target), 0); });
 
   /* --- cieľový obrázok: okno tk, písací stroj, bod ukotvenia --- */
   function taskOfBlock(el) { const b = el.closest(".pstbody") || el.closest(".ublock") || main; const c = b.querySelector("[data-chs]"); return c ? c.dataset.chs.split("|")[0] : null; }
@@ -143,7 +143,6 @@
     const ta = main.querySelector(`[data-ied="${k}"]`), ide = ta && ta.closest(".ide"); if (!ide) return;
     const sh = ide.querySelector(".shell"); if (sh && sh.querySelector(".e")) { sh.classList.add("shake"); return; }
     const tw = ide.querySelector(".tkwin"); if (!tw) return; tw.classList.add("open");
-    $$(".body svg > *", tw).forEach((x, i) => { x.style.animationDelay = (0.15 + Math.min(i, 25) * 0.07) + "s"; });
   }
   function afterSub() {
     if (!justSub) return; const j = justSub; justSub = null;
@@ -258,6 +257,93 @@
   }
   function revealFx() { const now = !!S.revealed; if (now && !revWas && !RM) { const n = document.getElementById("revnote"); if (n) { n.classList.add("wunlock"); n.insertAdjacentHTML("afterbegin", "🔓 "); } } revWas = now; }
 
+  /* ===== KRESLENIE KROK ZA KROKOM: korytnačka (Kvarta) a tkinter (3. ročník) =====
+     Variant A: po spustení kreslí samo postupne (🐢 / 🐇 / ⚡ hneď).  Variant B: kreslí hneď, postupne až po kliknutí na ▶. */
+  const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+  const DRAW_VAR = () => (CFG.demoDraw && LS("animDrawVar")) || CFG.drawVariant || window.ANIM_DRAW_VARIANT || "A";
+  const DRAW_SPD = () => LS("animDrawSpeed") || "slow";
+  let RUNFLAG = false; const DSIG = new Map(), PLAY = new Map();
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-run],[data-irun]"); if (b) RUNFLAG = b.dataset.run || b.dataset.irun; }, true);
+  document.addEventListener("keydown", e => { if (e.key === "F5" && e.target.dataset && (e.target.dataset.ed || e.target.dataset.ied)) RUNFLAG = e.target.dataset.ed || e.target.dataset.ied; }, true);
+  /* značky: ktorý riadok programu nakreslil ktorú čiaru / tvar */
+  let CUR = "";
+  if (typeof execOne === "function" && typeof step === "function" && typeof turtleSVG === "function") {
+    const _ex = execOne; execOne = function (W, c) { CUR = c; return _ex.apply(this, arguments); };
+    const _st = step; step = function (W) { const n = W && W.segs ? W.segs.length : 0; const r = _st.apply(this, arguments); if (W && W.segs) for (let i = n; i < W.segs.length; i++) W.segs[i].src = CUR; return r; };
+    const _ts = turtleSVG; turtleSVG = function (W, vb) { const out = _ts.apply(this, arguments); if (vb || !W || !W.segs) return out; const k = out.indexOf("</g>") + 4; if (k < 4) return out; let i = 0;
+      return out.slice(0, k) + out.slice(k).replace(/<(line|circle) /g, (m, t) => { const g = W.segs[i++]; return `<${t} data-wseg="${i - 1}" data-src="${escA((g && g.src) || "").replace(/"/g, "&quot;")}" `; }); };
+  }
+  if (typeof tkSVG === "function") {
+    const _tk = tkSVG; tkSVG = function (env, opt) { const out = _tk.apply(this, arguments); if (!env || !env.canv || !env.packed || !env.shapes || !env.shapes.length) return out;
+      try { const base = _tk.call(this, Object.assign({}, env, { shapes: [] }), opt); if (!/<\/svg>$/.test(base) || !/<\/svg>$/.test(out)) return out;
+        const parts = env.shapes.map((sh, i) => { const s = _tk.call(this, Object.assign({}, env, { shapes: [sh] }), opt); return `<g data-wsh="${i}" data-ln="${sh.line || 0}">${s.slice(base.length - 6, -6)}</g>`; });
+        return base.slice(0, -6) + parts.join("") + "</svg>"; } catch (e) { return out; } };
+  }
+  function edOf(svg) { const box = svg.closest(".ws,.ide,.ublock,.task") || main; return box.querySelector("textarea[data-ed],textarea[data-ied]"); }
+  function lineOfSrc(ta, src) { if (!ta || !src) return 0; const L = ta.value.split("\n"); for (let i = 0; i < L.length; i++) { const c = L[i].replace(/#.*$/, "").trim(); if (c && c.split(";").map(s => s.trim()).includes(src)) return i + 1; } return 0; }
+  function hl(ta, ln) { const w = ta && ta.closest(".edw"); if (!w) return; const box = w.querySelector(".edb"); let b = box.querySelector(".hlline");
+    if (!ln) { if (b) b.style.opacity = 0; return; } if (!b) { b = document.createElement("div"); b.className = "hlline"; box.insertBefore(b, box.firstChild); }
+    const cs = getComputedStyle(ta), lh = parseFloat(cs.lineHeight) || 22, pt = parseFloat(cs.paddingTop) || 10; b.style.height = lh + "px"; b.style.top = (pt + (ln - 1) * lh - ta.scrollTop) + "px"; b.style.opacity = 1;
+    const top = pt + (ln - 1) * lh; if (top < ta.scrollTop || top + lh > ta.scrollTop + ta.clientHeight) { ta.scrollTop = Math.max(0, top - ta.clientHeight / 2); b.style.top = (top - ta.scrollTop) + "px"; } }
+  function itemsOf(svg) {
+    const tur = $$("[data-wseg]", svg); if (tur.length) return { kind: "t", items: tur.map(el => ({ el, src: el.dataset.src })), sig: tur.map(el => el.getAttribute("x1") + "," + el.getAttribute("y1") + "," + el.getAttribute("x2") + "," + el.getAttribute("y2") + el.getAttribute("cx") + el.getAttribute("stroke")) };
+    const tk = $$("g[data-wsh]", svg); if (tk.length) return { kind: "k", items: tk.map(el => ({ el, ln: +el.dataset.ln })), sig: tk.map(el => el.innerHTML.length + ":" + el.dataset.ln + ":" + el.innerHTML.slice(0, 60)) };
+    return null; }
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  async function play(svg, key, from, speed) {
+    const I = itemsOf(svg); if (!I || RM) return; const tok = {}; PLAY.set(key, tok); const ta = edOf(svg), live = () => PLAY.get(key) === tok && svg.isConnected;
+    const it = I.items.slice(from), slow = speed !== "fast";
+    const head = I.kind === "t" ? [...svg.querySelectorAll("g[transform]")].pop() : null, headT = head ? head.getAttribute("transform") : null;
+    it.forEach(x => { x.el.style.opacity = 0; });
+    svg.closest(".win") && svg.closest(".win").classList.add("wdrawing");
+    let lens = it.map(x => { const e = x.el; return e.tagName === "line" ? Math.hypot(+e.getAttribute("x2") - +e.getAttribute("x1"), +e.getAttribute("y2") - +e.getAttribute("y1")) : 0; });
+    let per = I.kind === "t" ? lens.map(l => Math.max(slow ? 90 : 25, l / (slow ? 0.13 : 0.55))) : it.map(() => slow ? 650 : 200);
+    const tot = per.reduce((a, b) => a + b, 0), cap = slow ? 24000 : 6000; if (tot > cap) per = per.map(p => p * cap / tot);
+    if (head) { head.style.transformBox = "view-box"; head.style.transformOrigin = "0 0"; }
+    for (let i = 0; i < it.length; i++) { if (!live()) return; const x = it[i], e = x.el, d = per[i];
+      hl(ta, I.kind === "t" ? lineOfSrc(ta, x.src) : x.ln); e.style.opacity = "";
+      if (I.kind === "t") {
+        if (e.tagName === "line") { const L = lens[i] || 1, x1 = +e.getAttribute("x1"), y1 = +e.getAttribute("y1"), x2 = +e.getAttribute("x2"), y2 = +e.getAttribute("y2"), ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+          e.style.strokeDasharray = L; e.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: d, easing: "linear", fill: "forwards" });
+          if (head) { head.removeAttribute("transform"); head.animate([{ transform: `translate(${x1}px,${y1}px) rotate(${ang}deg)` }, { transform: `translate(${x2}px,${y2}px) rotate(${ang}deg)` }], { duration: d, easing: "linear", fill: "forwards" }); }
+        } else e.animate([{ transform: "scale(0)" }, { transform: "scale(1.4)", offset: .7 }, { transform: "none" }], { duration: Math.max(120, d), easing: "ease-out" });
+      } else {
+        const t = e.querySelector("text"), ln = e.querySelector("line,polyline");
+        if (t && !e.querySelector("rect,ellipse,polygon:not([points*=' '])")) { const n = Math.max(3, (t.textContent || "").length); e.animate([{ clipPath: "inset(-30% 100% -30% 0)" }, { clipPath: "inset(-30% -5% -30% 0)" }], { duration: d * 1.3, easing: `steps(${n})`, fill: "both" }); }
+        else if (ln) { [...e.querySelectorAll("line,polyline")].forEach(l => { let L = 0; try { L = l.getTotalLength(); } catch (er) {} if (!L) return; l.style.strokeDasharray = L; l.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: d, fill: "forwards" }); });
+          [...e.querySelectorAll("polygon")].forEach(p => p.animate([{ opacity: 0 }, { opacity: 0, offset: .8 }, { opacity: 1 }], { duration: d })); }
+        else { e.style.transformBox = "fill-box"; e.style.transformOrigin = "center"; e.animate([{ transform: "scale(.2)", opacity: 0 }, { transform: "scale(1.06)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: d, easing: "ease-out" }); }
+      }
+      await sleep(d + (I.kind === "t" ? 0 : (slow ? 120 : 30)));
+    }
+    if (!live()) return; hl(ta, 0); it.forEach(x => { x.el.style.strokeDasharray = ""; x.el.getAnimations().forEach(a => a.cancel()); [...x.el.querySelectorAll("*")].forEach(c => { c.style.strokeDasharray = ""; c.getAnimations().forEach(a => a.cancel()); }); });
+    if (head) { head.getAnimations().forEach(a => a.cancel()); head.setAttribute("transform", headT); head.style.transform = ""; }
+    svg.closest(".win") && svg.closest(".win").classList.remove("wdrawing"); PLAY.delete(key);
+  }
+  function toolbar(win, key, svg) {
+    const wt = win.querySelector(".wt"); if (!wt || wt.querySelector(".wdtb")) return; const v = DRAW_VAR(), sp = DRAW_SPD();
+    const b = document.createElement("span"); b.className = "wdtb";
+    b.innerHTML = v === "A" ? `<button data-wdsp="slow" class="${sp === "slow" ? "on" : ""}" title="Kresliť pomaly">🐢</button><button data-wdsp="fast" class="${sp === "fast" ? "on" : ""}" title="Kresliť rýchlo">🐇</button><button data-wdsp="instant" class="${sp === "instant" ? "on" : ""}" title="Nakresliť hneď">⚡</button>`
+      : `<button data-wdplay="slow" title="Prehrať kreslenie pomaly">▶ 🐢 postupne</button><button data-wdplay="fast" title="Prehrať kreslenie rýchlo">🐇</button>`;
+    b.dataset.wdkey = key; wt.insertBefore(b, wt.querySelector(".dots"));
+  }
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-wdsp],[data-wdplay]"); if (!b) return; e.stopPropagation(); e.preventDefault();
+    const tb = b.closest(".wdtb"), key = tb.dataset.wdkey, win = tb.closest(".win"), svg = win && win.querySelector("svg");
+    if (b.dataset.wdsp) { LS("animDrawSpeed", b.dataset.wdsp); $$(".wdtb [data-wdsp]").forEach(x => x.classList.toggle("on", x.dataset.wdsp === b.dataset.wdsp)); if (b.dataset.wdsp === "instant") { PLAY.clear(); } else if (svg) play(svg, key, 0, b.dataset.wdsp); return; }
+    if (svg) play(svg, key, 0, b.dataset.wdplay); }, true);
+  function drawScan() {
+    const run = RUNFLAG; RUNFLAG = false; const cur = STEPS[S.cur].id; let idx = 0;
+    $$(".twin svg, .tkwin .body svg", main).forEach(svg => { const key = cur + ":" + (idx++), I = itemsOf(svg), win = svg.closest(".win"); if (!I) { DSIG.delete(key); return; }
+      if (win) toolbar(win, key, svg);
+      const prev = DSIG.get(key), sig = I.sig; DSIG.set(key, sig);
+      if (DRAW_VAR() !== "A" || DRAW_SPD() === "instant" || RM) return;
+      const ta = win && win.closest(".ws,.ide") ? edOf(svg) : null; if (run && ta && (ta.dataset.ed || ta.dataset.ied) === run) return play(svg, key, 0, DRAW_SPD());
+      if (prev && sig.length > prev.length && prev.every((s, i) => s === sig[i])) play(svg, key, prev.length, DRAW_SPD()); });
+  }
+  if (CFG.demoDraw) { const p = document.createElement("div"); p.className = "wdemo"; const v = DRAW_VAR();
+    p.innerHTML = `<b>Ukážka kreslenia:</b><button data-wdv="A" class="${v === "A" ? "on" : ""}">A – kreslí samo postupne</button><button data-wdv="B" class="${v === "B" ? "on" : ""}">B – hneď, postupne na ▶</button>`;
+    document.body.appendChild(p); p.addEventListener("click", e => { const b = e.target.closest("[data-wdv]"); if (!b) return; LS("animDrawVar", b.dataset.wdv); location.reload(); }); }
+
   /* --- obal okolo pôvodných funkcií (logika ostáva rovnaká) --- */
   const _render = render;
   render = function (toTop) {
@@ -267,7 +353,7 @@
       enhanceEditors(); enhanceTargets(); decorate();
       if (stepChanged || toTop) { lastCur = S.cur; GEO.clear(); entry(); LAST = null; chartsScan(null, true); }
       else { flip(snap); justNow(); chartsScan(null, false); }
-      afterRun(); afterSub(); resultFx(); revealFx();
+      afterRun(); afterSub(); resultFx(); revealFx(); drawScan();
     } catch (er) { console.warn("anim", er); }
   };
   if (typeof runIde === "function") { const _runIde = runIde; runIde = function (k) { justRan = k; return _runIde(k); }; }
