@@ -6,7 +6,7 @@
   const STATIC = typeof render !== "function" && typeof S === "undefined" && !!document.querySelector("main h2");
   if (window.__ANIM_ON || (!STATIC && (typeof render !== "function" || typeof S === "undefined" || typeof STEPS === "undefined"))) return;
   if (STATIC) { window.S = { cur: 0, t: {} }; window.STEPS = [{ id: "static" }]; }
-  window.__ANIM_ON = true; window.ANIM_VER = "1.13";
+  window.__ANIM_ON = true; window.ANIM_VER = "1.14";
   const CFG = window.ANIM_CFG || {};
   const RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
@@ -1317,10 +1317,24 @@
   function staticInit() {
     const used = new Set(); let n = 0;
     $$("h2, h3", main).forEach(h => { if (n >= 6 || h.closest(".wfx-card,.toc,nav")) return; const t = h.textContent.trim(); const hit = STATIC_MAP.find(([re, f]) => re.test(t) && !used.has(re)); if (!hit) return;
-      let at = h.nextElementSibling; while (at && at.tagName !== "P" && !/^H[23]$/.test(at.tagName)) at = at.nextElementSibling; const ref = at && at.tagName === "P" ? at : h; let el = null; try { el = hit[1](); } catch (e) {} if (!el) return; used.add(hit[0]); n++; ref.insertAdjacentElement("afterend", el); });
+      const F = Node.DOCUMENT_POSITION_FOLLOWING, after = x => h.compareDocumentPosition(x) & F; const nextH = $$("h2, h3", main).find(x => x !== h && after(x) && !h.contains(x));
+      const ref = $$("p", main).find(p => after(p) && !h.contains(p) && !p.closest(".wfx-card,figure,table,li,.pics") && (!nextH || (p.compareDocumentPosition(nextH) & F)));
+      let el = null; try { el = hit[1](); } catch (e) {} if (!el) return; el.style.clear = "both"; used.add(hit[0]); n++;
+      if (ref) ref.insertAdjacentElement("afterend", el); else { let b = h; while (b.parentNode !== main && getComputedStyle(b.parentNode).display.includes("flex")) b = b.parentNode; b.insertAdjacentElement("afterend", el); } });
     if (!RM) { const els = $$(":scope > *, :scope > section > *, :scope > article > *, :scope > div > *", main).filter(el => !/^(SECTION|ARTICLE|SCRIPT|STYLE|NAV)$/.test(el.tagName) && !(el.tagName === "DIV" && el.parentNode === main && el.children.length > 3) && el.getBoundingClientRect().height < innerHeight * 1.5);
       els.forEach(el => { el.classList.add("wrv"); pend.push(el); }); pend.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top); requestAnimationFrame(() => requestAnimationFrame(reveal)); setTimeout(() => { pend.forEach(el => el.classList.add("wshow")); }, 30000); }
     try { chartsScan(null, true); themeScan(); } catch (e) {} }
+  /* ===== PROJEKTOROVÝ REŽIM: väčšie písmo a kartičky pre premietanie (tlačidlo 📽 alebo Alt+P) ===== */
+  (function projector() {
+    const KEY = "animProjector", on = () => document.body.classList.contains("wproj");
+    const set = v => { document.body.classList.toggle("wproj", v); LS(KEY, v ? "1" : "0"); btn.classList.toggle("on", v); btn.title = v ? "Vypnúť projektorový režim (Alt+P)" : "Projektorový režim (Alt+P)"; dispatchEvent(new Event("resize")); };
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "wprojb"; btn.innerHTML = "📽"; btn.setAttribute("aria-label", "Projektorový režim");
+    btn.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); set(!on()); });
+    document.body.appendChild(btn);
+    document.addEventListener("keydown", e => { if (e.altKey && (e.key === "p" || e.key === "P" || e.code === "KeyP")) { e.preventDefault(); set(!on()); } else if (e.key === "Escape" && on() && !(e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName))) set(false); });
+    set(LS(KEY) === "1");
+  })();
+
   if (STATIC) { staticInit(); return; }
 
   /* --- obal okolo pôvodných funkcií (logika ostáva rovnaká) --- */
