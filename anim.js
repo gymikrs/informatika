@@ -4,7 +4,7 @@
    Nastavenia pre konkrétnu hodinu (nepovinné): window.ANIM_CFG = { bucketIcons: { idUlohy: { idKosa: "🎨" } }, hideSortPic: ["idUlohy"] } */
 (() => {
   if (window.__ANIM_ON || typeof render !== "function" || typeof S === "undefined" || typeof STEPS === "undefined") return;
-  window.__ANIM_ON = true; window.ANIM_VER = "1.3";
+  window.__ANIM_ON = true; window.ANIM_VER = "1.4";
   const CFG = window.ANIM_CFG || {};
   const RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
@@ -415,13 +415,58 @@
   function themeReveal(el, d) { try { rowsIn(el, d); $$("svg", el).forEach(svg => { if (svg.closest(".hq,.tqfig,.twin,.tkwin,.wghost,.rx,.qxl")) return; stepsGlow(svg, d); }); } catch (e) {} }
   function themeScan() { $$("svg", main).forEach(svg => { if (svg.closest(".hq,.tqfig,.twin,.tkwin,.wghost,.rx,.qxl,.scr,.tgt,#axbox")) return; try { arrowsAlive(svg); linksAlive(svg); } catch (e) {} }); }
 
+  /* ===== ČASŤ C: animované ilustrácie k teórii podľa témy hodiny (neprezrádzajú odpovede úloh) ===== */
+  const LESSON = (location.pathname.split("/").pop() || "").replace(/\.html$/i, "").replace(/-UKAZKA$/i, "");
+  const card = (title, svg, cap, extra) => { const d = document.createElement("figure"); d.className = "wfx-card"; d.innerHTML = `<div class="wfx-h">🎬 ${title}</div>${svg}${extra || ""}<figcaption>${cap}</figcaption>`; return d; };
+  const alive = el => el.isConnected;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  function bitsCard() {
+    const W = [128, 64, 32, 16, 8, 4, 2, 1];
+    let s = `<svg viewBox="0 0 560 190" role="img" aria-label="Bitové žiarovky"><defs><radialGradient id="wbulb"><stop offset="0" stop-color="#FFF6B0"/><stop offset=".6" stop-color="#FFD43B"/><stop offset="1" stop-color="#F2A516"/></radialGradient></defs>`;
+    W.forEach((w, i) => { const x = 46 + i * 66; s += `<text x="${x}" y="22" text-anchor="middle" font-size="13" fill="#566381" font-weight="700">${w}</text><g class="wb" data-i="${i}"><circle cx="${x}" cy="66" r="24" fill="#E6EAF2" stroke="#9AA7C4" stroke-width="2"/><rect x="${x - 9}" y="90" width="18" height="12" rx="3" fill="#9AA7C4"/></g><text class="wbit" x="${x}" y="130" text-anchor="middle" font-size="26" font-weight="800" fill="#16213A" font-family="Consolas,monospace">0</text>`; });
+    s += `<text class="wsum" x="280" y="176" text-anchor="middle" font-size="17" fill="#1E3FA8" font-weight="700"> </text></svg>`;
+    const c = card("Bitové žiarovky: každý bit má svoju váhu", s, "Rozsvietená žiarovka = bit <b>1</b>. Hodnota čísla je súčet váh rozsvietených žiaroviek.");
+    (async () => { await wait(600); const set = n => { const B = c.querySelectorAll(".wb circle"), T = c.querySelectorAll(".wbit"); let parts = [];
+        W.forEach((w, i) => { const on = (n & w) > 0; B[i].setAttribute("fill", on ? "url(#wbulb)" : "#E6EAF2"); B[i].setAttribute("stroke", on ? "#E09B00" : "#9AA7C4"); B[i].style.filter = on ? "drop-shadow(0 0 8px rgba(255,200,0,.9))" : ""; T[i].textContent = on ? "1" : "0"; T[i].setAttribute("fill", on ? "#B07400" : "#16213A"); if (on) parts.push(w); });
+        c.querySelector(".wsum").textContent = n ? parts.join(" + ") + " = " + n : "0 = 0"; };
+      while (alive(c)) { for (const w of [1, 2, 4, 8, 16, 32, 64, 128]) { if (!alive(c)) return; set(w); await wait(900); }
+        for (let n = 0; n <= 15; n++) { if (!alive(c)) return; set(n); await wait(800); } set(255); await wait(2200); set(0); await wait(700); } })();
+    return c; }
+  function rgbCard() {
+    const s = `<svg viewBox="0 0 560 230" role="img" aria-label="Miešanie svetla RGB"><rect width="560" height="230" rx="14" fill="#0B1020"/>
+      <g style="mix-blend-mode:normal;isolation:isolate"><circle class="wr" cx="235" cy="95" r="68" fill="#FF0000" style="mix-blend-mode:screen"/><circle class="wg" cx="325" cy="95" r="68" fill="#00FF00" style="mix-blend-mode:screen"/><circle class="wbl" cx="280" cy="160" r="68" fill="#0000FF" style="mix-blend-mode:screen"/></g>
+      <text x="170" y="60" fill="#FF6B6B" font-size="18" font-weight="800">R</text><text x="380" y="60" fill="#6BFF6B" font-size="18" font-weight="800">G</text><text x="352" y="214" fill="#7B8CFF" font-size="18" font-weight="800">B</text></svg>`;
+    return card("Svetlo sa sčítava: červená, zelená a modrá", s, "Kde sa dve svetlá prekrývajú, vznikne nová farba. Všetky tri naplno dajú <b>bielu</b>, žiadne svetlo je <b>čierna</b>."); }
+  function waveCard() {
+    const N = 16, X0 = 30, X1 = 530, Y0 = 110, A = 70, f = x => Y0 - A * Math.sin((x - X0) / (X1 - X0) * Math.PI * 2 * 1.5);
+    let d = ""; for (let x = X0; x <= X1; x += 4) d += (x === X0 ? "M" : "L") + x + " " + f(x).toFixed(1);
+    let st = "", pts = "", stair = ""; for (let i = 0; i < N; i++) { const x = X0 + (X1 - X0) * (i + 0.5) / N, y = f(x), q = Y0 - Math.round((Y0 - y) / 17.5) * 17.5, w = (X1 - X0) / N;
+      st += `<line class="wst" x1="${x.toFixed(1)}" y1="${Y0}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#2F5BEA" stroke-width="2" opacity="0"/><circle class="wpt" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="#2F5BEA" opacity="0"/>`;
+      stair += (i ? "L" : "M") + (x - w / 2).toFixed(1) + " " + q.toFixed(1) + "L" + (x + w / 2).toFixed(1) + " " + q.toFixed(1); }
+    let grid = ""; for (let k = -4; k <= 4; k++) grid += `<line x1="${X0}" y1="${Y0 + k * 17.5}" x2="${X1}" y2="${Y0 + k * 17.5}" stroke="#EEF1F6"/>`;
+    const s = `<svg viewBox="0 0 560 220" role="img" aria-label="Vzorkovanie zvuku">${grid}<line x1="${X0}" y1="${Y0}" x2="${X1}" y2="${Y0}" stroke="#9AA7C4"/>
+      <path class="wwave" d="${d}" fill="none" stroke="#12805A" stroke-width="3"/>${st}<path class="wstair" d="${stair}" fill="none" stroke="#C0392B" stroke-width="3" opacity="0"/>
+      <text class="wlbl" x="280" y="210" text-anchor="middle" font-size="15" font-weight="700" fill="#16213A"> </text></svg>`;
+    const c = card("Zo zvukovej vlny na čísla", s, "Zelená = spojitý zvuk. Modré bodky = <b>vzorky</b> odmerané v pravidelných časoch. Červené schody = digitálny zvuk, ktorý sa uloží.");
+    (async () => { await wait(500); const w = c.querySelector(".wwave"), lbl = c.querySelector(".wlbl"), S2 = c.querySelectorAll(".wst"), P = c.querySelectorAll(".wpt"), stp = c.querySelector(".wstair");
+      while (alive(c)) { const L = w.getTotalLength(); w.style.strokeDasharray = L; lbl.textContent = "1. zvuková vlna (spojitá)"; S2.forEach(x => x.setAttribute("opacity", 0)); P.forEach(x => x.setAttribute("opacity", 0)); stp.setAttribute("opacity", 0); w.setAttribute("opacity", 1);
+        await w.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: 1800, fill: "forwards" }).finished.catch(() => {}); if (!alive(c)) return;
+        lbl.textContent = "2. vzorkovanie: meriame v rovnakých odstupoch"; for (let i = 0; i < S2.length; i++) { if (!alive(c)) return; S2[i].setAttribute("opacity", 1); P[i].setAttribute("opacity", 1); P[i].animate([{ transform: "scale(0)" }, { transform: "scale(1.6)" }, { transform: "none" }], { duration: 300 }); P[i].style.transformBox = "fill-box"; P[i].style.transformOrigin = "center"; await wait(170); }
+        await wait(600); lbl.textContent = "3. kvantovanie: hodnoty zaokrúhlime na schody"; stp.setAttribute("opacity", 1); const L2 = stp.getTotalLength(); stp.style.strokeDasharray = L2;
+        await stp.animate([{ strokeDashoffset: L2 }, { strokeDashoffset: 0 }], { duration: 2000, fill: "forwards" }).finished.catch(() => {}); if (!alive(c)) return;
+        w.animate([{ opacity: 1 }, { opacity: .25 }], { duration: 600, fill: "forwards" }); await wait(2600); w.getAnimations().forEach(a => a.cancel()); } })();
+    return c; }
+  const THEMES = { "1rocnik-1-4-binarna-hexa": { binarna: bitsCard }, "1rocnik-2-2-kodovanie-farieb": { rgb: rgbCard }, "1rocnik-4-1-digitalizacia-zvuku": { vzorkovanie: waveCard } };
+  function themeInsert() { const T = THEMES[LESSON]; if (!T) return; const f = T[STEPS[S.cur].id]; if (!f || main.querySelector(".wfx-card")) return;
+    const th = main.querySelector(".theory"); if (!th) return; try { th.insertAdjacentElement("afterend", f()); } catch (e) {} }
+
   /* --- obal okolo pôvodných funkcií (logika ostáva rovnaká) --- */
   const _render = render;
   render = function (toTop) {
     const snap = snapshot(), stepChanged = S.cur !== lastCur;
     _render(toTop);
     try {
-      enhanceEditors(); enhanceTargets(); decorate();
+      themeInsert(); enhanceEditors(); enhanceTargets(); decorate();
       if (stepChanged || toTop) { lastCur = S.cur; GEO.clear(); entry(); LAST = null; chartsScan(null, true); }
       else { flip(snap); justNow(); chartsScan(null, false); }
       afterRun(); afterSub(); resultFx(); revealFx(); drawScan(); themeScan();
