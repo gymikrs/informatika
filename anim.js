@@ -4,7 +4,7 @@
    Nastavenia pre konkrétnu hodinu (nepovinné): window.ANIM_CFG = { bucketIcons: { idUlohy: { idKosa: "🎨" } }, hideSortPic: ["idUlohy"] } */
 (() => {
   if (window.__ANIM_ON || typeof render !== "function" || typeof S === "undefined" || typeof STEPS === "undefined") return;
-  window.__ANIM_ON = true; window.ANIM_VER = "1.1";
+  window.__ANIM_ON = true; window.ANIM_VER = "1.2";
   const CFG = window.ANIM_CFG || {};
   const RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
@@ -343,6 +343,41 @@
   if (CFG.demoDraw) { const p = document.createElement("div"); p.className = "wdemo"; const v = DRAW_VAR();
     p.innerHTML = `<b>Ukážka kreslenia:</b><button data-wdv="A" class="${v === "A" ? "on" : ""}">A – kreslí samo postupne</button><button data-wdv="B" class="${v === "B" ? "on" : ""}">B – hneď, postupne na ▶</button>`;
     document.body.appendChild(p); p.addEventListener("click", e => { const b = e.target.closest("[data-wdv]"); if (!b) return; LS("animDrawVar", b.dataset.wdv); location.reload(); }); }
+
+  /* ===== EXCEL: pri písaní vzorca sa odkazované bunky orámujú farbou ako v Exceli, zmenená bunka „blikne“ ===== */
+  const XLC = ["#1F6FD1", "#D13438", "#7A3FC2", "#13A10E", "#E3740B", "#0E8A8A", "#B8358F"];
+  const XLRE = /(\$?)([A-Z]{1,2})(\$?)(\d{1,4})(?::(\$?)([A-Z]{1,2})(\$?)(\d{1,4}))?(?![A-Za-z(\d])/g;
+  const colN = s => s.split("").reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1, colS = n => { let s = ""; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+  function xlRefs(f) { const out = [], seen = {}; let m; XLRE.lastIndex = 0; const src = f.toUpperCase();
+    while ((m = XLRE.exec(src))) { const pre = src[m.index - 1] || ""; if (/[A-Z_]/.test(pre)) continue; const key = m[0].replace(/\$/g, ""); if (seen[key] === undefined) seen[key] = Object.keys(seen).length;
+      out.push({ i: m.index, len: m[0].length, c1: colN(m[2]), r1: +m[4], c2: m[6] ? colN(m[6]) : colN(m[2]), r2: m[8] ? +m[8] : +m[4], col: XLC[seen[key] % XLC.length] }); } return out; }
+  function xlMirror(inp, f, refs) { let mir = inp.parentNode.querySelector(":scope > .wxmir"); if (!refs.length || f[0] !== "=") { if (mir) mir.remove(); inp.classList.remove("wxcol"); return; }
+    if (!mir) { mir = document.createElement("div"); mir.className = "wxmir"; inp.parentNode.insertBefore(mir, inp); }
+    const cs = getComputedStyle(inp); ["fontFamily", "fontSize", "fontWeight", "letterSpacing", "paddingLeft", "paddingRight", "paddingTop", "paddingBottom", "borderLeftWidth", "borderTopWidth", "lineHeight", "textAlign"].forEach(p => { mir.style[p] = cs[p]; });
+    mir.style.left = inp.offsetLeft + "px"; mir.style.top = inp.offsetTop + "px"; mir.style.width = inp.offsetWidth + "px"; mir.style.height = inp.offsetHeight + "px"; mir.style.zIndex = (parseInt(cs.zIndex, 10) || 1) + 1;
+    let h = "", p = 0; refs.forEach(r => { h += escA(f.slice(p, r.i)) + `<b style="color:${r.col}">${escA(f.slice(r.i, r.i + r.len))}</b>`; p = r.i + r.len; }); h += escA(f.slice(p));
+    mir.innerHTML = `<span style="display:inline-block;transform:translateX(${-inp.scrollLeft}px)">${h}</span>`; inp.classList.add("wxcol"); }
+  function xlBoxes(rx, refs) { const grid = rx.querySelector(".rx-grid"); if (!grid) return; let lay = grid.querySelector(":scope > .wxlay");
+    if (!refs.length) { if (lay) lay.remove(); return; } if (!lay) { lay = document.createElement("div"); lay.className = "wxlay"; grid.appendChild(lay); }
+    const g = grid.getBoundingClientRect(), html = [];
+    refs.forEach(r => { const a = rx.querySelector(`td[data-rc="${colS(Math.min(r.c1, r.c2))}${Math.min(r.r1, r.r2)}"]`), b = rx.querySelector(`td[data-rc="${colS(Math.max(r.c1, r.c2))}${Math.max(r.r1, r.r2)}"]`); if (!a || !b) return;
+      const A = a.getBoundingClientRect(), B = b.getBoundingClientRect(), x = A.left - g.left + grid.scrollLeft, y = A.top - g.top + grid.scrollTop;
+      html.push(`<div class="wxbox" style="left:${x - 1}px;top:${y - 1}px;width:${B.right - A.left + 1}px;height:${B.bottom - A.top + 1}px;--c:${r.col}"><i></i><i></i><i></i><i></i></div>`); });
+    const sig = html.join(""); if (lay.dataset.sig !== sig) { lay.innerHTML = sig; lay.dataset.sig = sig; } }
+  const XLVAL = new Map();
+  function xlScan() {
+    $$(".rx[id^='rx-']", main).forEach(rx => {
+      const inp = rx.querySelector(".rx-in.on") || (document.activeElement && document.activeElement.classList && document.activeElement.classList.contains("rx-fb") && rx.contains(document.activeElement) ? document.activeElement : null);
+      const fb = rx.querySelector(".rx-fb"), f = inp ? inp.value : "", refs = inp && f[0] === "=" ? xlRefs(f) : [];
+      xlBoxes(rx, refs); if (inp) xlMirror(inp, f, refs); if (fb && fb !== inp) xlMirror(fb, fb.value, inp ? refs : []);
+      if (inp) return; const prev = XLVAL.get(rx.id) || {}, now = {}; let changed = [];
+      $$("td[data-rc]", rx).forEach(td => { const v = td.textContent; now[td.dataset.rc] = v; if (prev.__ok && prev[td.dataset.rc] !== v && v.trim() !== "") changed.push(td); });
+      now.__ok = true; XLVAL.set(rx.id, now); if (!RM && changed.length && changed.length <= 6) changed.forEach(td => { td.classList.remove("wxflash"); void td.offsetWidth; td.classList.add("wxflash"); });
+    }); }
+  let xlT = 0; const xlAsk = () => { if (xlT) return; xlT = requestAnimationFrame(() => { xlT = 0; try { xlScan(); } catch (e) {} }); };
+  ["input", "focusin", "focusout", "keyup", "click"].forEach(ev => document.addEventListener(ev, e => { if (e.target && e.target.closest && e.target.closest(".rx")) setTimeout(xlAsk, 0); }));
+  document.addEventListener("scroll", e => { if (e.target && e.target.classList && (e.target.classList.contains("rx-in") || e.target.classList.contains("rx-fb"))) xlAsk(); }, true);
+  new MutationObserver(xlAsk).observe(main, { childList: true, subtree: true });
 
   /* --- obal okolo pôvodných funkcií (logika ostáva rovnaká) --- */
   const _render = render;
