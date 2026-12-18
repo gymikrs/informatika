@@ -783,3 +783,2903 @@
     score: tid => score(tid)
   };
 })();
+/* ===== SIMULÁTORY – univerzálny nastavovací simulátor (ovládače → náhľad → výsledok) ===== */
+(function () {
+  "use strict";
+  const { SIMS, H } = window.SIMDU, { esc, nf, chip, btn, row, read } = H;
+  const val = (c, x) => c.t === "num" ? +x : x;
+  function mk(spec) {
+    return Object.assign({}, spec, {
+      init() { const st = {}; spec.c.forEach(c => { st[c.k] = c.t === "grid" ? Array(c.w * c.h).fill(0) : c.def !== undefined ? c.def : c.t === "one" ? c.o[0][0] : c.t === "multi" ? [] : c.t === "num" ? c.min : c.t === "each" ? {} : []; }); return st; },
+      act(st, a, v) { const c = spec.c.find(x => x.k === a); if (!c) return;
+        if (c.t === "one") st[a] = v;
+        else if (c.t === "multi") st[a] = st[a].includes(v) ? st[a].filter(x => x !== v) : (c.max && st[a].length >= c.max ? st[a] : st[a].concat(v));
+        else if (c.t === "num") st[a] = Math.max(c.min, Math.min(c.max, st[a] + (+v)));
+        else if (c.t === "each") { const [i, x] = v.split(":"); st[a][i] = x; }
+        else if (c.t === "grid") { const b = +(st[c.b] || 1), i = +v; st[a][i] = st[a][i] === b ? 0 : b; }
+        else if (c.t === "seq") { if (v === "_undo") st[a].pop(); else if (v === "_clr") st[a] = []; else if (!st[a].includes(v) || c.rep) { if (!c.max || st[a].length < c.max) st[a].push(v); } } },
+      view(st, tid) { const R = spec.f(st);
+        const ctl = spec.c.map(c => {
+          if (c.t === "one") return row(c.l, c.o.map(o => chip(tid, c.k, o[0], o[1], st[c.k] === o[0])).join(""));
+          if (c.t === "multi") return row(c.l, c.o.map(o => chip(tid, c.k, o[0], (st[c.k].includes(o[0]) ? "✔ " : "") + o[1], st[c.k].includes(o[0]))).join(""));
+          if (c.t === "num") return row(c.l, `${btn(tid, c.k, -(c.s || 1), "−", { cls: "mini" })}<b class="sx-oct">${nf(st[c.k])}</b>${btn(tid, c.k, c.s || 1, "+", { cls: "mini" })}<span class="sx-unit">${c.u || ""}</span>`);
+          if (c.t === "each") return `<div class="sx-each"><div class="sx-lab">${c.l}</div>${c.i.map(([id, l]) => `<div class="sx-ei"><span>${l}</span><div class="sx-ctl">${c.o.map(o => chip(tid, c.k, id + ":" + o[0], o[1], st[c.k][id] === o[0])).join("")}</div></div>`).join("")}</div>`;
+          if (c.t === "grid") { const L = H.esc ? 0 : 0; return `<div class="sx-each"><div class="sx-lab">${c.l}</div><div class="sx-grid" style="grid-template-columns:repeat(${c.w},1fr);max-width:${c.w * 30}px">${st[c.k].map((x, i) => `<button type="button" data-sx="${tid}|${c.k}|${i}" style="background:${c.pal[x]}"></button>`).join("")}</div></div>`; }
+          if (c.t === "seq") { const lab = x => (c.o.find(o => o[0] === x) || [x, x])[1];
+            return `<div class="sx-each"><div class="sx-lab">${c.l}</div><div class="sx-seq">${st[c.k].length ? st[c.k].map((x, i) => `<span class="sx-pk">${i + 1}. ${lab(x)}</span>`).join("<span class='sx-arr'>→</span>") : "<i>zatiaľ nič – klikaj na kroky nižšie</i>"}</div>
+              <div class="sx-ctl">${c.o.map(o => chip(tid, c.k, o[0], o[1], false, { cls: st[c.k].includes(o[0]) && !c.rep ? "used" : "" })).join("")}${btn(tid, c.k, "_undo", "⌫", { cls: "mini" })}${btn(tid, c.k, "_clr", "↺", { cls: "mini" })}</div></div>`; }
+          return ""; }).join("");
+        return (spec.cv ? `<canvas width="${spec.cv[0]}" height="${spec.cv[1]}" class="sx-cv wide" data-simdraw="${tid}"></canvas>` : "") + (spec.top ? spec.top(st, R) : "") + ctl + (R.html ? `<div class="sx-prev">${R.html}</div>` : "") +
+          (R.reads ? `<div class="sx-reads">${R.reads.map(r => read(r[0], r[1], { big: r[2], cls: r[3] ? "bad" : "" })).join("")}</div>` : "") +
+          (R.out ? `<div class="sx-out ${R.out[0]}">${R.out[1]}</div>` : ""); },
+      snap(st) { const o = JSON.parse(JSON.stringify(st)); return Object.assign(o, spec.f(st).v || {}); },
+      desc: spec.d,
+      goals: { a: spec.g }
+    });
+  }
+  /* pomocníci na náhľady */
+  const meter = (l, p, inv) => { p = Math.max(0, Math.min(100, Math.round(p))); const c = (inv ? 100 - p : p) >= 70 ? "#12805A" : (inv ? 100 - p : p) >= 40 ? "#F2A516" : "#C0392B"; return `<div class="sx-meter"><span>${l}</span><div><i style="width:${p}%;background:${c}"></i></div><b>${p} %</b></div>`; };
+  const cards = L => `<div class="sx-cards">${L.map(x => `<div class="sx-card ${x.c || ""}"><span class="e">${x.e}</span><b>${x.t}</b>${x.s ? `<small>${x.s}</small>` : ""}</div>`).join("")}</div>`;
+  const has = (a, x) => a.includes(x);
+  const P = window.SIMDU.P = { mk, meter, cards, has };
+
+  const add = (k, s) => { SIMS[k] = mk(s); };
+  window.SIMDU.Q = (t, o, sol) => ({ k: "pick", t, o, a: 0, sol }); window.SIMDU.G = (t, ok, sol) => ({ k: "snap", t, ok, sol });
+
+  /* ================= PRIMA 2.2 – účet a schránka ================= */
+  add("registracia", { name: "Založ si e-mailový účet", ic: "📝",
+    intro: "Vyplň registračný formulár ako na skutočnom portáli. Formulár ti hneď povie, čo je v poriadku a čo nie. Účet vznikne, až keď je všetko správne a potvrdíš kód z SMS.",
+    c: [{ k: "meno", t: "one", l: "Používateľské meno:", o: [["jana", "jana"], ["jana.kovacova", "jana.kovacova"], ["janicka❤️", "janicka❤️"]] },
+        { k: "heslo", t: "one", l: "Heslo:", o: [["123456", "123456"], ["jana2014", "jana2014"], ["Les#Slnko7Pes", "Les#Slnko7Pes"]] },
+        { k: "obn", t: "multi", l: "Obnova účtu:", o: [["tel", "📱 telefón rodiča"], ["mail", "✉️ záložný e-mail"]] },
+        { k: "kod", t: "one", l: "Kód z SMS:", o: [["nie", "nezadaný"], ["ano", "✔ zadaný"]] }],
+    f(s) { const E = [], W = [];
+      if (s.meno === "jana") E.push("Meno <b>jana</b> už niekto má."); if (s.meno === "janicka❤️") E.push("V mene nesmú byť emotikony.");
+      if (s.heslo === "123456") E.push("Heslo 123456 je zakázané – je najčastejšie na svete."); if (s.heslo === "jana2014") W.push("Heslo obsahuje meno a rok – dá sa uhádnuť.");
+      if (!s.obn.length) W.push("Bez obnovy účtu ho po zabudnutí hesla stratíš."); if (s.kod !== "ano") E.push("Chýba overovací kód z SMS.");
+      const ok = !E.length; return { html: cards([{ e: E.some(x => /Meno|mene/.test(x)) ? "❌" : "✅", t: "meno", s: esc(s.meno) + "@posta.sk" }, { e: s.heslo === "123456" ? "❌" : s.heslo === "jana2014" ? "⚠️" : "✅", t: "heslo", s: s.heslo === "Les#Slnko7Pes" ? "silné" : "slabé" }, { e: s.obn.length ? "✅" : "⚠️", t: "obnova", s: s.obn.length + "× nastavená" }, { e: s.kod === "ano" ? "✅" : "❌", t: "overenie" }]),
+        out: ok ? ["ok", `✅ Účet <b>${esc(s.meno)}@posta.sk</b> je založený.${W.length ? " Pozor: " + W.join(" ") : ""}`] : ["bad", "❌ " + E.join(" ")], v: { ok, strong: s.heslo === "Les#Slnko7Pes" } }; },
+    d: s => `${esc(s.meno)}, heslo ${s.strong ? "silné" : "slabé"}, obnova ${s.obn.length}×, ${s.ok ? "účet založený" : "nezaložený"}`,
+    g: [{ k: "snap", t: "Založ účet so <b>silným heslom</b>, ktorý sa dá <b>obnoviť</b>, keď heslo zabudneš.", ok: s => s.ok && s.strong && s.obn.length > 0, sol: "jana.kovacova, Les#Slnko7Pes, aspoň jedna obnova, kód zadaný" },
+        { k: "snap", t: "Vyskúšaj meno, ktoré už <b>niekto má</b>.", ok: s => s.meno === "jana", sol: "jana" },
+        { k: "pick", t: "Načo je pri účte <b>telefón alebo záložný e-mail</b>?", o: ["Aby si účet obnovil, keď zabudneš heslo", "Aby ti chodilo viac reklám", "Aby si nemusel mať heslo", "Aby sa schránka zväčšila"], a: 0, sol: "na obnovu účtu" }],
+    memo: ["Meno účtu musí byť <b>jedinečné</b>, heslo <b>silné</b>.", "Telefón alebo záložný e-mail slúži na <b>obnovu účtu</b>."], vedel: "Overovací kód z SMS dokazuje, že účet zakladá človek, a nie robot." });
+
+  const MSG = [["m1", "👩‍🏫 Pani učiteľka: Domáca úloha na piatok"], ["m2", "🎁 VYHRAL SI MOBIL!!! Klikni hneď"], ["m3", "👵 Babka: Fotky z výletu"], ["m4", "🏦 Banka: Overte svoje heslo na odkaze"], ["m5", "🧸 Hračkárstvo: Novinky týždňa"]];
+  add("schranka", { name: "Upratovanie schránky", ic: "📥",
+    intro: "Do schránky ti prišlo 5 správ. Ku každej vyber, kam patrí. Podvodné správy patria do <b>spamu</b>, dôležité označ <b>hviezdičkou</b>, nepotrebné do <b>koša</b>.",
+    c: [{ k: "m", t: "each", l: "Kam s ňou?", i: MSG, o: [["in", "📥 doručené"], ["star", "⭐ dôležité"], ["spam", "🚫 spam"], ["del", "🗑 kôš"]] }],
+    f(s) { const n = k => MSG.filter(m => (s.m[m[0]] || "in") === k).length;
+      return { reads: [["📥 doručené", n("in")], ["⭐ dôležité", n("star")], ["🚫 spam", n("spam")], ["🗑 kôš", n("del")]], html: `<div class="sx-mail">${MSG.map(m => `<div class="${s.m[m[0]] || "in"}">${m[1]}</div>`).join("")}</div>`, v: { f: Object.fromEntries(MSG.map(m => [m[0], s.m[m[0]] || "in"])) } }; },
+    d: s => MSG.map(m => ({ in: "📥", star: "⭐", spam: "🚫", del: "🗑" }[s.f[m[0]]])).join(" "),
+    g: [{ k: "snap", t: "Daj obe <b>podvodné</b> správy do spamu a správu od pani učiteľky označ ako <b>dôležitú</b>.", ok: s => s.f.m2 === "spam" && s.f.m4 === "spam" && s.f.m1 === "star", sol: "mobil a banka → spam, pani učiteľka → ⭐" },
+        { k: "snap", t: "Novinky z hračkárstva nechceš, ale nie sú podvod – daj ich do <b>koša</b>. Babkine fotky nechaj v doručených.", ok: s => s.f.m5 === "del" && s.f.m3 === "in", sol: "hračkárstvo → kôš, babka → doručené" },
+        { k: "pick", t: "Čo urobíš so správou, ktorá chce tvoje <b>heslo</b>?", o: ["Nahlásim ju ako spam a na odkaz neklikám", "Heslo pošlem, veď je to banka", "Prepošlem ju kamarátom", "Odpoviem, že heslo nemám"], a: 0, sol: "skutočná banka ani škola heslo e-mailom nikdy nepýta" }],
+    memo: ["Podvodné správy patria do <b>spamu</b>, nikdy na ne neodpovedaj.", "Dôležité správy si označ <b>hviezdičkou</b>."], vedel: "Spam tvorí asi polovicu všetkých e-mailov na svete." });
+
+  /* ================= PRIMA 2.3 – klienti ================= */
+  add("klient", { name: "Nastav poštový program", ic: "⚙️",
+    intro: "Poštový program (klient) potrebuje vedieť, kde je tvoj poštový server. Na prijímanie pošty slúži server <b>IMAP</b> alebo <b>POP3</b>, na odosielanie server <b>SMTP</b>. Nastav program a klikni na Pripojiť.",
+    c: [{ k: "app", t: "one", l: "Program:", o: [["outlook", "Outlook (Windows)"], ["thunder", "Thunderbird"], ["mobil", "Pošta v mobile"]] },
+        { k: "in", t: "one", l: "Prijímanie:", o: [["imap.posta.sk", "imap.posta.sk"], ["smtp.posta.sk", "smtp.posta.sk"], ["www.posta.sk", "www.posta.sk"]] },
+        { k: "out", t: "one", l: "Odosielanie:", o: [["smtp.posta.sk", "smtp.posta.sk"], ["imap.posta.sk", "imap.posta.sk"], ["pop3.posta.sk", "pop3.posta.sk"]] },
+        { k: "pw", t: "one", l: "Heslo:", o: [["ok", "správne"], ["zle", "s preklepom"]] }],
+    f(s) { const inOk = s.in === "imap.posta.sk", outOk = s.out === "smtp.posta.sk", pw = s.pw === "ok", ok = inOk && outOk && pw;
+      return { html: cards([{ e: inOk ? "📥✅" : "📥❌", t: "prijímanie", s: inOk ? "funguje" : "zlý server" }, { e: outOk ? "📤✅" : "📤❌", t: "odosielanie", s: outOk ? "funguje" : "zlý server" }, { e: pw ? "🔑✅" : "🔑❌", t: "prihlásenie" }]),
+        out: ok ? ["ok", "✅ Pripojené. Pošta sa sťahuje do programu."] : ["bad", "❌ " + (!pw ? "Server odmietol heslo. " : "") + (!inOk ? "Pošta sa nedá stiahnuť. " : "") + (!outOk ? "Pošta sa nedá odoslať." : "")], v: { ok, inOk, outOk } }; },
+    d: s => `${s.app}, ${s.in}, ${s.out}, ${s.ok ? "pripojené" : "chyba"}`,
+    g: [{ k: "snap", t: "Nastav <b>Thunderbird</b> tak, aby pošta prijímala aj odosielala.", ok: s => s.app === "thunder" && s.ok, sol: "imap.posta.sk + smtp.posta.sk + správne heslo" },
+        { k: "snap", t: "Nastav program tak, aby poštu <b>prijímal</b>, ale <b>neodosielal</b>.", ok: s => s.inOk && !s.outOk && s.pw === "ok", sol: "odosielanie na inom ako SMTP serveri" },
+        { k: "pick", t: "Ktorý server sa používa na <b>odosielanie</b> pošty?", o: ["SMTP", "IMAP", "POP3", "WWW"], a: 0, sol: "SMTP" }],
+    memo: ["Klient potrebuje server na <b>prijímanie</b> (IMAP/POP3) a na <b>odosielanie</b> (SMTP)."], vedel: "Thunderbird je zadarmo a vyrába ho tá istá organizácia ako prehliadač Firefox." });
+
+  add("sync", { name: "Pošta v mobile aj v počítači", ic: "🔄",
+    intro: "Máš poštu nastavenú v mobile aj v počítači. Vyber spôsob <b>IMAP</b> alebo <b>POP3</b> a urob v mobile nejakú akciu. Sleduj, čo uvidí počítač.",
+    c: [{ k: "p", t: "one", l: "Spôsob:", o: [["IMAP", "IMAP"], ["POP3", "POP3"]] }, { k: "a", t: "one", l: "V mobile:", o: [["cit", "📖 prečítam správu"], ["zmaz", "🗑 zmažem správu"], ["nic", "nič nerobím"]] }],
+    f(s) { const imap = s.p === "IMAP"; const pc = imap ? (s.a === "cit" ? "správa je označená ako prečítaná" : s.a === "zmaz" ? "správa zmizla aj tu" : "správa je neprečítaná") : (s.a === "nic" ? "správa je neprečítaná" : "správa tu vôbec nie je – mobil si ju stiahol a zo servera zmizla");
+      return { html: `<div class="sx-two"><div>📱 <b>Mobil</b><br>${s.a === "zmaz" ? "správa zmazaná" : s.a === "cit" ? "správa prečítaná" : "správa neprečítaná"}</div><div>☁️ <b>Server</b><br>${imap ? (s.a === "zmaz" ? "zmazaná" : "uložená") : s.a === "nic" ? "uložená" : "prázdny"}</div><div>💻 <b>Počítač</b><br>${pc}</div></div>`, v: { pc } }; },
+    d: s => `${s.p}, v mobile ${s.a === "cit" ? "prečítaná" : s.a === "zmaz" ? "zmazaná" : "nič"} → PC: ${s.pc}`,
+    g: [{ k: "snap", t: "Nastav to tak, aby správa prečítaná v mobile bola v počítači tiež <b>označená ako prečítaná</b>.", ok: s => s.p === "IMAP" && s.a === "cit", sol: "IMAP + prečítať v mobile" },
+        { k: "snap", t: "Nastav to tak, aby počítač správu <b>vôbec nevidel</b>, hoci si ju v mobile len prečítal.", ok: s => s.p === "POP3" && s.a === "cit", sol: "POP3 – mobil si správu stiahne a zo servera zmizne" },
+        { k: "pick", t: "Ktorý spôsob je vhodný, keď poštu čítaš na <b>viacerých zariadeniach</b>?", o: ["IMAP", "POP3", "SMTP", "je to jedno"], a: 0, sol: "IMAP – všetko ostáva na serveri a zariadenia sa zosúladia" }],
+    memo: ["<b>IMAP</b> zosúladí všetky zariadenia, <b>POP3</b> si poštu stiahne do jedného."], vedel: "Webmail v prehliadači pracuje priamo so serverom, preto vždy vidíš aktuálny stav." });
+
+  /* ================= PRIMA 2.4 – fórum ================= */
+  add("prispevok", { name: "Napíš príspevok do fóra", ic: "✍️",
+    intro: "Poskladaj príspevok do fóra o domácich zvieratkách. Vyber kategóriu, nadpis a ako ho napíšeš. Moderátor a ostatní členovia hneď zareagujú.",
+    c: [{ k: "kat", t: "one", l: "Kategória:", o: [["psy", "🐶 Psy"], ["hry", "🎮 Hry"], ["sport", "⚽ Šport"]] },
+        { k: "nad", t: "one", l: "Nadpis:", o: [["pomoc", "Pomoc"], ["steniatko", "Šteniatko nechce jesť granule"], ["caps", "POMÔŽTE RÝCHLO!!!"]] },
+        { k: "txt", t: "multi", l: "Text obsahuje:", o: [["pozdrav", "👋 pozdrav"], ["popis", "📝 popis problému"], ["adresa", "🏠 moju adresu"], ["dakujem", "🙏 poďakovanie"]] }],
+    f(s) { let p = 0; const R = [];
+      if (s.kat === "psy") p += 25; else R.push("Moderátor presunul tému – patrí do kategórie Psy.");
+      if (s.nad === "steniatko") p += 25; else R.push(s.nad === "caps" ? "Písanie veľkými písmenami je ako krik." : "Z nadpisu nikto nevie, o čo ide.");
+      if (has(s.txt, "popis")) p += 20; else R.push("Bez popisu ti nikto neporadí.");
+      if (has(s.txt, "pozdrav")) p += 15; if (has(s.txt, "dakujem")) p += 15;
+      if (has(s.txt, "adresa")) { p = Math.min(p, 30); R.push("⚠️ Adresu do fóra nikdy nepíš – vidí ju každý."); }
+      return { html: meter("Ochota pomôcť", p), out: [p >= 90 ? "ok" : p >= 50 ? "warn" : "bad", p >= 90 ? "✅ Členovia fóra ti hneď radia. Tak sa píše dobrý príspevok!" : R.join(" ")], v: { p } }; },
+    d: s => `kategória ${s.kat}, nadpis „${s.nad}“, ochota ${s.p} %`,
+    g: [{ k: "snap", t: "Napíš príspevok, na ktorý ostatní <b>najochotnejšie odpovedia</b> (100 %).", ok: s => s.p === 100, sol: "kategória Psy, výstižný nadpis, pozdrav, popis, poďakovanie – bez adresy" },
+        { k: "snap", t: "Napíš príspevok, ktorý moderátor musí <b>presunúť</b> do inej kategórie.", ok: s => s.kat !== "psy", sol: "otázka o psíkovi v kategórii Hry alebo Šport" },
+        { k: "pick", t: "Prečo nadpis „POMÔŽTE RÝCHLO!!!“ nie je dobrý?", o: ["Veľké písmená sú ako krik a nadpis nehovorí, o čo ide", "Je príliš krátky", "Fórum nepozná výkričníky", "Je napísaný bez chyby"], a: 0, sol: "krik + nič nehovoriaci nadpis" }],
+    memo: ["Dobrý príspevok: správna <b>kategória</b>, výstižný <b>nadpis</b>, slušný tón.", "Do fóra nikdy nepíš <b>osobné údaje</b>."], vedel: "Skôr než založíš novú tému, oplatí sa vyhľadať, či už odpoveď vo fóre nie je." });
+
+  const POSTS = [["p1", "„Kto vie, ako naučiť psa aport?“"], ["p2", "„TY SI ÚPLNE HLÚPY!!!“"], ["p3", "„Kúp lacné hry na www.hry-zadarmo.xyz!!!“"], ["p4", "„Môj pes sa volá Rex 🐶“"], ["p5", "„Petra je škaredá, nekamaraťte sa s ňou“"]];
+  add("moderator", { name: "Moderátor fóra", ic: "🛡️",
+    intro: "Dnes si moderátor fóra ty. Pri každom príspevku rozhodni: <b>nechať</b>, <b>upozorniť</b> autora alebo <b>zmazať</b>. Sleduj, aká je vo fóre nálada.",
+    c: [{ k: "m", t: "each", l: "Rozhodni:", i: POSTS, o: [["ok", "✅ nechať"], ["warn", "⚠️ upozorniť"], ["del", "🗑 zmazať"]] }],
+    f(s) { const A = { p1: "ok", p4: "ok", p2: "warn", p3: "del", p5: "del" }; let n = 0, bad = 0; POSTS.forEach(([k]) => { const v = s.m[k]; if (!v) return; if (v === A[k] || (k === "p2" && v === "del")) n++; else bad++; });
+      const done = Object.keys(s.m).length; return { html: meter("Nálada vo fóre", done ? n / 5 * 100 : 50), reads: [["rozhodnuté", done + " / 5"]], out: done < 5 ? ["", "Rozhodni o všetkých príspevkoch."] : n === 5 ? ["ok", "✅ Fórum je priateľské a bezpečné."] : ["warn", "⚠️ Niečo nesedí – v slušnom fóre nemá miesto urážka, reklama ani ohováranie, ale bežné otázky áno."], v: { n, done } }; },
+    d: s => `rozhodnuté ${s.done}/5, správne ${s.n}`,
+    g: [{ k: "snap", t: "Rozhodni o <b>všetkých 5</b> príspevkoch tak, aby bola nálada <b>100 %</b>.", ok: s => s.n === 5, sol: "otázky nechať, urážku upozorniť alebo zmazať, reklamu a ohováranie zmazať" },
+        { k: "pick", t: "Čo urobí moderátor s <b>reklamou</b> na podozrivú stránku?", o: ["Zmaže ju", "Nechá ju, je zaujímavá", "Pošle ju kamarátom", "Odpovie na ňu"], a: 0, sol: "zmaže – je to spam" },
+        { k: "pick", t: "Kto je <b>moderátor</b> fóra?", o: ["Človek, ktorý dbá na pravidlá a poriadok vo fóre", "Ten, kto napísal najviac príspevkov", "Robot, ktorý píše odpovede", "Ktokoľvek, kto sa prihlási"], a: 0, sol: "strážca pravidiel" }],
+    memo: ["<b>Moderátor</b> dohliada na pravidlá: maže urážky, spam a ohováranie."], vedel: "Veľké fórá majú aj automatických moderátorov – roboty, ktoré zachytia nadávky a spam." });
+
+  /* ================= PRIMA 2.5 – interaktívna komunikácia ================= */
+  const SIT = [["s1", "Babke chceš ukázať nového psíka"], ["s2", "Treba rýchlo zistiť, či je zajtra tréning"], ["s3", "Posielaš pani učiteľke referát"], ["s4", "Kamarát ti chce pomôcť s matikou cez obrazovku"]];
+  add("nastroj", { name: "Vyber správny nástroj", ic: "🧰",
+    intro: "Na rôzne situácie sa hodia rôzne nástroje. Niekedy treba odpoveď <b>hneď</b> (četovanie, hovor), inokedy stačí <b>neskôr</b> (e-mail). Ku každej situácii vyber nástroj.",
+    c: [{ k: "m", t: "each", l: "Situácia → nástroj:", i: SIT, o: [["chat", "💬 čet"], ["video", "📹 videohovor"], ["mail", "✉️ e-mail"], ["share", "🖥️ zdieľanie obrazovky"]] }],
+    f(s) { const A = { s1: "video", s2: "chat", s3: "mail", s4: "share" }; const n = SIT.filter(([k]) => s.m[k] === A[k]).length, done = Object.keys(s.m).length;
+      return { html: meter("Ako dobre to funguje", done ? n / 4 * 100 : 0), out: done < 4 ? ["", "Vyber nástroj ku všetkým situáciám."] : n === 4 ? ["ok", "✅ Každý dostal správu tak, ako to bolo najvhodnejšie."] : ["warn", "⚠️ Niektorý nástroj sa na situáciu nehodí."], v: { n, m: Object.assign({}, s.m) } }; },
+    d: s => `vhodne ${s.n} zo 4`,
+    g: [{ k: "snap", t: "Ku všetkým 4 situáciám vyber <b>najvhodnejší</b> nástroj.", ok: s => s.n === 4, sol: "psík → video, tréning → čet, referát → e-mail, matika → zdieľanie obrazovky" },
+        { k: "pick", t: "Ktorá komunikácia je <b>okamžitá</b> (v reálnom čase)?", o: ["videohovor", "e-mail", "list poštou", "príspevok vo fóre"], a: 0, sol: "videohovor (aj čet)" },
+        { k: "pick", t: "Prečo je na referát lepší <b>e-mail</b> ako čet?", o: ["Dá sa priložiť súbor a je to oficiálnejšie", "Je rýchlejší", "Nepotrebuje internet", "Pani učiteľka ho uvidí naživo"], a: 0, sol: "príloha + formálna správa" }],
+    memo: ["<b>Okamžitá</b> komunikácia: čet, hovor, videohovor. <b>Neskoršia</b>: e-mail, fórum."], vedel: "Prvý videohovor cez internet sa uskutočnil už v roku 1992." });
+
+  add("videohovor", { name: "Videohovor bez trápnych chvíľ", ic: "📹",
+    intro: "O chvíľu máš videohovor s triedou. Nastav kameru, mikrofón a pozadie. Ukazovatele ti povedia, ako ťa ostatní vidia a počujú a či z tvojej izby niečo neprezradíš.",
+    c: [{ k: "cam", t: "one", l: "Kamera:", o: [["on", "📷 zapnutá"], ["off", "🚫 vypnutá"]] }, { k: "mic", t: "one", l: "Mikrofón:", o: [["on", "🎤 zapnutý"], ["mute", "🔇 stlmený"]] },
+        { k: "bg", t: "one", l: "Pozadie:", o: [["izba", "neupratana izba"], ["blur", "rozmazané"], ["obr", "obrázok"]] }, { k: "net", t: "one", l: "Wi-Fi:", o: [["dobra", "📶 dobrá"], ["slaba", "📶 slabá"]] }],
+    f(s) { let q = s.net === "dobra" ? 95 : 45; if (s.cam === "off") q = Math.min(100, q + 15); const priv = s.cam === "off" ? 100 : s.bg === "izba" ? 30 : 95, noise = s.mic === "mute" ? 0 : 70;
+      return { html: meter("Kvalita obrazu a zvuku", q) + meter("Súkromie", priv) + meter("Hluk pre ostatných", noise, 1), out: ["", s.mic === "on" ? "Kým nehovoríš, mikrofón stlm – inak všetci počujú tvoju domácnosť." : "Keď chceš hovoriť, nezabudni mikrofón zapnúť."], v: { q, priv, noise } }; },
+    d: s => `kamera ${s.cam}, mikrofón ${s.mic}, pozadie ${s.bg}, Wi-Fi ${s.net}`,
+    g: [{ k: "snap", t: "Zapni kameru, ale nech nikto nevidí tvoju izbu, a <b>počúvaj</b> so stlmeným mikrofónom.", ok: s => s.cam === "on" && s.bg !== "izba" && s.mic === "mute", sol: "kamera zapnutá, rozmazané pozadie alebo obrázok, mikrofón stlmený" },
+        { k: "snap", t: "Slabá Wi-Fi sa nedá zmeniť. Nastav, čo pomôže, aby obraz a zvuk boli <b>aspoň na 60 %</b>.", ok: s => s.net === "slaba" && s.q >= 60, sol: "vypni kameru – šetrí to internet" },
+        { k: "pick", t: "Kedy má byť mikrofón <b>stlmený</b>?", o: ["Keď práve nehovorím", "Stále, aj keď ma vyvolajú", "Nikdy", "Iba keď je zlá Wi-Fi"], a: 0, sol: "keď nehovorím" }],
+    memo: ["Kým nehovoríš, <b>stlm mikrofón</b>. Rozmazané pozadie chráni súkromie."], vedel: "Vypnutá kamera šetrí internet – video potrebuje oveľa viac dát ako zvuk." });
+
+  /* ================= PRIMA 3.1 – vyhľadávače ================= */
+  const PAGES = [{ t: "Ako sa starať o škrečka – Zvieratkovo.sk", k: ["škrečok", "starostlivosť", "krmivo"] }, { t: "Škrečok – Wikipédia", k: ["škrečok", "hlodavec"] }, { t: "Krmivo pre škrečky – akcia -50 % (reklama)", k: ["krmivo", "škrečok", "kúpiť"], ad: 1 }, { t: "Hlodavce v ZOO Bojnice", k: ["hlodavec", "zoo"] }, { t: "Recept na koláč", k: ["koláč"] }];
+  add("hladaj", { name: "Hľadáčik – vyhľadávač", ic: "🔍",
+    intro: "Vyhľadávač porovná tvoje <b>kľúčové slová</b> so slovami na stránkach. Čím viac slov sa zhoduje, tým vyššie je stránka. Reklama býva úplne hore a je označená. Vyber kľúčové slová.",
+    c: [{ k: "q", t: "multi", l: "Kľúčové slová:", o: [["škrečok", "škrečok"], ["starostlivosť", "starostlivosť"], ["krmivo", "krmivo"], ["hlodavec", "hlodavec"], ["zoo", "zoo"]], max: 3 }],
+    f(s) { const L = PAGES.map(p => ({ p, n: p.k.filter(k => has(s.q, k)).length })).filter(x => x.n).sort((a, b) => (b.p.ad || 0) - (a.p.ad || 0) || b.n - a.n);
+      const first = L.find(x => !x.p.ad); return { html: s.q.length ? `<ol class="sx-res">${L.map(x => `<li class="${x.p.ad ? "ad" : ""}">${x.p.ad ? "<em>Reklama</em> " : ""}<b>${x.p.t}</b> <small>zhoda ${x.n}</small></li>`).join("") || "<li>Nič sa nenašlo.</li>"}</ol>` : "<i>Vyber aspoň jedno slovo.</i>", reads: [["výsledkov", L.length]], v: { first: first ? first.p.t : "", n: L.length, q: s.q.slice() } }; },
+    d: s => `„${s.q.join(" ")}“ → prvý: ${s.first || "nič"}`,
+    g: [{ k: "snap", t: "Vyhľadaj tak, aby bola <b>prvým výsledkom (nie reklamou)</b> stránka o starostlivosti o škrečka.", ok: s => /Zvieratkovo/.test(s.first), sol: "škrečok + starostlivosť" },
+        { k: "snap", t: "Vyhľadaj tak, aby sa našla stránka o <b>ZOO Bojnice</b> ako jediný výsledok.", ok: s => s.n === 1 && /Bojnice/.test(s.first), sol: "zoo (prípadne zoo + hlodavec)" },
+        { k: "pick", t: "Ako spoznáš <b>reklamu</b> medzi výsledkami?", o: ["Je označená slovom Reklama alebo Sponzorované", "Je vždy posledná", "Má červený nadpis", "Nedá sa spoznať"], a: 0, sol: "označenie Reklama / Sponzorované" }],
+    memo: ["Vyhľadávač radí stránky podľa zhody s <b>kľúčovými slovami</b>.", "<b>Reklama</b> je hore a je označená."], vedel: "Google denne spracuje miliardy vyhľadávaní – asi 100 000 každú sekundu." });
+
+  const WEB = { start: ["zvieratka", "zoo"], zvieratka: ["psy", "macky"], zoo: ["bojnice"], psy: [], macky: ["psy"], bojnice: ["vylety"], vylety: [] };
+  add("robot", { name: "Vyhľadávací robot", ic: "🕷️",
+    intro: "Vyhľadávač posiela po webe <b>robota</b>. Ten prechádza stránky cez <b>odkazy</b> a ukladá ich do <b>indexu</b>. Stránku, na ktorú nevedie žiadny odkaz, nenájde. Klikaj, kam robot pôjde – smie ísť len po odkaze z už navštívenej stránky.",
+    c: [{ k: "path", t: "seq", l: "Robot navštívil:", o: Object.keys(WEB).filter(k => k !== "start").map(k => [k, k + ".sk"]).concat([["tajna", "tajna.sk"]]) }],
+    f(s) { const vis = ["start"], bad = []; s.path.forEach(p => { if (vis.some(v => (WEB[v] || []).includes(p))) vis.push(p); else bad.push(p); });
+      return { html: cards(Object.keys(WEB).concat("tajna").map(k => ({ e: vis.includes(k) ? "✅" : bad.includes(k) ? "⛔" : "⬜", t: k + ".sk", s: k === "tajna" ? "nevedie sem odkaz" : (WEB[k] || []).length ? "odkazy: " + WEB[k].join(", ") : "bez odkazov", c: vis.includes(k) ? "ok" : "" }))),
+        reads: [["v indexe", vis.length], ["neplatné skoky", bad.length, 0, bad.length]], out: bad.length ? ["bad", "⛔ Robot sa na " + bad.join(", ") + " nevie dostať – nevedie tam odkaz z navštívených stránok."] : ["", "Robot začína na start.sk."], v: { idx: vis.length, bad: bad.length, vis } }; },
+    d: s => `v indexe ${s.idx} stránok, neplatné ${s.bad}`,
+    g: [{ k: "snap", t: "Doveď robota až na stránku <b>vylety.sk</b> bez neplatného skoku.", ok: s => s.vis.includes("vylety") && s.bad === 0, sol: "zoo → bojnice → vylety" },
+        { k: "snap", t: "Daj do indexu <b>všetkých 7</b> dosiahnuteľných stránok bez neplatného skoku.", ok: s => s.idx === 7 && s.bad === 0, sol: "zvieratka, psy, macky, zoo, bojnice, vylety" },
+        { k: "pick", t: "Prečo robot nenájde <b>tajna.sk</b>?", o: ["Nevedie na ňu žiadny odkaz", "Je príliš veľká", "Je zakázaná zákonom", "Robot nemá rád tajomstvá"], a: 0, sol: "robot cestuje len po odkazoch" }],
+    memo: ["<b>Robot</b> prechádza web po odkazoch a stránky ukladá do <b>indexu</b>."], vedel: "Robotovi Google sa hovorí Googlebot. Navštívi miliardy stránok." });
+
+  /* ================= PRIMA 3.2 – operátory ================= */
+  const DB = ["jablkový koláč recept", "koláč s jablkami a škoricou", "čokoládový koláč recept", "jablko odroda Golden", "recept na jablkový štrúdľa pdf", "jablkový koláč – video recept", "koláč bez lepku recept"];
+  add("operatory", { name: "Skladač dopytu s operátormi", ic: "🧩",
+    intro: "Operátory spresnia hľadanie: <b>„presná fráza“</b> v úvodzovkách, <b>-slovo</b> vylúči slovo, <b>OR</b> znamená alebo. Poskladaj dopyt a sleduj, ktoré výsledky ostanú.",
+    c: [{ k: "a", t: "one", l: "Hľadám:", o: [["kol", "koláč"], ["jk", "jablkový koláč"], ["fr", "\"jablkový koláč\""]] }, { k: "b", t: "one", l: "Pridať:", o: [["", "nič"], ["-video", "-video"], ["recept", "recept"], ["OR", "OR štrúdľa"]] }],
+    f(s) { const m = t => { let ok = s.a === "kol" ? /koláč/.test(t) : s.a === "jk" ? /jablk/.test(t) && /koláč/.test(t) : /jablkový koláč/.test(t);
+        if (s.b === "OR") ok = ok || /štrúdľa/.test(t); if (s.b === "-video") ok = ok && !/video/.test(t); if (s.b === "recept") ok = ok && /recept/.test(t); return ok; };
+      const q = { kol: "koláč", jk: "jablkový koláč", fr: "\"jablkový koláč\"" }[s.a] + (s.b ? " " + (s.b === "OR" ? "OR štrúdľa" : s.b) : ""), L = DB.filter(m);
+      return { html: `<div class="sx-addr">🔍 ${esc(q)}</div><ol class="sx-res">${L.map(t => `<li>${t}</li>`).join("") || "<li>Nič sa nenašlo.</li>"}</ol>`, reads: [["výsledkov", L.length, 1]], v: { q, L } }; },
+    d: s => `${esc(s.q)} → ${s.L.length} výsledkov`,
+    g: [{ k: "snap", t: "Nájdi <b>len</b> výsledky, kde je presne fráza „jablkový koláč“, a <b>bez videa</b>.", ok: s => s.L.length === 1 && s.L[0] === "jablkový koláč recept", sol: "\"jablkový koláč\" -video" },
+        { k: "snap", t: "Nájdi všetky <b>recepty na koláč</b> (4 výsledky).", ok: s => s.L.length === 4 && s.L.every(t => /recept/.test(t) && /koláč/.test(t)), sol: "koláč recept" },
+        { k: "pick", t: "Čo urobí operátor <b>-video</b>?", o: ["Vylúči výsledky so slovom video", "Nájde len videá", "Zmenší videá", "Nič"], a: 0, sol: "mínus = vylúčiť" }],
+    memo: ["<b>„…“</b> presná fráza, <b>-slovo</b> vylúčiť, <b>OR</b> alebo."], vedel: "Operátor <b>*</b> v úvodzovkách nahradí neznáme slovo, napr. \"najvyšší * na Slovensku\"." });
+
+  add("filtre", { name: "Filtre výsledkov", ic: "🎚️",
+    intro: "Okrem slov môžeš výsledky zúžiť <b>filtrami</b>: typ (obrázky, videá, správy), čas a <b>site:</b> (len jedna stránka) alebo <b>filetype:</b> (len určitý typ súboru).",
+    c: [{ k: "typ", t: "one", l: "Typ:", o: [["vse", "všetko"], ["obr", "🖼️ obrázky"], ["vid", "🎬 videá"], ["spr", "📰 správy"]] }, { k: "cas", t: "one", l: "Čas:", o: [["kedy", "kedykoľvek"], ["tyz", "posledný týždeň"]] }, { k: "op", t: "one", l: "Operátor:", o: [["", "žiadny"], ["site", "site:gymrs.sk"], ["pdf", "filetype:pdf"]] }],
+    f(s) { let n = 120000; n = n * { vse: 1, obr: .3, vid: .1, spr: .05 }[s.typ] * (s.cas === "tyz" ? .02 : 1) * (s.op === "site" ? .0004 : s.op === "pdf" ? .08 : 1); n = Math.max(s.op === "site" && s.typ !== "obr" ? 0 : 1, Math.round(n));
+      return { html: `<div class="sx-addr">🔍 sneh Rimavská Sobota ${s.op === "site" ? "site:gymrs.sk" : s.op === "pdf" ? "filetype:pdf" : ""}</div>`, reads: [["počet výsledkov", nf(n), 1]], v: { n } }; },
+    d: s => `${s.typ}, ${s.cas}, ${s.op || "bez operátora"} → ${nf(s.n)}`,
+    g: [{ k: "snap", t: "Nájdi <b>najnovšie správy</b> o snehu (posledný týždeň).", ok: s => s.typ === "spr" && s.cas === "tyz", sol: "typ správy + posledný týždeň" },
+        { k: "snap", t: "Hľadaj iba <b>dokumenty PDF</b>.", ok: s => s.op === "pdf", sol: "filetype:pdf" },
+        { k: "pick", t: "Čo urobí <b>site:gymrs.sk</b>?", o: ["Hľadá iba na stránke gymrs.sk", "Otvorí stránku gymrs.sk", "Vylúči stránku gymrs.sk", "Nájde iba obrázky"], a: 0, sol: "obmedzí hľadanie na jednu stránku" }],
+    memo: ["Filtre: typ, čas, jazyk. <b>site:</b> = len jedna stránka, <b>filetype:</b> = typ súboru."], vedel: "Filter Nástroje → Čas pomôže, keď hľadáš aktuálne správy, napr. o snehovej kalamite." });
+
+  /* ================= PRIMA 3.3 – informácie k téme ================= */
+  add("zdroj", { name: "Detektor dôveryhodnosti", ic: "🕵️",
+    intro: "Nie každej stránke sa dá veriť. Nastav vlastnosti zdroja a sleduj <b>teplomer dôveryhodnosti</b>. Dôveryhodný zdroj má autora, dátum, odkazy na zdroje a slušný, vecný text.",
+    c: [{ k: "aut", t: "one", l: "Autor:", o: [["ano", "uvedený, odborník"], ["anon", "neznámy"]] }, { k: "dat", t: "one", l: "Dátum:", o: [["novy", "tento rok"], ["stary", "pred 15 rokmi"], ["ziad", "chýba"]] },
+        { k: "zdr", t: "one", l: "Zdroje:", o: [["ano", "uvádza zdroje"], ["nie", "žiadne"]] }, { k: "tón", t: "one", l: "Text:", o: [["vecny", "vecný"], ["senza", "ŠOK!!! NEUVERITEĽNÉ"]] }, { k: "dom", t: "one", l: "Stránka:", o: [["sk", "sme.sk / shmu.sk"], ["xyz", "pravda-24.xyz"]] }],
+    f(s) { let p = 0; p += s.aut === "ano" ? 25 : 0; p += { novy: 20, stary: 8, ziad: 0 }[s.dat]; p += s.zdr === "ano" ? 20 : 0; p += s["tón"] === "vecny" ? 20 : 0; p += s.dom === "sk" ? 15 : 0;
+      return { html: meter("Dôveryhodnosť", p), out: [p >= 80 ? "ok" : p >= 50 ? "warn" : "bad", p >= 80 ? "✅ Tomuto zdroju sa dá veriť." : p >= 50 ? "⚠️ Informáciu si over aj inde." : "❌ Nedôveryhodný zdroj – môže ísť o hoax."], v: { p } }; },
+    d: s => `dôveryhodnosť ${s.p} %`,
+    g: [{ k: "snap", t: "Nastav zdroj s <b>najvyššou</b> dôveryhodnosťou.", ok: s => s.p === 100, sol: "odborník, tento rok, zdroje, vecný text, známa stránka" },
+        { k: "snap", t: "Nastav typický <b>hoax</b> (dôveryhodnosť do 20 %).", ok: s => s.p <= 20, sol: "neznámy autor, bez dátumu a zdrojov, ŠOK!!!, podivná stránka" },
+        { k: "pick", t: "Prečo je dôležitý <b>dátum</b> článku?", o: ["Staré informácie už nemusia platiť", "Stránky bez dátumu sú zakázané", "Podľa dátumu sa pozná autor", "Dátum nie je dôležitý"], a: 0, sol: "informácie zastarávajú" }],
+    memo: ["Dôveryhodný zdroj: <b>autor, dátum, zdroje</b>, vecný text, známa stránka.", "Informáciu over aspoň v <b>dvoch</b> zdrojoch."], vedel: "Slovo hoax znamená podvod alebo poplašnú správu. Šíri sa najmä preto, že ľudia ho preposielajú bez overenia." });
+
+  const VETY = [["v1", "Netopiere sú jediné cicavce, ktoré naozaj lietajú."], ["v2", "Môj sused má modré auto."], ["v3", "Netopiere sa v tme orientujú pomocou ozveny (echolokácie)."], ["v4", "Zimu prespia v jaskyniach alebo na povalách."], ["v5", "Najlepšia pizza je s ananásom."], ["v6", "Na Slovensku žije asi 28 druhov netopierov."]];
+  add("poznamky", { name: "Výpisky k referátu", ic: "🗒️",
+    intro: "Píšeš referát <b>Netopiere</b>. Z textu vyber iba vety, ktoré sa týkajú témy a obsahujú <b>fakty</b>. Názory a nesúvisiace vety vynechaj. Najviac 4 vety.",
+    c: [{ k: "v", t: "multi", l: "Do výpiskov:", o: VETY, max: 4 }],
+    f(s) { const good = ["v1", "v3", "v4", "v6"], n = s.v.filter(x => has(good, x)).length, bad = s.v.length - n;
+      return { html: `<div class="sx-note-card">📝 <b>Netopiere</b><ul>${s.v.map(x => `<li>${VETY.find(y => y[0] === x)[1]}</li>`).join("") || "<li><i>prázdne</i></li>"}</ul></div>`, reads: [["k téme", n], ["nesúvisiace / názor", bad, 0, bad]], v: { n, bad } }; },
+    d: s => `${s.n} faktov k téme, ${s.bad} navyše`,
+    g: [{ k: "snap", t: "Vyber <b>všetky 4</b> fakty o netopieroch a nič iné.", ok: s => s.n === 4 && s.bad === 0, sol: "lietajúce cicavce, echolokácia, zimný spánok, 28 druhov" },
+        { k: "pick", t: "Ktorá veta je <b>názor</b>, nie fakt?", o: ["Najlepšia pizza je s ananásom.", "Na Slovensku žije asi 28 druhov netopierov.", "Netopiere sa orientujú ozvenou.", "Netopiere zimu prespia."], a: 0, sol: "„najlepšia“ je názor" },
+        { k: "pick", t: "Prečo píšeme výpisky <b>vlastnými slovami</b>?", o: ["Aby to nebol plagiát a lepšie si to pamätáme", "Aby bol referát dlhší", "Lebo kopírovanie nefunguje", "Aby sme nemuseli uviesť zdroj"], a: 0, sol: "vlastné slová + uvedený zdroj" }],
+    memo: ["Do výpiskov patria <b>fakty k téme</b>, nie názory.", "Píš <b>vlastnými slovami</b> a uveď zdroj."], vedel: "Netopiere dokážu za noc zjesť až tretinu svojej hmotnosti v hmyze." });
+
+  /* ================= PRIMA 4.1 – netiketa ================= */
+  add("tonspravy", { name: "Laboratórium tónu správy", ic: "🧪",
+    intro: "Poskladaj správu spolužiakovi, ktorý ti nevrátil zošit. Sleduj, ako ju <b>pochopí</b>. Na internete nevidno tvár, preto rovnaké slová môžu vyznieť inak.",
+    c: [{ k: "zac", t: "one", l: "Začiatok:", o: [["ahoj", "Ahoj Tomáš,"], ["hej", "HEJ TY!!!"], ["nic", "(nič)"]] }, { k: "jadro", t: "one", l: "Prosba:", o: [["prosim", "vrátiš mi prosím zošit?"], ["kde", "kde mám zošit???"], ["zlodej", "si zlodej, vráť mi to"]] },
+        { k: "emo", t: "one", l: "Emotikon:", o: [["", "žiadny"], ["smaj", "🙂"], ["zur", "😡"]] }, { k: "kon", t: "one", l: "Koniec:", o: [["vdaka", "Ďakujem!"], ["inak", "Inak uvidíš."], ["", "(nič)"]] }],
+    f(s) { let p = 50; p += { ahoj: 15, hej: -25, nic: 0 }[s.zac] + { prosim: 20, kde: -10, zlodej: -40 }[s.jadro] + { "": 0, smaj: 10, zur: -20 }[s.emo] + { vdaka: 15, inak: -35, "": 0 }[s.kon];
+      p = Math.max(0, Math.min(100, p)); const txt = `${{ ahoj: "Ahoj Tomáš,", hej: "HEJ TY!!!", nic: "" }[s.zac]} ${{ prosim: "vrátiš mi prosím zošit?", kde: "kde mám zošit???", zlodej: "si zlodej, vráť mi to" }[s.jadro]} ${{ "": "", smaj: "🙂", zur: "😡" }[s.emo]} ${{ vdaka: "Ďakujem!", inak: "Inak uvidíš.", "": "" }[s.kon]}`;
+      return { html: `<div class="sx-bubble">${esc(txt.trim())}</div>` + meter("Ako to Tomáš pochopí (priateľsky)", p), out: [p >= 80 ? "ok" : p >= 50 ? "warn" : "bad", p >= 80 ? "😊 Tomáš: Jasné, prepáč, zajtra ti ho prinesiem!" : p >= 50 ? "😐 Tomáš: Hm, ok…" : "😠 Tomáš: Čo na mňa kričíš? Nič ti nevrátim!"], v: { p } }; },
+    d: s => `priateľskosť ${s.p} %`,
+    g: [{ k: "snap", t: "Poskladaj správu, ktorú Tomáš pochopí <b>úplne priateľsky</b> (100 %).", ok: s => s.p === 100, sol: "Ahoj Tomáš, vrátiš mi prosím zošit? 🙂 Ďakujem!" },
+        { k: "snap", t: "Poskladaj správu, ktorá sa skončí <b>hádkou</b> (do 20 %).", ok: s => s.p <= 20, sol: "napr. HEJ TY!!! si zlodej… 😡 Inak uvidíš." },
+        { k: "pick", t: "Čo znamená písať <b>VEĽKÝMI PÍSMENAMI</b>?", o: ["Že kričíš", "Že si slušný", "Že je to dôležité a milé", "Nič"], a: 0, sol: "krik" }],
+    memo: ["Na internete nevidno tvár – píš <b>slušne</b> a jasne.", "Veľké písmená = <b>krik</b>. Emotikon pomôže ukázať náladu."], vedel: "Prvý emotikon :-) navrhol Scott Fahlman v roku 1982, aby sa vtipy dali odlíšiť od vážnych správ." });
+
+  const KOM = [["k1", "Super video, vďaka! 👍"], ["k2", "Si trápny, zmizni z internetu"], ["k3", "Mne sa viac páčil tvoj minulý diel, ale aj tento je fajn"], ["k4", "Všetci dajte dislike, nech má zlý deň 😈"]];
+  add("semafor", { name: "Semafor komentárov", ic: "🚦",
+    intro: "Pod videom spolužiačky sa objavili komentáre. Každému daj farbu semafora: <b>zelená</b> = v poriadku, <b>oranžová</b> = kritika, ale slušná, <b>červená</b> = porušuje netiketu, treba nahlásiť.",
+    c: [{ k: "m", t: "each", l: "Komentáre:", i: KOM, o: [["g", "🟢"], ["o", "🟠"], ["r", "🔴"]] }],
+    f(s) { const A = { k1: "g", k2: "r", k3: "o", k4: "r" }, n = KOM.filter(([k]) => s.m[k] === A[k]).length, done = Object.keys(s.m).length;
+      return { html: meter("Správne zaradené", n / 4 * 100), out: done < 4 ? ["", "Ohodnoť všetky komentáre."] : n === 4 ? ["ok", "✅ Presne tak. Červené komentáre nahlás a nereaguj na ne."] : ["warn", "⚠️ Slušná kritika je v poriadku, urážky a navádzanie nie."], v: { n } }; },
+    d: s => `správne ${s.n} zo 4`,
+    g: [{ k: "snap", t: "Zaraď <b>všetky 4</b> komentáre správne.", ok: s => s.n === 4, sol: "vďaka 🟢, trápny 🔴, minulý diel 🟠, dislike 🔴" },
+        { k: "pick", t: "Čo urobíš s komentárom, ktorý niekoho <b>uráža</b>?", o: ["Nahlásim ho a neodpovedám", "Odpoviem ešte horšie", "Dám mu like", "Pošlem ho ďalej"], a: 0, sol: "nahlásiť, nekŕmiť trolla" },
+        { k: "pick", t: "Je slušná <b>kritika</b> v poriadku?", o: ["Áno, ak je vecná a neuráža", "Nie, vždy treba len chváliť", "Áno, aj keď uráža", "Kritika je zakázaná"], a: 0, sol: "vecná kritika je OK" }],
+    memo: ["Slušná <b>kritika</b> je v poriadku, <b>urážky</b> nie.", "Urážlivé komentáre <b>nahlás</b> a nereaguj na ne."], vedel: "Človeku, ktorý zámerne provokuje v diskusiách, sa hovorí troll. Najlepšie je ho ignorovať." });
+
+  /* ================= PRIMA 4.2 – porušenia netikety ================= */
+  add("retaz", { name: "Reťazová správa", ic: "⛓️",
+    intro: "Dostal si správu: <i>„Pošli to 5 ľuďom, inak budeš mať 7 rokov smolu!“</i> Nastav, komu ju každý pošle, a sleduj, ako rýchlo sa šíri. Reťazové správy zahlcujú siete a strašia ľudí.",
+    c: [{ k: "n", t: "num", l: "Každý pošle ďalej:", min: 0, max: 10, def: 5, u: "ľuďom" }, { k: "k", t: "num", l: "Počet kôl:", min: 1, max: 6, def: 3, u: "kôl" }],
+    f(s) { let tot = 1, cur = 1, L = []; for (let i = 0; i < s.k; i++) { cur *= s.n; tot += cur; L.push(cur); }
+      return { html: `<div class="sx-chain">${["🧒"].concat(L.map(x => x > 0 ? "👥 " + nf(x) : "—")).map((x, i) => `<span>${i ? "kolo " + i + ": " : "ty: "}<b>${x}</b></span>`).join("<span class='sx-arr'>→</span>")}</div>`, reads: [["správu dostalo spolu", nf(tot), 1, tot > 1000]], v: { tot } }; },
+    d: s => `${s.n} ľuďom, ${s.k} kôl → ${nf(s.tot)} ľudí`,
+    g: [{ k: "snap", t: "Nastav, koľko ľudí dostane správu, ak ju každý pošle <b>5 ľuďom</b> v <b>4 kolách</b>.", ok: s => s.n === 5 && s.k === 4, sol: "1 + 5 + 25 + 125 + 625 = 781" },
+        { k: "snap", t: "Nastav, čo urobíš ty: aby sa reťaz <b>zastavila hneď</b>.", ok: s => s.n === 0, sol: "neposlať nikomu (0)" },
+        { k: "pick", t: "Čo urobíš s reťazovou správou?", o: ["Zmažem ju a nikomu ju nepošlem", "Pošlem ju 5 ľuďom, pre istotu", "Pošlem ju celej triede", "Odpoviem odosielateľovi nadávkou"], a: 0, sol: "zmazať – smola nehrozí" }],
+    memo: ["Reťazové správy <b>nepreposielaj</b> – šíria strach a zahlcujú siete."], vedel: "Reťazové listy existovali už pred internetom – chodili poštou a tiež strašili smolou." });
+
+  add("svedok", { name: "Keď si svedkom kyberšikany", ic: "🧑‍🤝‍🧑",
+    intro: "V triednej skupine sa niekto posmieva Petrovi. Vyber, čo urobíš, a sleduj, ako sa Peter cíti a čo sa stane so šikanou.",
+    c: [{ k: "a", t: "multi", l: "Urobím:", o: [["lol", "😂 pridám smajlíka"], ["ign", "🙈 nič, nie je to moja vec"], ["peter", "💬 napíšem Petrovi, že je s ním"], ["foto", "📸 urobím snímku obrazovky"], ["dosp", "🧑‍🏫 poviem dospelému"], ["nahl", "🚩 nahlásim správu"]] }],
+    f(s) { let p = 30, sik = 70; if (has(s.a, "lol")) { p -= 25; sik += 25; } if (has(s.a, "peter")) p += 30; if (has(s.a, "dosp")) { sik -= 40; p += 15; } if (has(s.a, "nahl")) sik -= 20; if (has(s.a, "foto") && has(s.a, "dosp")) sik -= 15; if (has(s.a, "ign")) sik += 5;
+      return { html: meter("Peter sa cíti dobre", p) + meter("Šikana pokračuje", sik, 1), v: { p: Math.max(0, Math.min(100, p)), sik: Math.max(0, Math.min(100, sik)) } }; },
+    d: s => `Peter ${s.p} %, šikana ${s.sik} %`,
+    g: [{ k: "snap", t: "Vyber kroky, po ktorých šikana <b>úplne skončí</b> (0 %) a Peter sa cíti <b>dobre</b>.", ok: s => s.sik === 0 && s.p >= 70, sol: "napíš Petrovi, urob snímku, povedz dospelému, nahlás" },
+        { k: "pick", t: "Prečo je dôležitá <b>snímka obrazovky</b>?", o: ["Je to dôkaz, aj keď správu niekto zmaže", "Aby som ju poslal ďalej", "Aby sa Peter zasmial", "Nie je dôležitá"], a: 0, sol: "dôkaz pre dospelého" },
+        { k: "pick", t: "Kto pomáha šikane, aj keď sám nič zlé nenapísal?", o: ["Ten, kto pridá smajlíka 😂", "Ten, kto to povie dospelému", "Ten, kto Petra podporí", "Ten, kto správu nahlási"], a: 0, sol: "smiech podporuje agresora" }],
+    memo: ["Svedok kyberšikany: <b>podpor</b> obeť, urob <b>snímku</b>, povedz <b>dospelému</b>, <b>nahlás</b>."], vedel: "Linka detskej istoty má číslo 116 111 a pomáha aj pri kyberšikane." });
+
+  /* ================= PRIMA 5.1 – školský portál ================= */
+  const MENU = { "O škole": ["História", "Kontakty"], "Pre žiakov": ["Rozvrh", "Suplovanie", "Jedálny lístok"], "Aktuality": ["Novinky", "Fotogaléria"] };
+  add("portal", { name: "Navigácia po školskom portáli", ic: "🏫",
+    intro: "Školská stránka má <b>menu</b> a v ňom <b>podmenu</b>. Kliknutím vyber položku menu a potom podmenu. Snaž sa nájsť informáciu na čo najmenej klikov.",
+    c: [{ k: "path", t: "seq", l: "Tvoje kliky:", o: Object.keys(MENU).map(k => [k, "📁 " + k]).concat(Object.values(MENU).flat().map(x => [x, "📄 " + x])), rep: 1, max: 8 }],
+    f(s) { let open = null, page = "Domov", err = 0; s.path.forEach(x => { if (MENU[x]) open = x; else if (open && MENU[open].includes(x)) page = x; else err++; });
+      return { html: `<div class="sx-site"><div class="nav">${Object.keys(MENU).map(k => `<span class="${open === k ? "on" : ""}">${k}</span>`).join("")}</div>${open ? `<div class="sub">${MENU[open].map(x => `<span class="${page === x ? "on" : ""}">${x}</span>`).join("")}</div>` : ""}<div class="body">📄 <b>${page}</b></div></div>`,
+        reads: [["klikov", s.path.length], ["nefunkčné kliky", err, 0, err]], out: err ? ["warn", "⚠️ Podmenu sa dá otvoriť, až keď je vybraná správna položka menu."] : null, v: { page, n: s.path.length, err } }; },
+    d: s => `${s.page} na ${s.n} klikov`,
+    g: [{ k: "snap", t: "Nájdi <b>suplovanie</b> na čo najmenej klikov.", ok: s => s.page === "Suplovanie" && s.n === 2, sol: "Pre žiakov → Suplovanie (2 kliky)" },
+        { k: "snap", t: "Nájdi <b>kontakty</b> na školu.", ok: s => s.page === "Kontakty" && s.err === 0, sol: "O škole → Kontakty" },
+        { k: "pick", t: "Kde budeš hľadať <b>fotky z výletu</b>?", o: ["Aktuality → Fotogaléria", "Pre žiakov → Rozvrh", "O škole → História", "Pre žiakov → Jedálny lístok"], a: 0, sol: "Aktuality → Fotogaléria" }],
+    memo: ["Stránka má <b>menu</b> a <b>podmenu</b> – informácie sú zoradené do skupín."], vedel: "Dobrá stránka má každú informáciu dosiahnuteľnú najviac na 3 kliky." });
+
+  const DNI = [["po", "Po"], ["ut", "Ut"], ["st", "St"], ["stv", "Št"], ["pi", "Pi"]];
+  add("obedy", { name: "Objednávanie obedov", ic: "🍽️",
+    intro: "Na školskom portáli si objednávaš obedy. Na konte máš <b>12 €</b>. Menu A stojí 2,20 €, menu B 2,50 €. Odhlásený obed nestojí nič. Objednaj obedy na celý týždeň.",
+    c: [{ k: "m", t: "each", l: "Týždeň:", i: DNI, o: [["A", "🍝 A"], ["B", "🥗 B"], ["x", "✖ odhlásený"]] }],
+    f(s) { const cost = DNI.reduce((a, [d]) => a + ({ A: 2.2, B: 2.5, x: 0 }[s.m[d]] || 0), 0), left = 12 - cost, done = Object.keys(s.m).length;
+      return { reads: [["objednané dni", DNI.filter(([d]) => s.m[d] && s.m[d] !== "x").length], ["cena", nf(cost, 2) + " €"], ["zostatok", nf(left, 2) + " €", 1, left < 0]], out: left < 0 ? ["bad", "❌ Na konte nie je dosť peňazí."] : done < 5 ? ["", "Vyber ku každému dňu."] : ["ok", "✅ Objednávka je uložená."], v: { cost: Math.round(cost * 100) / 100, left: Math.round(left * 100) / 100, done, nA: DNI.filter(([d]) => s.m[d] === "A").length, nB: DNI.filter(([d]) => s.m[d] === "B").length } }; },
+    d: s => `${s.nA}× A, ${s.nB}× B, zostatok ${nf(s.left, 2)} €`,
+    g: [{ k: "snap", t: "Objednaj obed na <b>všetkých 5 dní</b> tak, aby ti stačili peniaze, a čo najviac dní maj menu <b>B</b>.", ok: s => s.done === 5 && s.nA + s.nB === 5 && s.left >= 0 && s.nB === 3, sol: "3× B + 2× A = 11,90 € (4× B by stálo 12,20 €)" },
+        { k: "snap", t: "V piatok ideš na výlet – piatok <b>odhlás</b>, ostatné dni objednaj menu A.", ok: s => s.done === 5 && s.nA === 4 && s.nB === 0, sol: "Po – Št A, Pi odhlásený (8,80 €)" },
+        { k: "pick", t: "Prečo je dobré obed <b>odhlásiť</b>, keď chýbaš?", o: ["Nezaplatíš ho a jedlo sa nevyhodí", "Inak ťa vylúčia zo školy", "Lebo menu B je lepšie", "Nie je to potrebné"], a: 0, sol: "šetrí peniaze aj jedlo" }],
+    memo: ["Na portáli školy sa dá prihlásiť a <b>odhlásiť</b> obed, pozrieť rozvrh a suplovanie."], vedel: "Na Slovensku sa ročne vyhodia tony nevydaných školských obedov – odhlásenie pomáha." });
+
+  /* ================= PRIMA 5.2 – vzdelávacie stránky ================= */
+  add("vhodnost", { name: "Je stránka vhodná na učenie?", ic: "🔎",
+    intro: "Našiel si stránku s cvičeniami z matematiky. Nastav, aká je, a sleduj, či je vhodná na učenie pre deti.",
+    c: [{ k: "rek", t: "one", l: "Reklamy:", o: [["malo", "málo"], ["vela", "veľa, blikajú"]] }, { k: "vek", t: "one", l: "Pre koho:", o: [["deti", "pre deti 10 – 14 r."], ["vsetci", "pre dospelých"]] },
+        { k: "reg", t: "one", l: "Registrácia chce:", o: [["prez", "len prezývku"], ["vsetko", "adresu a telefón"]] }, { k: "aut", t: "one", l: "Autor:", o: [["skola", "učitelia / škola"], ["nezn", "neznámy"]] }, { k: "plat", t: "one", l: "Platby:", o: [["free", "zadarmo"], ["sms", "platená SMS za každé cvičenie"]] }],
+    f(s) { let p = 0; p += s.rek === "malo" ? 20 : 0; p += s.vek === "deti" ? 20 : 0; p += s.reg === "prez" ? 20 : 0; p += s.aut === "skola" ? 20 : 0; p += s.plat === "free" ? 20 : 0;
+      return { html: meter("Vhodnosť", p), out: [p === 100 ? "ok" : p >= 60 ? "warn" : "bad", p === 100 ? "✅ Výborná stránka na učenie." : p >= 60 ? "⚠️ Použi ju opatrne alebo sa poraď s rodičom." : "❌ Táto stránka nie je vhodná."], v: { p } }; },
+    d: s => `vhodnosť ${s.p} %`,
+    g: [{ k: "snap", t: "Nastav stránku, ktorá je na učenie <b>úplne vhodná</b>.", ok: s => s.p === 100, sol: "málo reklám, pre deti, len prezývka, učitelia, zadarmo" },
+        { k: "snap", t: "Nastav stránku, ktorá je vhodná, ale <b>chce adresu a telefón</b> – vhodnosť klesne.", ok: s => s.reg === "vsetko" && s.p === 80, sol: "všetko dobré okrem registrácie" },
+        { k: "pick", t: "Čo urobíš, keď stránka chce za cvičenie <b>platenú SMS</b>?", o: ["Neplatím a poradím sa s rodičom", "Pošlem SMS z maminho mobilu", "Pošlem SMS, je to lacné", "Pošlem SMS kamarátovi"], a: 0, sol: "neplatiť bez rodiča" }],
+    memo: ["Vhodná stránka: <b>pre deti</b>, málo reklám, známy autor, zadarmo, nežiada osobné údaje."], vedel: "Veľa dobrých vzdelávacích stránok robia priamo učitelia alebo ministerstvo školstva." });
+
+  add("ucenie", { name: "Plán učenia a krivka zabúdania", ic: "🧠",
+    intro: "Mozog zabúda. Ak si učivo <b>zopakuješ</b>, zabúdaš pomalšie. Nastav, kedy si slovíčka zopakuješ, a sleduj, koľko si budeš pamätať o týždeň.",
+    c: [{ k: "r", t: "multi", l: "Zopakujem:", o: [["1", "o 1 deň"], ["3", "o 3 dni"], ["6", "o 6 dní"]] }, { k: "p", t: "one", l: "Pri učení:", o: [["mob", "📱 mobil vedľa, notifikácie"], ["tich", "🔕 v tichu, 25 min + prestávka"]] }],
+    f(s) { const W = 440, H = 150, pts = []; let mem = s.p === "tich" ? 100 : 80, last = 0, k = .55; for (let d = 0; d <= 7; d += .1) { const day = Math.round(d * 10) / 10; if (s.r.some(x => +x === day)) { mem = 100; last = day; k *= .5; } pts.push([d, mem * Math.exp(-k * (d - last))]); }
+      const end = Math.round(pts[pts.length - 1][1]); return { html: `<svg viewBox="0 0 ${W} ${H}" class="sx-svg"><line x1="30" y1="10" x2="30" y2="130" stroke="#9AA6B8"/><line x1="30" y1="130" x2="430" y2="130" stroke="#9AA6B8"/>${[0, 1, 2, 3, 4, 5, 6, 7].map(d => `<text x="${30 + d * 57}" y="145" font-size="11" text-anchor="middle">${d}. deň</text>`).join("")}<polyline fill="none" stroke="#2F5BEA" stroke-width="3" points="${pts.map(([d, m]) => `${30 + d * 57},${130 - m * 1.15}`).join(" ")}"/></svg>`, reads: [["pamätáš si po týždni", end + " %", 1, end < 50]], v: { end } }; },
+    d: s => `opakovanie ${s.r.join(", ") || "žiadne"}, po týždni ${s.end} %`,
+    g: [{ k: "snap", t: "Nastav učenie tak, aby si si po týždni pamätal <b>aspoň 80 %</b>.", ok: s => s.end >= 80, sol: "v tichu + opakovanie o 1, 3 aj 6 dní" },
+        { k: "snap", t: "Nastav, čo sa stane bez opakovania a s mobilom vedľa – po týždni <b>menej ako 5 %</b>.", ok: s => s.end < 5, sol: "žiadne opakovanie, mobil s notifikáciami" },
+        { k: "pick", t: "Čo najviac pomôže zapamätať si učivo?", o: ["Opakovať ho po niekoľkých dňoch", "Naučiť sa všetko naraz v noci pred písomkou", "Učiť sa pri pozeraní videí", "Neopakovať, aby sme sa nenudili"], a: 0, sol: "opakovanie s odstupom" }],
+    memo: ["<b>Opakovanie</b> s odstupom (1, 3, 6 dní) spomaľuje zabúdanie.", "Uč sa v <b>tichu</b>, s krátkymi prestávkami."], vedel: "Krivku zabúdania objavil Hermann Ebbinghaus už v roku 1885. Učil sa nezmyselné slabiky a meral, koľko si pamätá." });
+
+  /* ================= PRIMA 5.3 – hry ================= */
+  add("hernycas", { name: "Môj deň s hrami", ic: "⏰",
+    intro: "Rozvrhni si popoludnie a večer: hranie, úlohy, pohyb a spánok. Sleduj, ako sa budeš cítiť a ako dopadne škola. Deň má len 24 hodín!",
+    c: [{ k: "hra", t: "num", l: "Hranie hier:", min: 0, max: 8, def: 4, u: "h" }, { k: "du", t: "num", l: "Úlohy a učenie:", min: 0, max: 4, def: 1, u: "h" }, { k: "poh", t: "num", l: "Pohyb vonku:", min: 0, max: 4, def: 0, u: "h" }, { k: "spa", t: "num", l: "Spánok:", min: 5, max: 11, def: 7, u: "h" }],
+    f(s) { const tot = s.hra + s.du + s.poh + s.spa + 7 + 3; const en = Math.max(0, Math.min(100, s.spa * 11 - 10 + s.poh * 6 - Math.max(0, s.hra - 2) * 8)), sk = Math.max(0, Math.min(100, 20 + s.du * 25 + (s.spa >= 9 ? 15 : 0) - Math.max(0, s.hra - 2) * 6));
+      return { html: meter("Energia", en) + meter("Výsledky v škole", sk), reads: [["hodín spolu (aj škola 7 h, jedlo a hygiena 3 h)", tot, 0, tot > 24]], out: tot > 24 ? ["bad", "❌ Toľko hodín deň nemá!"] : null, v: { en, sk, tot } }; },
+    d: s => `hry ${s.hra} h, úlohy ${s.du} h, pohyb ${s.poh} h, spánok ${s.spa} h`,
+    g: [{ k: "snap", t: "Naplánuj deň s hraním <b>aspoň 1 hodinu</b>, aby energia aj škola boli <b>aspoň 80 %</b> a nepresiahol si 24 hodín.", ok: s => s.hra >= 1 && s.en >= 80 && s.sk >= 80 && s.tot <= 24, sol: "napr. hry 1 h, úlohy 2 h, pohyb 2 h, spánok 9 h" },
+        { k: "pick", t: "Koľko hodín spánku potrebuje dieťa v tvojom veku?", o: ["asi 9 – 11", "asi 5", "asi 6", "na tom nezáleží"], a: 0, sol: "9 – 11 hodín" },
+        { k: "pick", t: "Čo je dobré urobiť po hodine hrania?", o: ["Prestávka, pohyb, pozrieť do diaľky", "Hneď hrať ďalšiu hru", "Zjesť sladkosti pri počítači", "Nič"], a: 0, sol: "prestávka a pohyb" }],
+    memo: ["Hraj s mierou: <b>prestávky</b>, dosť <b>spánku</b> a <b>pohybu</b>."], vedel: "Svetová zdravotnícka organizácia uznala závislosť od hrania ako chorobu." });
+
+  add("nakupyhry", { name: "Nákupy v hre", ic: "💎",
+    intro: "Hra je zadarmo, ale predáva <b>drahokamy</b> a <b>truhlice s prekvapením</b>. Máš vreckové 10 €. Nastav nákupy a sleduj, koľko minieš a čo naozaj dostaneš.",
+    c: [{ k: "dk", t: "num", l: "Balíky drahokamov (2 €):", min: 0, max: 10, u: "×" }, { k: "tr", t: "num", l: "Truhlice (1 €, 5 % šanca na zlatý meč):", min: 0, max: 30, u: "×" }, { k: "rod", t: "one", l: "Nákup v hre:", o: [["volny", "bez obmedzenia"], ["heslo", "len s heslom rodiča"]] }],
+    f(s) { const spent = s.dk * 2 + s.tr, sw = Math.round((1 - Math.pow(.95, s.tr)) * 100); const blocked = s.rod === "heslo";
+      return { reads: [["minuté", blocked ? "0 € (zastavil rodič)" : spent + " €", 1, !blocked && spent > 10], ["šanca, že máš meč", sw + " %"]], out: blocked ? ["ok", "🔒 Každý nákup musí schváliť rodič."] : spent > 10 ? ["bad", `❌ Minul si ${spent} € – viac, ako máš vreckového.`] : null, v: { spent: blocked ? 0 : spent, sw, tr: s.tr, rod: s.rod } }; },
+    d: s => `minuté ${s.spent} €, šanca na meč ${s.sw} %`,
+    g: [{ k: "snap", t: "Kúp toľko truhlíc, aby bola šanca na meč <b>aspoň 50 %</b>. Koľko by to stálo?", ok: s => s.tr >= 14 && s.sw >= 50 && s.rod === "volny", sol: "14 truhlíc = 14 € a meč stále nie je istý" },
+        { k: "snap", t: "Nastav hru tak, aby si <b>nemohol minúť nič</b> bez rodičov.", ok: s => s.rod === "heslo", sol: "nákup len s heslom rodiča" },
+        { k: "pick", t: "Čo je <b>truhlica s prekvapením</b> (loot box)?", o: ["Platba za náhodnú vec, ktorú nemusíš dostať", "Darček zadarmo", "Uložená hra", "Vírus"], a: 0, sol: "platíš za náhodu – podobné hazardu" }],
+    memo: ["Hry „zadarmo“ zarábajú na <b>nákupoch v hre</b>.", "Nákupy v hre nastav len so <b>súhlasom rodiča</b>."], vedel: "V Belgicku sú truhlice s prekvapením v hrách zakázané – považujú ich za hazard." });
+
+  /* ================= PRIMA 5.4 – stránky pre deti ================= */
+  const SITES = [["s1", "🎨 Omaľovánky online"], ["s2", "🎰 Kasíno – vyhraj milión"], ["s3", "📚 Detská encyklopédia"], ["s4", "💬 Čet s cudzími ľuďmi"], ["s5", "▶️ Video pre deti"]];
+  add("rodic", { name: "Rodičovská kontrola", ic: "👨‍👩‍👧",
+    intro: "Pomôž rodičom nastaviť <b>rodičovskú kontrolu</b> pre mladšieho brata. Nastav filter a časový limit. Sleduj, ktoré stránky prejdú a ktoré sa zablokujú.",
+    c: [{ k: "fil", t: "one", l: "Filter obsahu:", o: [["vyp", "vypnutý"], ["deti", "pre deti"], ["prisny", "len schválené stránky"]] }, { k: "lim", t: "num", l: "Denný limit:", min: 0, max: 5, def: 2, u: "h" }],
+    f(s) { const ok = id => s.fil === "vyp" ? true : s.fil === "deti" ? !["s2", "s4"].includes(id) : ["s3"].includes(id);
+      return { html: cards(SITES.map(([id, t]) => ({ e: ok(id) ? "✅" : "⛔", t, c: ok(id) ? "ok" : "" }))), reads: [["denný limit", s.lim ? s.lim + " h" : "bez internetu"]], v: { pass: SITES.filter(([id]) => ok(id)).map(x => x[0]) } }; },
+    d: s => `prejde: ${s.pass.length} stránok, limit ${s.lim} h`,
+    g: [{ k: "snap", t: "Nastav filter, aby prešli <b>všetky detské</b> stránky, ale nie kasíno ani čet s cudzími, a limit <b>1 – 2 hodiny</b>.", ok: s => s.fil === "deti" && s.lim >= 1 && s.lim <= 2, sol: "filter pre deti, limit 1 – 2 h" },
+        { k: "pick", t: "Prečo je čet s cudzími ľuďmi pre deti nebezpečný?", o: ["Nevieš, kto je naozaj na druhej strane", "Je pomalý", "Nedajú sa písať emotikony", "Nie je nebezpečný"], a: 0, sol: "neznámy človek môže klamať" },
+        { k: "pick", t: "Čo urobí filter <b>len schválené stránky</b>?", o: ["Pustí iba stránky, ktoré rodič povolil", "Zablokuje celý internet", "Pustí všetko", "Vymaže históriu"], a: 0, sol: "zoznam povolených" }],
+    memo: ["<b>Rodičovská kontrola</b>: filter stránok, časový limit, schvaľovanie aplikácií."], vedel: "Rodičovská kontrola je zabudovaná vo Windows, v Androide aj v iPhone – netreba nič kupovať." });
+
+  add("vekhra", { name: "Vekové značky a nákupy", ic: "🔞",
+    intro: "Stránky a hry majú <b>vekové obmedzenia</b>. Nastav svoj vek a stránku, kam sa chceš registrovať, a sleduj, či smieš.",
+    c: [{ k: "vek", t: "num", l: "Môj vek:", min: 8, max: 18, def: 12, u: "rokov" }, { k: "st", t: "one", l: "Stránka / hra:", o: [["tt", "sociálna sieť (od 13)"], ["pegi12", "hra PEGI 12"], ["pegi18", "hra PEGI 18"], ["shop", "e-shop – platba kartou"]] }],
+    f(s) { const lim = { tt: 13, pegi12: 12, pegi18: 18, shop: 18 }[s.st], ok = s.vek >= lim;
+      return { reads: [["vekový limit", lim + "+"]], out: ok ? ["ok", "✅ Smieš."] : ["bad", `⛔ Ešte nie – limit je ${lim} rokov.${s.st === "shop" ? " Nakupovať môžeš s rodičom." : ""}`], v: { ok, lim } }; },
+    d: s => `${s.vek} r., ${s.st} → ${s.ok ? "smie" : "nesmie"}`,
+    g: [{ k: "snap", t: "Nastav <b>najnižší</b> vek, v ktorom sa smieš registrovať na sociálnej sieti.", ok: s => s.st === "tt" && s.vek === 13, sol: "13 rokov" },
+        { k: "snap", t: "Nastav svoj skutočný vek (12) a hru, ktorú <b>ešte nesmieš</b> hrať.", ok: s => s.vek === 12 && s.st === "pegi18", sol: "PEGI 18" },
+        { k: "pick", t: "Čo znamená značka <b>PEGI 12</b>?", o: ["Hra je vhodná od 12 rokov", "Hra má 12 úrovní", "Hra stojí 12 €", "Hra je pre 12 hráčov"], a: 0, sol: "vek od 12 rokov" }],
+    memo: ["<b>PEGI</b> označuje vek, od ktorého je hra vhodná.", "Sociálne siete väčšinou od <b>13 rokov</b>."], vedel: "Na obale hry PEGI okrem veku ukazuje aj obrázky: pavúk = strach, päsť = násilie." });
+
+  /* ================= PRIMA 5.5 – bezpecnenainternete ================= */
+  add("cudzinec", { name: "Čet s neznámym", ic: "🕵️‍♂️",
+    intro: "V hre ti napísal neznámy „Lukáš, 12 rokov“. Vyber, čo mu odpovieš. Teplomer ukazuje, koľko si o sebe prezradil.",
+    c: [{ k: "a", t: "multi", l: "Odpoviem mu:", o: [["hra", "🎮 ktorá úroveň ťa baví"], ["skola", "🏫 do ktorej školy chodím"], ["foto", "📸 pošlem fotku"], ["stret", "📍 stretneme sa v parku"], ["nie", "🚫 nič, zablokujem ho"], ["rod", "👨‍👩‍👧 poviem to rodičom"]] }],
+    f(s) { let r = 0; r += has(s.a, "skola") ? 30 : 0; r += has(s.a, "foto") ? 30 : 0; r += has(s.a, "stret") ? 40 : 0; if (has(s.a, "rod")) r = Math.max(0, r - 20);
+      return { html: meter("Nebezpečenstvo", r, 1), out: [r === 0 ? "ok" : r < 40 ? "warn" : "bad", r === 0 ? "✅ Bezpečné. O hre sa baviť môžeš, osobné veci nie." : "⚠️ Neznámy človek nemusí byť tým, za koho sa vydáva."], v: { r } }; },
+    d: s => `nebezpečenstvo ${s.r} %`,
+    g: [{ k: "snap", t: "Odpovedz tak, aby si sa mohol baviť o hre, ale nebezpečenstvo bolo <b>0 %</b>.", ok: s => s.r === 0 && has(s.a, "hra"), sol: "len o hre (prípadne aj povedať rodičom)" },
+        { k: "snap", t: "Lukáš ťa volá na stretnutie. Urob to, čo je správne.", ok: s => !has(s.a, "stret") && has(s.a, "rod") && has(s.a, "nie"), sol: "zablokovať a povedať rodičom" },
+        { k: "pick", t: "Prečo sa nestretávať s kamarátom z internetu bez rodičov?", o: ["Môže to byť úplne iný človek, ako tvrdí", "Lebo je to drahé", "Lebo by sa urazil", "Netreba sa báť"], a: 0, sol: "identitu na internete nevidno" }],
+    memo: ["Neznámym <b>neprezrádzaj</b> školu, adresu ani fotky.", "Na stretnutie s internetovým známym nikdy <b>bez rodiča</b>."], vedel: "Na stránke bezpecnenainternete.sk sa dá nahlásiť nezákonný obsah a nájsť rady pre deti aj rodičov." });
+
+  add("nahlasenie", { name: "Postup pri kyberšikane", ic: "🆘",
+    intro: "Niekto ti posiela urážlivé správy. Zoraď kroky v správnom poradí. Ak niečo urobíš skôr, než treba, môžeš prísť o dôkaz.",
+    c: [{ k: "s", t: "seq", l: "Moje kroky:", o: [["neodp", "🤐 neodpovedám"], ["foto", "📸 snímka obrazovky"], ["blok", "🚫 zablokujem"], ["dosp", "🧑‍🏫 poviem dospelému"], ["zmaz", "🗑 zmažem správy"]] }],
+    f(s) { const i = x => s.s.indexOf(x); const proof = i("foto") >= 0 && (i("zmaz") < 0 || i("foto") < i("zmaz")) && (i("blok") < 0 || i("foto") < i("blok"));
+      const ok = s.s.length >= 4 && i("neodp") === 0 && proof && i("dosp") >= 0 && i("zmaz") < 0;
+      return { html: cards([{ e: i("neodp") === 0 ? "✅" : "⬜", t: "neodpovedal som hneď" }, { e: proof ? "✅" : "❌", t: "mám dôkaz" }, { e: i("dosp") >= 0 ? "✅" : "⬜", t: "vie o tom dospelý" }, { e: i("zmaz") >= 0 ? "⚠️" : "✅", t: "správy nezmazané" }]), out: ok ? ["ok", "✅ Výborný postup – dospelý môže s dôkazom pomôcť."] : null, v: { ok, proof } }; },
+    d: s => s.s.join(" → ") || "nič",
+    g: [{ k: "snap", t: "Zoraď kroky správne: neodpovedať, <b>uložiť dôkaz</b>, zablokovať a povedať dospelému – bez mazania.", ok: s => s.ok, sol: "neodpovedám → snímka → zablokujem → poviem dospelému" },
+        { k: "snap", t: "Ukáž chybu: <b>zablokuj</b> skôr, ako uložíš dôkaz.", ok: s => !s.proof && s.s.includes("blok"), sol: "zablokovať bez snímky (alebo pred ňou)" },
+        { k: "pick", t: "Prečo neodpovedať útočníkovi?", o: ["Odpoveď ho povzbudí pokračovať", "Lebo je to drahé", "Lebo by sa nahneval", "Odpovedať treba vždy"], a: 0, sol: "útočník chce reakciu" }],
+    memo: ["Pri kyberšikane: <b>neodpovedaj, ulož dôkaz, zablokuj, povedz dospelému</b>."], vedel: "Aj zmazaná správa sa dá niekedy obnoviť, ale snímka obrazovky je najistejší dôkaz." });
+
+  /* ================= PRIMA 6.1 – konštrukcia PC ================= */
+  const DEV = [["kl", "⌨️ klávesnica"], ["mys", "🖱️ myš"], ["mon", "🖥️ monitor"], ["tl", "🖨️ tlačiareň"], ["cpu", "🧠 procesor"], ["rep", "🔊 reproduktory"], ["mik", "🎤 mikrofón"], ["sken", "📠 skener"]];
+  add("vstupvystup", { name: "Vstup – spracovanie – výstup", ic: "🔁",
+    intro: "Počítač pracuje vždy rovnako: <b>vstup</b> (údaje dnu) → <b>spracovanie</b> → <b>výstup</b> (výsledok von). Vyber úlohu a k nej zariadenia, ktoré budeš potrebovať.",
+    c: [{ k: "u", t: "one", l: "Úloha:", o: [["foto", "📷 vytlačiť naskenovanú fotku"], ["hovor", "📞 videohovor s babkou"], ["text", "📝 napísať a vytlačiť sloh"]] }, { k: "d", t: "multi", l: "Zariadenia:", o: DEV }],
+    f(s) { const need = { foto: ["sken", "cpu", "tl"], hovor: ["mik", "cpu", "rep", "mon"], text: ["kl", "cpu", "tl", "mon"] }[s.u], miss = need.filter(x => !has(s.d, x)), extra = s.d.filter(x => !has(need, x));
+      const kind = x => ["kl", "mys", "mik", "sken"].includes(x) ? "vstup" : x === "cpu" ? "spracovanie" : "výstup";
+      return { html: `<div class="sx-ipo">${["vstup", "spracovanie", "výstup"].map(k => `<div><b>${k.toUpperCase()}</b>${s.d.filter(x => kind(x) === k).map(x => DEV.find(y => y[0] === x)[1]).join("<br>") || "—"}</div>`).join("<span class='sx-arr'>➜</span>")}</div>`, out: miss.length ? ["bad", "❌ Chýba: " + miss.map(x => DEV.find(y => y[0] === x)[1]).join(", ")] : ["ok", "✅ Úloha sa dá splniť." + (extra.length ? " (Niečo máš navyše.)" : "")], v: { ok: !miss.length, exact: !miss.length && !extra.length } }; },
+    d: s => `${s.u}: ${s.d.length} zariadení, ${s.exact ? "presne" : s.ok ? "funguje, niečo navyše" : "chýba niečo"}`,
+    g: [{ k: "snap", t: "Pre úlohu <b>videohovor s babkou</b> vyber presne potrebné zariadenia (nič navyše).", ok: s => s.u === "hovor" && s.exact, sol: "mikrofón, procesor, reproduktory, monitor (kameru tu nemáme)" },
+        { k: "snap", t: "Pre úlohu <b>vytlačiť naskenovanú fotku</b> vyber presne potrebné zariadenia.", ok: s => s.u === "foto" && s.exact, sol: "skener → procesor → tlačiareň" },
+        { k: "pick", t: "Ktoré zariadenie je <b>vstupné</b>?", o: ["mikrofón", "reproduktory", "tlačiareň", "monitor"], a: 0, sol: "mikrofón – zvuk ide do počítača" }],
+    memo: ["<b>Vstup</b>: klávesnica, myš, mikrofón, skener. <b>Výstup</b>: monitor, tlačiareň, reproduktory.", "<b>Procesor</b> údaje spracúva."], vedel: "Dotyková obrazovka je naraz vstupné aj výstupné zariadenie." });
+
+  add("rychlost", { name: "Prečo je počítač pomalý?", ic: "🐢",
+    intro: "Rýchlosť počítača závisí od <b>procesora</b>, <b>operačnej pamäte RAM</b> a <b>disku</b>. Nastav parametre a sleduj, ako dlho trvá spustenie hry.",
+    c: [{ k: "cpu", t: "one", l: "Procesor:", o: [["2", "2 jadrá, 1,6 GHz"], ["4", "4 jadrá, 3,0 GHz"], ["8", "8 jadier, 4,2 GHz"]] }, { k: "ram", t: "one", l: "RAM:", o: [["4", "4 GB"], ["8", "8 GB"], ["16", "16 GB"]] }, { k: "disk", t: "one", l: "Disk:", o: [["hdd", "HDD (s platňami)"], ["ssd", "SSD (bez pohyblivých častí)"]] }],
+    f(s) { const t = Math.round((s.disk === "hdd" ? 40 : 10) * (s.ram === "4" ? 2 : s.ram === "8" ? 1.2 : 1) * ({ 2: 1.8, 4: 1.1, 8: .8 }[s.cpu]));
+      return { html: `<div class="sx-load"><i style="width:${Math.min(100, t)}%"></i></div>`, reads: [["spustenie hry", t + " s", 1, t > 40]], v: { t } }; },
+    d: s => `CPU ${s.cpu} jadrá, RAM ${s.ram} GB, ${s.disk.toUpperCase()} → ${s.t} s`,
+    g: [{ k: "snap", t: "Nastav počítač, ktorý spustí hru <b>najrýchlejšie</b>.", ok: s => s.cpu === "8" && s.ram === "16" && s.disk === "ssd", sol: "8 jadier, 16 GB, SSD" },
+        { k: "snap", t: "Máš najslabší procesor a 4 GB RAM. Zmeň <b>jedinú</b> vec tak, aby sa čas skrátil najviac.", ok: s => s.cpu === "2" && s.ram === "4" && s.disk === "ssd", sol: "SSD disk – najväčšie zrýchlenie" },
+        { k: "pick", t: "Čo je <b>RAM</b>?", o: ["Operačná pamäť, do ktorej sa načítavajú spustené programy", "Disk na fotky", "Procesor", "Grafická karta"], a: 0, sol: "operačná pamäť" }],
+    memo: ["Rýchlosť určuje <b>procesor</b>, <b>RAM</b> aj <b>disk</b>.", "<b>SSD</b> je oveľa rýchlejší ako HDD."], vedel: "Výmena starého HDD za SSD je najlacnejší spôsob, ako zrýchliť starší počítač." });
+
+  /* ================= PRIMA 6.2 – modulárna architektúra ================= */
+  add("upgrade", { name: "Vylepši počítač za vreckové", ic: "🛠️",
+    intro: "Počítač je <b>modulárny</b> – jednotlivé časti (moduly) sa dajú vymeniť. Máš <b>150 €</b>. Vyber, čo vymeníš, a sleduj, o koľko sa počítač zlepší.",
+    c: [{ k: "up", t: "multi", l: "Vymením:", o: [["ram", "RAM +8 GB (40 €)"], ["ssd", "SSD 500 GB (50 €)"], ["gpu", "grafická karta (200 €)"], ["cpu", "procesor (120 €)"], ["mys", "herná myš (30 €)"]] }],
+    f(s) { const C = { ram: 40, ssd: 50, gpu: 200, cpu: 120, mys: 30 }, G = { ram: 20, ssd: 35, gpu: 40, cpu: 25, mys: 0 }; const c = s.up.reduce((a, x) => a + C[x], 0), g = s.up.reduce((a, x) => a + G[x], 0);
+      return { html: meter("Zlepšenie výkonu", g), reads: [["cena", c + " €", 1, c > 150], ["zostane", (150 - c) + " €"]], out: c > 150 ? ["bad", "❌ Na to nemáš peniaze."] : null, v: { c, g } }; },
+    d: s => `${s.up.join(", ") || "nič"} → ${s.c} €, +${s.g} %`,
+    g: [{ k: "snap", t: "Za max. <b>150 €</b> dosiahni <b>najväčšie</b> zlepšenie.", ok: s => s.c <= 150 && s.g === 55, sol: "RAM + SSD (90 €, +55 %) – lepšie ako samotný procesor" },
+        { k: "pick", t: "Čo znamená, že počítač je <b>modulárny</b>?", o: ["Skladá sa z častí, ktoré sa dajú vymeniť", "Je celý z jedného kusu", "Dá sa zložiť ako papier", "Nemá žiadne časti"], a: 0, sol: "vymeniteľné moduly" },
+        { k: "pick", t: "Prečo herná myš skoro nezrýchli počítač?", o: ["Je to vstupné zariadenie, nie súčasť výkonu", "Lebo je drahá", "Lebo nefunguje s Windows", "Zrýchli ho najviac"], a: 0, sol: "periféria nezvyšuje výkon" }],
+    memo: ["Stolový počítač je <b>modulárny</b> – RAM, disk či grafika sa dajú vymeniť.", "Najlacnejšie zrýchlenie: <b>SSD</b> a viac <b>RAM</b>."], vedel: "Notebooky a mobily sú menej modulárne – veľa častí je napevno prispájkovaných." });
+
+  add("diagnoza", { name: "Servisák: čo sa pokazilo?", ic: "🔧",
+    intro: "Do servisu prišiel pokazený počítač. Vyber <b>príznak</b> a modul, ktorý vymeníš. Ak trafíš, počítač ožije.",
+    c: [{ k: "pr", t: "one", l: "Príznak:", o: [["tma", "nič sa nedeje, nesvieti ani dióda"], ["pip", "pípa a obrazovka je čierna"], ["prehr", "po chvíli sa sám vypne, je horúci"]] }, { k: "mod", t: "one", l: "Vymením:", o: [["zdroj", "🔌 zdroj"], ["ram", "📏 RAM"], ["chlad", "🌀 chladič"], ["mys", "🖱️ myš"]] }],
+    f(s) { const A = { tma: "zdroj", pip: "ram", prehr: "chlad" }, ok = A[s.pr] === s.mod;
+      return { html: `<div class="sx-pc ${ok ? "on" : ""}">🖥️ ${ok ? "✅ Počítač beží!" : "💤 stále pokazený"}</div>`, v: { ok, pr: s.pr } }; },
+    d: s => `${s.pr} → ${s.mod}: ${s.ok ? "opravené" : "nie"}`,
+    g: [{ k: "snap", t: "Oprav počítač, ktorý <b>pípa a nič neukáže</b>.", ok: s => s.pr === "pip" && s.ok, sol: "RAM" },
+        { k: "snap", t: "Oprav počítač, ktorý sa <b>prehrieva</b>.", ok: s => s.pr === "prehr" && s.ok, sol: "chladič" },
+        { k: "pick", t: "Počítač vôbec nereaguje a nesvieti. Čo skontroluješ <b>najprv</b>?", o: ["Či je zapojený do zásuvky a zdroj funguje", "Myš", "Heslo do Windows", "Tapetu"], a: 0, sol: "napájanie" }],
+    memo: ["Pri poruche hľadaj podľa <b>príznakov</b>: nič nesvieti = napájanie, pípanie = RAM, prehrievanie = chladenie."], vedel: "Pípanie pri štarte je kód chyby – počet a dĺžka pípnutí prezradí, čo je zle." });
+
+  /* ================= PRIMA 6.3 – moduly ================= */
+  const SLOT = [["cpu", "pätica procesora"], ["ram", "slot RAM"], ["pcie", "slot PCIe x16"], ["m2", "slot M.2"]], PART = [["p_cpu", "🧠 procesor"], ["p_ram", "📏 RAM"], ["p_gpu", "🎮 grafická karta"], ["p_ssd", "💾 SSD M.2"]];
+  add("skladanie", { name: "Poskladaj počítač", ic: "🧩",
+    intro: "Na základnej doske sú <b>sloty</b> pre jednotlivé moduly. Do každého slotu vlož správnu súčiastku a zapni počítač.",
+    c: [{ k: "m", t: "each", l: "Do slotu vložím:", i: SLOT, o: PART }],
+    f(s) { const A = { cpu: "p_cpu", ram: "p_ram", pcie: "p_gpu", m2: "p_ssd" }, n = SLOT.filter(([k]) => s.m[k] === A[k]).length;
+      const boot = s.m.cpu === "p_cpu" && s.m.ram === "p_ram";
+      return { html: `<svg viewBox="0 0 440 150" class="sx-svg"><rect x="10" y="10" width="420" height="130" rx="10" fill="#1E6B4A"/>${SLOT.map(([k, l], i) => `<rect x="${24 + i * 102}" y="34" width="90" height="70" rx="6" fill="${s.m[k] ? (s.m[k] === A[k] ? "#DDF3EA" : "#FBE3E0") : "#2E8B62"}" stroke="#fff"/><text x="${69 + i * 102}" y="62" text-anchor="middle" font-size="20">${s.m[k] ? PART.find(p => p[0] === s.m[k])[1].split(" ")[0] : ""}</text><text x="${69 + i * 102}" y="122" text-anchor="middle" font-size="10" fill="#fff">${l}</text>`).join("")}</svg>`,
+        out: boot ? (n === 4 ? ["ok", "✅ Počítač sa zapol a všetko funguje!"] : ["warn", "⚠️ Počítač sa zapol, ale niektorá súčiastka je v zlom slote."]) : ["bad", "❌ Bez procesora a RAM sa počítač nezapne."], v: { n, boot } }; },
+    d: s => `správne ${s.n} zo 4 slotov`,
+    g: [{ k: "snap", t: "Vlož všetky 4 súčiastky do <b>správnych</b> slotov.", ok: s => s.n === 4, sol: "procesor do pätice, RAM do slotu RAM, grafika do PCIe, SSD do M.2" },
+        { k: "pick", t: "Bez ktorých dvoch súčiastok sa počítač <b>vôbec nezapne</b>?", o: ["procesor a RAM", "grafická karta a SSD", "myš a klávesnica", "reproduktory a mikrofón"], a: 0, sol: "procesor a RAM" },
+        { k: "pick", t: "Kam sa zasúva <b>grafická karta</b>?", o: ["do slotu PCIe x16", "do slotu RAM", "do pätice procesora", "do USB"], a: 0, sol: "PCIe x16" }],
+    memo: ["Moduly majú svoje <b>sloty</b>: procesor – pätica, RAM – slot RAM, grafika – PCIe, SSD – M.2."], vedel: "Sloty majú výrezy – súčiastka sa do nesprávneho slotu ani nedá zasunúť." });
+
+  const DPATH = [["disk", "💾 disk"], ["ram", "📏 RAM"], ["cpu", "🧠 procesor"], ["gpu", "🎮 grafická karta"], ["mon", "🖥️ monitor"]];
+  add("cestadat", { name: "Cesta dát pri spustení hry", ic: "🛣️",
+    intro: "Keď spustíš hru, dáta putujú počítačom. Klikaním zoraď, kadiaľ idú: odkiaľ sa hra načíta, kde sa spracuje a kde ju uvidíš.",
+    c: [{ k: "s", t: "seq", l: "Cesta dát:", o: DPATH }],
+    f(s) { const A = ["disk", "ram", "cpu", "gpu", "mon"], n = s.s.filter((x, i) => A[i] === x).length;
+      return { html: cards(A.map((x, i) => ({ e: s.s[i] ? (s.s[i] === x ? "✅" : "❌") : "⬜", t: (i + 1) + ". krok" }))), out: n === 5 ? ["ok", "✅ Hra beží!"] : null, v: { n, ok: n === 5 } }; },
+    d: s => s.s ? `správne ${s.n} z 5 krokov` : "",
+    g: [{ k: "snap", t: "Zoraď celú cestu dát <b>správne</b>.", ok: s => s.ok, sol: "disk → RAM → procesor → grafická karta → monitor" },
+        { k: "pick", t: "Prečo sa hra najprv presunie do <b>RAM</b>?", o: ["RAM je oveľa rýchlejšia ako disk", "Disk je plný", "RAM je väčšia ako disk", "Nepresúva sa"], a: 0, sol: "procesor pracuje s rýchlou RAM" },
+        { k: "pick", t: "Čo sa stane s dátami v RAM po vypnutí počítača?", o: ["Vymažú sa", "Ostanú tam navždy", "Presunú sa na monitor", "Vytlačia sa"], a: 0, sol: "RAM je dočasná pamäť" }],
+    memo: ["Program: <b>disk → RAM → procesor</b>, obraz: <b>grafická karta → monitor</b>.", "<b>RAM</b> sa po vypnutí vymaže."], vedel: "Načítavacia obrazovka v hrách je presne čas, keď sa dáta presúvajú z disku do RAM." });
+
+  /* ================= PRIMA 6.4 – CPU a RAM ================= */
+  const APPS = [["hra", "🎮 hra", 5], ["chrome", "🌐 prehliadač, 20 kariet", 3], ["word", "📝 Word", 1], ["hudba", "🎵 hudba", .5], ["video", "🎬 strih videa", 4]];
+  add("ram", { name: "Plná operačná pamäť", ic: "📏",
+    intro: "Každý spustený program zaberá miesto v <b>RAM</b>. Keď RAM nestačí, počítač odkladá dáta na pomalý disk a <b>spomalí sa</b>. Vyber veľkosť RAM a spúšťaj programy.",
+    c: [{ k: "ram", t: "one", l: "RAM:", o: [["4", "4 GB"], ["8", "8 GB"], ["16", "16 GB"]] }, { k: "app", t: "multi", l: "Spustené:", o: APPS.map(a => [a[0], a[1] + " (" + nf(a[2], a[2] % 1 ? 1 : 0) + " GB)"]) }],
+    f(s) { const u = 2 + s.app.reduce((a, x) => a + APPS.find(y => y[0] === x)[2], 0), cap = +s.ram, sl = u > cap;
+      return { html: `<div class="sx-bar${sl ? " over" : ""}"><i style="width:${Math.min(100, u / cap * 100)}%"></i></div><p class="sx-note">Windows sám zaberá 2 GB.</p>`, reads: [["obsadené", nf(u, 1) + " GB z " + cap + " GB", 1, sl]], out: sl ? ["bad", "🐢 RAM nestačí – počítač odkladá dáta na disk a seká sa."] : ["ok", "🚀 Všetko beží plynulo."], v: { u, cap, sl, n: s.app.length } }; },
+    d: s => `${s.n} programov, ${nf(s.u, 1)}/${s.cap} GB${s.sl ? " – seká sa" : ""}`,
+    g: [{ k: "snap", t: "Pri <b>8 GB</b> RAM spusti <b>hru</b> a čo najviac ďalších programov tak, aby sa počítač <b>nesekal</b>.", ok: s => s.cap === 8 && s.app.includes("hra") && !s.sl && s.u === 8, sol: "hra + Word (8 GB) alebo hra + hudba … presne 8 GB" },
+        { k: "snap", t: "Pri <b>4 GB</b> RAM spusti hru a pozri sa, čo sa stane.", ok: s => s.cap === 4 && s.app.includes("hra") && s.sl, sol: "4 GB nestačí ani na hru" },
+        { k: "pick", t: "Čo pomôže, keď je RAM plná?", o: ["Zavrieť nepotrebné programy alebo pridať RAM", "Kúpiť väčší monitor", "Vymeniť myš", "Zapnúť viac programov"], a: 0, sol: "zavrieť programy / viac RAM" }],
+    memo: ["Spustené programy sú v <b>RAM</b>. Keď nestačí, počítač sa <b>spomalí</b>."], vedel: "Prehliadač s mnohými kartami vie zabrať viac pamäte ako hra." });
+
+  const JOBS = [["j1", "🎬 strih videa (4 s)"], ["j2", "🎵 hudba (1 s)"], ["j3", "🛡️ antivírus (3 s)"], ["j4", "📝 pravopis (2 s)"]];
+  add("jadra", { name: "Jadrá procesora", ic: "🧠",
+    intro: "Procesor s viacerými <b>jadrami</b> robí viac vecí naraz. Rozdeľ úlohy medzi jadrá. Hotovo je, keď skončí <b>najvyťaženejšie</b> jadro.",
+    c: [{ k: "n", t: "one", l: "Procesor:", o: [["1", "1 jadro"], ["2", "2 jadrá"], ["4", "4 jadrá"]] }, { k: "m", t: "each", l: "Úloha → jadro:", i: JOBS, o: [["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"]] }],
+    f(s) { const T = { j1: 4, j2: 1, j3: 3, j4: 2 }, n = +s.n, load = [0, 0, 0, 0], bad = [];
+      JOBS.forEach(([k]) => { const c = +(s.m[k] || 1); if (c > n) bad.push(k); else load[c - 1] += T[k]; }); const t = Math.max(...load);
+      return { html: `<div class="sx-cores">${load.slice(0, n).map((l, i) => `<div><b>jadro ${i + 1}</b><div class="sx-bar"><i style="width:${l / 10 * 100}%"></i></div><small>${l} s</small></div>`).join("")}</div>`, reads: [["hotovo za", bad.length ? "—" : t + " s", 1]], out: bad.length ? ["bad", "❌ Takéto jadro procesor nemá."] : null, v: { t: bad.length ? 99 : t, n } }; },
+    d: s => `${s.n} jadrá, hotovo za ${s.t === 99 ? "—" : s.t + " s"}`,
+    g: [{ k: "snap", t: "Na <b>2 jadrách</b> rozdeľ úlohy tak, aby bolo hotovo <b>čo najskôr</b>.", ok: s => s.n === 2 && s.t === 5, sol: "video + hudba na jedno (5 s), antivírus + pravopis na druhé (5 s)" },
+        { k: "snap", t: "Na <b>4 jadrách</b> dosiahni najkratší možný čas.", ok: s => s.n === 4 && s.t === 4, sol: "každá úloha na inom jadre – 4 s (najdlhšia úloha)" },
+        { k: "pick", t: "Prečo má viac jadier zmysel?", o: ["Procesor robí viac úloh naraz", "Počítač má viac pamäte", "Monitor je väčší", "Počítač menej hreje"], a: 0, sol: "paralelná práca" }],
+    memo: ["Viac <b>jadier</b> = viac úloh naraz. Rýchlosť jadra udáva <b>frekvencia (GHz)</b>."], vedel: "Grafická karta má tisíce malých jadier – preto zvláda kresliť milióny pixelov naraz." });
+
+  /* ================= PRIMA 6.5 – disk a grafika ================= */
+  add("disky", { name: "HDD alebo SSD?", ic: "💽",
+    intro: "Vyber disk a situáciu. <b>HDD</b> má točiace sa platne a hlavičku, <b>SSD</b> je bez pohyblivých častí. Sleduj rýchlosť, hluk a čo sa stane pri páde notebooku.",
+    c: [{ k: "d", t: "one", l: "Disk:", o: [["hdd", "HDD 2 TB (60 €)"], ["ssd", "SSD 1 TB (70 €)"]] }, { k: "sit", t: "one", l: "Situácia:", o: [["start", "spúšťam Windows"], ["pad", "notebook spadol zo stola"], ["film", "ukladám 300 filmov"]] }],
+    f(s) { const h = s.d === "hdd", R = { start: h ? ["warn", "⏳ Windows sa spúšťa 50 s, disk šramotí."] : ["ok", "🚀 Windows je pripravený za 10 s, ticho."], pad: h ? ["bad", "💥 Hlavička poškriabala platne – časť dát je stratená."] : ["ok", "✅ SSD nemá pohyblivé časti, dáta sú v poriadku."], film: h ? ["ok", "✅ 2 TB stačia – HDD je lacnejší na veľa miesta."] : ["bad", "❌ 1 TB na 300 filmov nestačí."] }[s.sit];
+      return { html: `<div class="sx-pc">${h ? "💿⚙️" : "🟩💾"}</div>`, out: R, v: { res: R[0] } }; },
+    d: s => `${s.d.toUpperCase()}, ${s.sit}: ${s.res === "ok" ? "dobre" : "problém"}`,
+    g: [{ k: "snap", t: "Vyber disk, ktorý prežije <b>pád notebooku</b>.", ok: s => s.d === "ssd" && s.sit === "pad", sol: "SSD" },
+        { k: "snap", t: "Vyber disk na <b>300 filmov</b> za dobrú cenu.", ok: s => s.d === "hdd" && s.sit === "film", sol: "HDD 2 TB – lacné veľké úložisko" },
+        { k: "pick", t: "Prečo je SSD rýchlejší ako HDD?", o: ["Nemá pohyblivé časti, dáta číta elektronicky", "Je väčší", "Točí sa rýchlejšie", "Je drahší"], a: 0, sol: "elektronická pamäť, nič sa netočí" }],
+    memo: ["<b>SSD</b>: rýchly, tichý, odolný. <b>HDD</b>: pomalší, ale lacnejší na veľkú kapacitu."], vedel: "Platne v HDD sa točia rýchlosťou až 7 200 otáčok za minútu." });
+
+  add("grafika", { name: "Nastavenia grafiky v hre", ic: "🎮",
+    intro: "Hra beží plynulo, keď má aspoň <b>60 snímok za sekundu (FPS)</b>. Vyber grafickú kartu, rozlíšenie a detaily a sleduj FPS.",
+    c: [{ k: "gpu", t: "one", l: "Grafická karta:", o: [["int", "integrovaná"], ["mid", "stredná"], ["top", "najvýkonnejšia"]] }, { k: "res", t: "one", l: "Rozlíšenie:", o: [["hd", "HD"], ["fhd", "Full HD"], ["4k", "4K"]] }, { k: "det", t: "one", l: "Detaily:", o: [["nizke", "nízke"], ["stred", "stredné"], ["ultra", "ultra"]] }],
+    f(s) { const fps = Math.round({ int: 40, mid: 120, top: 260 }[s.gpu] / { hd: 1, fhd: 1.7, "4k": 4.2 }[s.res] / { nizke: 1, stred: 1.5, ultra: 2.4 }[s.det]);
+      return { html: meter("Plynulosť (60 FPS = 100 %)", fps / 60 * 100), reads: [["FPS", fps, 1, fps < 30]], out: fps >= 60 ? ["ok", "✅ Plynulé."] : fps >= 30 ? ["warn", "⚠️ Hrateľné, ale trhá sa."] : ["bad", "❌ Hra sa seká."], v: { fps } }; },
+    d: s => `${s.gpu}, ${s.res}, ${s.det} → ${s.fps} FPS`,
+    g: [{ k: "snap", t: "S <b>integrovanou</b> grafikou nastav hru tak, aby bola aspoň hrateľná (30 FPS a viac).", ok: s => s.gpu === "int" && s.fps >= 30, sol: "HD a nízke detaily (40 FPS)" },
+        { k: "snap", t: "Nastav <b>4K a ultra</b> detaily tak, aby hra bežala aspoň na 25 FPS.", ok: s => s.res === "4k" && s.det === "ultra" && s.fps >= 25, sol: "najvýkonnejšia karta (26 FPS)" },
+        { k: "pick", t: "Čo najviac zaťaží grafickú kartu?", o: ["Vysoké rozlíšenie a ultra detaily", "Hlasná hudba v hre", "Veľa uložených hier", "Pomalý internet"], a: 0, sol: "viac pixelov a detailov" }],
+    memo: ["<b>Grafická karta</b> kreslí obraz. Viac pixelov a detailov = menej <b>FPS</b>."], vedel: "Grafické karty sa dnes používajú aj na umelú inteligenciu – vedia počítať tisíce vecí naraz." });
+
+  /* ================= PRIMA 7.1 – pripojenie ================= */
+  const PERI = [["mys", "🖱️ myš"], ["mon", "🖥️ monitor"], ["sluch", "🎧 slúchadlá"], ["net", "🌐 internetový kábel"]], PORTS = [["usb", "USB"], ["hdmi", "HDMI"], ["jack", "jack 3,5 mm"], ["rj45", "RJ-45"]];
+  add("porty", { name: "Kam to zapojím?", ic: "🔌",
+    intro: "Každé zariadenie má svoj <b>konektor</b>. Zapoj periférie do správnych portov na zadnej strane počítača.",
+    c: [{ k: "m", t: "each", l: "Zariadenie → port:", i: PERI, o: PORTS }],
+    f(s) { const A = { mys: "usb", mon: "hdmi", sluch: "jack", net: "rj45" }, n = PERI.filter(([k]) => s.m[k] === A[k]).length;
+      return { html: cards(PERI.map(([k, l]) => ({ e: s.m[k] ? (s.m[k] === A[k] ? "✅" : "❌") : "⬜", t: l, s: s.m[k] ? PORTS.find(p => p[0] === s.m[k])[1] : "nezapojené" }))), out: n === 4 ? ["ok", "✅ Všetko funguje."] : null, v: { n } }; },
+    d: s => `správne ${s.n} zo 4`,
+    g: [{ k: "snap", t: "Zapoj <b>všetky 4</b> zariadenia správne.", ok: s => s.n === 4, sol: "myš USB, monitor HDMI, slúchadlá jack, internet RJ-45" },
+        { k: "pick", t: "Ktorý konektor prenáša <b>obraz aj zvuk</b> do televízora?", o: ["HDMI", "jack 3,5 mm", "RJ-45", "USB 2.0"], a: 0, sol: "HDMI" },
+        { k: "pick", t: "Prečo je <b>USB</b> taký rozšírený?", o: ["Pripojíš ním takmer všetko a funguje hneď", "Je najstarší", "Prenáša len internet", "Je určený iba pre myš"], a: 0, sol: "univerzálny port" }],
+    memo: ["<b>USB</b> – univerzálny, <b>HDMI</b> – obraz a zvuk, <b>jack</b> – slúchadlá, <b>RJ-45</b> – sieť."], vedel: "USB znamená Universal Serial Bus – univerzálna zbernica." });
+
+  add("parovanie", { name: "Párovanie cez Bluetooth", ic: "🔵",
+    intro: "Bezdrôtové slúchadlá treba so zariadením <b>spárovať</b>. Zoraď kroky. Ak ich urobíš v zlom poradí, slúchadlá sa nepripoja.",
+    c: [{ k: "s", t: "seq", l: "Postup:", o: [["bt", "📱 zapnem Bluetooth v mobile"], ["rez", "🎧 slúchadlá do režimu párovania"], ["hlad", "🔍 hľadám zariadenia"], ["vyb", "👆 vyberiem slúchadlá v zozname"], ["hraj", "🎵 pustím hudbu"]] }],
+    f(s) { const i = x => s.s.indexOf(x); const ok = i("bt") >= 0 && i("rez") >= 0 && i("hlad") > Math.max(i("bt"), i("rez")) && i("vyb") > i("hlad") && i("hraj") > i("vyb");
+      return { html: `<div class="sx-pc ${ok ? "on" : ""}">🎧 ${ok ? "🎶 Hrá!" : "nepripojené"}</div>`, out: !ok && s.s.length === 5 ? ["bad", "❌ Slúchadlá sa v zozname nezobrazili – najprv musí byť zapnutý Bluetooth aj režim párovania."] : null, v: { ok } }; },
+    d: s => s.ok ? "spárované" : "nespárované",
+    g: [{ k: "snap", t: "Spáruj slúchadlá a pusti hudbu.", ok: s => s.ok, sol: "Bluetooth + párovací režim → hľadať → vybrať → hudba" },
+        { k: "pick", t: "Na akú vzdialenosť funguje Bluetooth zvyčajne?", o: ["asi 10 metrov", "asi 10 kilometrov", "na celom svete", "len pri dotyku"], a: 0, sol: "okolo 10 m" },
+        { k: "pick", t: "Musíš párovať slúchadlá <b>pri každom</b> zapnutí?", o: ["Nie, stačí raz – potom sa pripoja samy", "Áno, vždy", "Áno, aj s heslom", "Nie, Bluetooth netreba"], a: 0, sol: "párovanie sa zapamätá" }],
+    memo: ["<b>Bluetooth</b> – bezdrôtové pripojenie na krátku vzdialenosť, zariadenia sa raz <b>spárujú</b>."], vedel: "Bluetooth je pomenovaný po dánskom kráľovi Haraldovi Modrozubom, ktorý zjednotil kmene – tak ako Bluetooth zariadenia." });
+
+  /* ================= PRIMA 7.2 – periférie ================= */
+  add("tlaciarne", { name: "Ktorá tlačiareň sa oplatí?", ic: "🖨️",
+    intro: "Vyber tlačiareň podľa toho, čo a koľko tlačíš. Sleduj <b>cenu za rok</b> (tlačiareň + atrament alebo toner).",
+    c: [{ k: "t", t: "one", l: "Tlačiareň:", o: [["atr", "atramentová (50 €, 10 centov/strana)"], ["las", "laserová (150 €, 2 centy/strana)"], ["3d", "3D tlačiareň (300 €)"]] }, { k: "n", t: "num", l: "Strán za rok:", min: 0, max: 3000, def: 200, s: 100, u: "strán" }, { k: "foto", t: "one", l: "Tlačím aj farebné fotky:", o: [["nie", "nie"], ["ano", "áno"]] }],
+    f(s) { const c = s.t === "atr" ? 50 + s.n * .1 : s.t === "las" ? 150 + s.n * .02 : 300; const warn = s.t === "3d" ? "3D tlačiareň netlačí na papier – vyrába predmety." : s.t === "las" && s.foto === "ano" ? "Bežná laserová tlačiareň je čiernobiela – fotky nevytlačí." : "";
+      return { reads: [["cena za rok", nf(c, 0) + " €", 1]], out: warn ? ["bad", "❌ " + warn] : null, v: { c: Math.round(c), ok: !warn } }; },
+    d: s => `${s.t}, ${s.n} strán, ${s.ok ? nf(s.c) + " €" : "nevhodná"}`,
+    g: [{ k: "snap", t: "Tlačíš <b>3 000 strán</b> úloh ročne, bez fotiek. Vyber <b>lacnejšiu</b> tlačiareň.", ok: s => s.n === 3000 && s.t === "las" && s.ok, sol: "laserová: 210 € (atramentová by stála 350 €)" },
+        { k: "snap", t: "Tlačíš <b>200 strán</b> a aj <b>farebné fotky</b>. Vyber vhodnú a lacnú tlačiareň.", ok: s => s.n === 200 && s.foto === "ano" && s.t === "atr", sol: "atramentová – 70 €" },
+        { k: "pick", t: "Čo vyrába <b>3D tlačiareň</b>?", o: ["Predmety z plastu po vrstvách", "Plagáty", "Fotky", "Knihy"], a: 0, sol: "trojrozmerné predmety" }],
+    memo: ["<b>Atramentová</b>: lacná tlačiareň, drahé strany, fotky. <b>Laserová</b>: lacné strany, veľa textu."], vedel: "Atrament do tlačiarne je na liter drahší ako parfum." });
+
+  add("pracovisko", { name: "Zostav pracovisko", ic: "🧑‍💻",
+    intro: "Traja ľudia potrebujú počítač na rôznu prácu. Vyber povolanie a periférie, ktoré mu kúpiš. Zbytočné veci stoja peniaze navyše.",
+    c: [{ k: "kto", t: "one", l: "Pre koho:", o: [["you", "📹 youtuber"], ["graf", "🎨 grafička"], ["uct", "📊 účtovníčka"]] }, { k: "p", t: "multi", l: "Periférie:", o: [["kam", "📷 webkamera"], ["mik", "🎤 mikrofón"], ["tab", "✏️ grafický tablet"], ["sken", "📠 skener"], ["tl", "🖨️ tlačiareň"], ["volant", "🏎️ herný volant"]] }],
+    f(s) { const need = { you: ["kam", "mik"], graf: ["tab", "sken"], uct: ["tl", "sken"] }[s.kto], miss = need.filter(x => !has(s.p, x)), extra = s.p.filter(x => !has(need, x));
+      return { html: meter("Spokojnosť", Math.max(0, 100 - miss.length * 40 - extra.length * 15)), out: miss.length ? ["bad", "❌ Niečo podstatné chýba."] : extra.length ? ["warn", "⚠️ Funguje to, ale niečo je zbytočné."] : ["ok", "✅ Presne podľa potreby."], v: { exact: !miss.length && !extra.length } }; },
+    d: s => `${s.kto}: ${s.p.join(", ") || "nič"}`,
+    g: [{ k: "snap", t: "Zostav pracovisko pre <b>youtubera</b> presne podľa potreby.", ok: s => s.kto === "you" && s.exact, sol: "webkamera + mikrofón" },
+        { k: "snap", t: "Zostav pracovisko pre <b>grafičku</b>, ktorá kreslí a digitalizuje skice.", ok: s => s.kto === "graf" && s.exact, sol: "grafický tablet + skener" },
+        { k: "pick", t: "Čo robí <b>skener</b>?", o: ["Prevedie papierový dokument do počítača", "Tlačí na papier", "Nahráva zvuk", "Kreslí do počítača"], a: 0, sol: "digitalizuje papier" }],
+    memo: ["Periférie vyberaj podľa <b>práce</b>, ktorú budeš robiť."], vedel: "Grafický tablet rozozná aj silu tlaku pera – čiara je hrubšia, keď viac pritlačíš." });
+
+  /* ================= PRIMA 7.3 – nákup periférií ================= */
+  const MICE = [{ n: "Myš A", c: 9, dpi: 1000, bez: 0, hod: 3.1, r: 12 }, { n: "Myš B", c: 19, dpi: 1600, bez: 1, hod: 4.6, r: 840 }, { n: "Myš C", c: 45, dpi: 16000, bez: 1, hod: 4.8, r: 2300 }, { n: "Myš D", c: 15, dpi: 1200, bez: 1, hod: 5.0, r: 3 }];
+  add("eshop", { name: "Nákup myši v e-shope", ic: "🛒",
+    intro: "Kupuješ bezdrôtovú myš. Nastav <b>filtre</b> a zoradenie. Pozor na hodnotenia: 5 hviezd od 3 ľudí je menej isté ako 4,6 od stoviek ľudí.",
+    c: [{ k: "max", t: "num", l: "Cena do:", min: 10, max: 50, def: 50, s: 5, u: "€" }, { k: "bez", t: "one", l: "Bezdrôtová:", o: [["", "je mi to jedno"], ["1", "áno"]] }, { k: "sort", t: "one", l: "Zoradiť:", o: [["c", "od najlacnejšej"], ["h", "podľa hodnotenia"], ["r", "podľa počtu recenzií"]] }],
+    f(s) { const L = MICE.filter(m => m.c <= s.max && (!s.bez || m.bez)).sort((a, b) => s.sort === "c" ? a.c - b.c : s.sort === "h" ? b.hod - a.hod : b.r - a.r);
+      return { html: `<ol class="sx-res">${L.map(m => `<li><b>${m.n}</b> – ${m.c} € · ${m.bez ? "bezdrôtová" : "s káblom"} · ⭐ ${nf(m.hod, 1)} (${m.r} recenzií)</li>`).join("") || "<li>Nič nevyhovuje.</li>"}</ol>`, v: { first: L[0] ? L[0].n : "", n: L.length } }; },
+    d: s => `prvá: ${s.first || "nič"} (${s.n} myší)`,
+    g: [{ k: "snap", t: "Nastav filtre tak, aby bola <b>prvá</b> bezdrôtová myš do 20 € s <b>najdôveryhodnejším</b> hodnotením (veľa recenzií).", ok: s => s.first === "Myš B" && s.max <= 20, sol: "do 20 €, bezdrôtová, podľa počtu recenzií → Myš B" },
+        { k: "snap", t: "Nájdi <b>najlacnejšiu</b> bezdrôtovú myš.", ok: s => s.first === "Myš D", sol: "bezdrôtová, od najlacnejšej → Myš D (15 €)" },
+        { k: "pick", t: "Prečo nedôverovať hodnoteniu ⭐ 5,0 od <b>3 ľudí</b>?", o: ["Málo recenzií – môžu byť náhodné alebo falošné", "5 hviezd je zlé hodnotenie", "Recenzie píšu len roboty", "Dá sa mu veriť úplne"], a: 0, sol: "malá vzorka" }],
+    memo: ["V e-shope používaj <b>filtre</b> a sleduj <b>počet</b> recenzií, nie len hviezdy."], vedel: "Porovnávače cien ukážu, v ktorom obchode je ten istý výrobok najlacnejší." });
+
+  add("obchod", { name: "Je e-shop dôveryhodný?", ic: "🏪",
+    intro: "Našiel si slúchadlá o polovicu lacnejšie. Skontroluj obchod. Nastav, čo vidíš na stránke, a sleduj, či sa dá nakúpiť bezpečne.",
+    c: [{ k: "https", t: "one", l: "Adresa:", o: [["ano", "🔒 https://"], ["nie", "⚠️ http://"]] }, { k: "kont", t: "one", l: "Kontakt a IČO:", o: [["ano", "uvedené"], ["nie", "chýbajú"]] }, { k: "plat", t: "one", l: "Platba:", o: [["dob", "dobierka aj karta"], ["prev", "len vopred na účet do zahraničia"]] }, { k: "cena", t: "one", l: "Cena:", o: [["bez", "bežná"], ["90", "−90 %"]] }],
+    f(s) { let p = 0; p += s.https === "ano" ? 20 : 0; p += s.kont === "ano" ? 30 : 0; p += s.plat === "dob" ? 30 : 0; p += s.cena === "bez" ? 20 : 0;
+      return { html: meter("Dôveryhodnosť", p), out: [p === 100 ? "ok" : p >= 60 ? "warn" : "bad", p === 100 ? "✅ Bezpečný obchod." : p >= 60 ? "⚠️ Over si obchod ešte inde." : "❌ Vyzerá to na podvod."], v: { p } }; },
+    d: s => `dôveryhodnosť ${s.p} %`,
+    g: [{ k: "snap", t: "Nastav obchod, v ktorom sa dá nakupovať <b>bezpečne</b>.", ok: s => s.p === 100, sol: "https, kontakt a IČO, dobierka, bežná cena" },
+        { k: "snap", t: "Nastav typický <b>podvodný</b> e-shop (do 20 %).", ok: s => s.p <= 20, sol: "bez kontaktu, platba vopred do zahraničia, −90 %" },
+        { k: "pick", t: "Prečo je podozrivá zľava <b>−90 %</b>?", o: ["Podvodníci lákajú nereálne nízkou cenou", "Zľavy sú zakázané", "Lebo tovar je pokazený", "Nie je podozrivá"], a: 0, sol: "príliš dobré, aby to bola pravda" }],
+    memo: ["Dôveryhodný e-shop: <b>https</b>, kontakt a <b>IČO</b>, platba na dobierku, reálne ceny."], vedel: "Pri nákupe cez internet má zákazník na Slovensku 14 dní na vrátenie tovaru bez udania dôvodu." });
+
+  /* ================= PRIMA 7.4 – tlačiareň ================= */
+  add("instaltlac", { name: "Pridanie tlačiarne vo Windows", ic: "⚙️",
+    intro: "Nová tlačiareň neprišla s CD. Zoraď kroky inštalácie. Ak niečo vynecháš, Windows tlačiareň nenájde alebo nebude tlačiť.",
+    c: [{ k: "s", t: "seq", l: "Postup:", o: [["kab", "🔌 zapojím kábel a zapnem tlačiareň"], ["nast", "⚙️ Nastavenia → Tlačiarne a skenery"], ["prid", "➕ Pridať zariadenie"], ["ovl", "⬇️ stiahnem ovládač zo stránky výrobcu"], ["test", "📄 vytlačím skúšobnú stranu"]] }],
+    f(s) { const i = x => s.s.indexOf(x); const ok = i("kab") === 0 && i("nast") < i("prid") && i("ovl") > 0 && i("test") === s.s.length - 1 && s.s.length === 5;
+      return { html: `<div class="sx-pc ${ok ? "on" : ""}">🖨️ ${ok ? "📄 Skúšobná strana vytlačená!" : "nenainštalovaná"}</div>`, out: s.s.length === 5 && !ok ? ["bad", "❌ Niečo je v zlom poradí – tlačiareň musí byť pripojená ako prvá a skúšobná strana je na konci."] : null, v: { ok } }; },
+    d: s => s.ok ? "nainštalovaná" : "nehotová",
+    g: [{ k: "snap", t: "Nainštaluj tlačiareň v správnom poradí.", ok: s => s.ok, sol: "kábel → Nastavenia → Pridať → ovládač → skúšobná strana" },
+        { k: "pick", t: "Čo je <b>ovládač</b> (driver)?", o: ["Program, cez ktorý sa Windows dorozumie so zariadením", "Kábel k tlačiarni", "Tlačidlo na tlačiarni", "Papier"], a: 0, sol: "softvér pre zariadenie" },
+        { k: "pick", t: "Odkiaľ stiahneš ovládač <b>bezpečne</b>?", o: ["Zo stránky výrobcu tlačiarne", "Z neznámej stránky „ovladace-zadarmo“", "Z e-mailu od cudzieho", "Odkiaľkoľvek"], a: 0, sol: "od výrobcu" }],
+    memo: ["Nové zariadenie: <b>pripojiť → pridať vo Windows → ovládač → test</b>."], vedel: "Windows väčšinou ovládač nájde sám cez Windows Update." });
+
+  const JB = [["a", "📄 referát (3 strany)"], ["b", "🖼️ plagát (1 strana, farebne)"], ["c", "📄 test (2 strany)"]];
+  add("front", { name: "Front tlače", ic: "📑",
+    intro: "Na tlačiareň čakajú 3 úlohy vo <b>fronte</b>. Tlačiareň hlási problém. Rozhodni, čo urobíš s tlačiarňou a s úlohami, aby sa vytlačilo, čo treba.",
+    c: [{ k: "pr", t: "one", l: "Hlásenie:", o: [["papier", "📭 došiel papier"], ["farba", "🎨 došla farebná náplň"], ["zasek", "⚠️ zaseknutý papier"]] }, { k: "fix", t: "one", l: "Urobím:", o: [["dopl", "doplním papier"], ["vym", "vymením náplň"], ["vyber", "opatrne vyberiem papier"], ["nic", "nič, kliknem Tlačiť znova"]] }, { k: "zr", t: "multi", l: "Zruším úlohu:", o: JB }],
+    f(s) { const okfix = { papier: "dopl", farba: "vym", zasek: "vyber" }[s.pr] === s.fix; const pr = JB.filter(([k]) => !has(s.zr, k)).filter(([k]) => okfix || (s.pr === "farba" && k !== "b")).map(x => x[0]);
+      return { html: cards(JB.map(([k, l]) => ({ e: has(s.zr, k) ? "🚫" : pr.includes(k) ? "✅" : "⏳", t: l, s: has(s.zr, k) ? "zrušená" : pr.includes(k) ? "vytlačená" : "čaká" }))), v: { okfix, pr, pages: pr.reduce((a, k) => a + { a: 3, b: 1, c: 2 }[k], 0) } }; },
+    d: s => `vytlačené: ${s.pr.join(", ") || "nič"} (${s.pages} strán)`,
+    g: [{ k: "snap", t: "Došiel papier. Odstráň problém a vytlač <b>všetko</b>.", ok: s => s.okfix && s.pr.length === 3, sol: "doplniť papier, nič nerušiť" },
+        { k: "snap", t: "Došla <b>farebná</b> náplň a novú nemáš. Zariaď, aby sa vytlačil referát a test a plagát sa <b>zrušil</b>.", ok: s => !s.okfix && s.pr.length === 2 && !s.pr.includes("b") && s.pages === 5, sol: "zrušiť plagát – čiernobiele úlohy prejdú" },
+        { k: "pick", t: "Čo je <b>front tlače</b>?", o: ["Poradie dokumentov, ktoré čakajú na tlač", "Predná strana tlačiarne", "Druh papiera", "Ovládač tlačiarne"], a: 0, sol: "čakáreň úloh" }],
+    memo: ["<b>Front tlače</b> – úlohy čakajú v poradí, dajú sa pozastaviť alebo zrušiť."], vedel: "Zaseknutý papier vyťahuj v smere, ktorým ide tlačiarňou – inak sa roztrhne." });
+
+  /* ================= PRIMA 8.1 – malvér ================= */
+  add("sirenie", { name: "Ako sa šíri vírus", ic: "🦠",
+    intro: "V triede je 12 počítačov. Jeden je nakazený. Vyber, čo ľudia v triede robia, a sleduj, koľko počítačov sa nakazí.",
+    c: [{ k: "a", t: "multi", l: "Žiaci v triede:", o: [["usb", "💾 požičiavajú si USB kľúč"], ["prilohy", "📎 otvárajú prílohy od neznámych"], ["crack", "🏴‍☠️ sťahujú hry zadarmo z pirátskych stránok"]] }, { k: "av", t: "one", l: "Antivírus:", o: [["nie", "vypnutý"], ["ano", "zapnutý a aktuálny"]] }],
+    f(s) { let r = 1 + s.a.length * 3.5; if (s.av === "ano") r = Math.max(1, r / 4); const n = Math.min(12, Math.round(r));
+      return { html: `<div class="sx-lab-grid">${[...Array(12).keys()].map(i => `<span>${i < n ? "🦠" : "💻"}</span>`).join("")}</div>`, reads: [["nakazené počítače", n + " / 12", 1, n > 3]], v: { n } }; },
+    d: s => `nakazených ${s.n} z 12`,
+    g: [{ k: "snap", t: "Ukáž, čo sa stane, keď žiaci robia <b>všetky tri</b> riskantné veci bez antivírusu.", ok: s => s.n === 12, sol: "všetky 3 zlozvyky, antivírus vypnutý" },
+        { k: "snap", t: "Hoci si žiaci požičiavajú USB kľúč, zariaď, aby ostal nakazený len <b>1 počítač</b>.", ok: s => s.a.includes("usb") && s.n === 1, sol: "zapnúť antivírus, ostatné zlozvyky nerobiť" },
+        { k: "pick", t: "Ktorý malvér <b>zašifruje súbory</b> a pýta výkupné?", o: ["ransomvér", "spyware", "adware", "počítačová hra"], a: 0, sol: "ransomvér" }],
+    memo: ["Malvér sa šíri cez <b>USB, prílohy, pirátske programy</b>.", "<b>Antivírus</b> a opatrnosť šírenie zastavia."], vedel: "Prvý počítačový vírus pre osobné počítače Brain vznikol v roku 1986 v Pakistane." });
+
+  const FILES = [["f1", "📄 ulohy.docx"], ["f2", "🎮 hra_zadarmo.exe"], ["f3", "🖼️ dovolenka.jpg"], ["f4", "📎 faktura.pdf.exe"], ["f5", "🎵 pesnicka.mp3"]];
+  add("antivir", { name: "Antivírusová kontrola", ic: "🛡️",
+    intro: "Antivírus našiel podozrivé súbory. Pri každom rozhodni: <b>nechať</b>, dať do <b>karantény</b> alebo <b>zmazať</b>. Pozor na súbory, ktoré sa tvária ako dokument, ale sú to programy (.exe).",
+    c: [{ k: "m", t: "each", l: "Súbory:", i: FILES, o: [["ok", "✅ nechať"], ["kar", "📦 karanténa"], ["del", "🗑 zmazať"]] }],
+    f(s) { const bad = ["f2", "f4"]; let safe = 100, lost = 0; FILES.forEach(([k]) => { const v = s.m[k] || "ok"; if (bad.includes(k) && v === "ok") safe -= 50; if (!bad.includes(k) && v !== "ok") lost++; });
+      return { html: meter("Bezpečnosť počítača", safe), reads: [["zbytočne odstránené", lost, 0, lost]], v: { safe, lost } }; },
+    d: s => `bezpečnosť ${s.safe} %, odstránené dobré ${s.lost}`,
+    g: [{ k: "snap", t: "Odstráň nebezpečné súbory (karanténa alebo zmazanie) a dobré <b>nechaj</b>.", ok: s => s.safe === 100 && s.lost === 0, sol: "hra_zadarmo.exe a faktura.pdf.exe preč, ostatné nechať" },
+        { k: "pick", t: "Prečo je <b>faktura.pdf.exe</b> nebezpečná?", o: ["Skutočná prípona je .exe – je to program", "PDF súbory sú vždy vírusy", "Lebo je to faktúra", "Nie je nebezpečná"], a: 0, sol: "dvojitá prípona" },
+        { k: "pick", t: "Čo je <b>karanténa</b>?", o: ["Bezpečné miesto, kde súbor nemôže škodiť", "Kôš", "Zálohovací disk", "Priečinok na hry"], a: 0, sol: "izolácia súboru" }],
+    memo: ["Pozor na <b>.exe</b> a dvojité prípony.", "<b>Karanténa</b> izoluje podozrivý súbor."], vedel: "Windows skrýva známe prípony súborov – zapni ich zobrazovanie a podvodníka spoznáš ľahšie." });
+
+  /* ================= PRIMA 8.2 – ochrana ================= */
+  add("zaloha", { name: "Plán zálohovania", ic: "💾",
+    intro: "Nastav, ako často a kam zálohuješ fotky a projekty. Potom sa stane nehoda. Zistíš, koľko práce prídeš.",
+    c: [{ k: "ako", t: "one", l: "Zálohujem:", o: [["nik", "nikdy"], ["mes", "raz za mesiac"], ["den", "každý deň automaticky"]] }, { k: "kam", t: "multi", l: "Kam:", o: [["usb", "💾 USB disk doma"], ["cloud", "☁️ cloud"]] }, { k: "neh", t: "one", l: "Nehoda:", o: [["disk", "💥 pokazil sa disk"], ["vir", "🔒 ransomvér zašifroval aj USB disk"], ["pozar", "🔥 požiar v byte"]] }],
+    f(s) { let lostDays = s.ako === "nik" || !s.kam.length ? 365 : s.ako === "mes" ? 15 : 1; const surv = s.neh === "disk" ? s.kam.length > 0 : s.neh === "vir" || s.neh === "pozar" ? has(s.kam, "cloud") : false; if (!surv) lostDays = 365;
+      return { html: meter("Zachránené dáta", Math.max(0, 100 - lostDays / 365 * 100)), reads: [["stratená práca", lostDays >= 365 ? "všetko" : lostDays + " dní", 1, lostDays > 7]], v: { lost: lostDays, neh: s.neh } }; },
+    d: s => `${s.neh}: stratené ${s.lost >= 365 ? "všetko" : s.lost + " dní"}`,
+    g: [{ k: "snap", t: "Nastav zálohovanie tak, aby si pri <b>požiari</b> prišiel najviac o <b>1 deň</b> práce.", ok: s => s.neh === "pozar" && s.lost === 1, sol: "denne + cloud" },
+        { k: "snap", t: "Ukáž, že USB disk doma <b>nestačí</b> pri ransomvéri.", ok: s => s.neh === "vir" && s.lost >= 365, sol: "len USB disk" },
+        { k: "pick", t: "Prečo mať zálohu aj <b>mimo domu</b>?", o: ["Pri požiari alebo krádeži doma zostane", "Je rýchlejšia", "Je zadarmo", "Nie je to potrebné"], a: 0, sol: "pravidlo 3-2-1" }],
+    memo: ["Zálohuj <b>pravidelne</b> a <b>na viac miest</b> – aspoň jedno mimo domu."], vedel: "Ľudia sa delia na dve skupiny: tí, čo zálohujú, a tí, čo budú zálohovať." });
+
+  add("aktualizacie", { name: "Aktualizácie a diery", ic: "🔄",
+    intro: "V programoch sa objavujú bezpečnostné <b>diery</b>. Výrobca ich opraví <b>aktualizáciou</b>. Nastav, ako sa aktualizuješ, a sleduj, koľko dier zostane otvorených po roku.",
+    c: [{ k: "win", t: "one", l: "Windows:", o: [["auto", "automaticky"], ["odkl", "stále odkladám"]] }, { k: "app", t: "one", l: "Aplikácie:", o: [["auto", "automaticky"], ["nie", "nikdy"]] }, { k: "stary", t: "one", l: "Starý Windows 7:", o: [["nie", "nemám"], ["ano", "stále používam"]] }],
+    f(s) { const d = (s.win === "auto" ? 0 : 12) + (s.app === "auto" ? 0 : 8) + (s.stary === "ano" ? 30 : 0);
+      return { html: `<div class="sx-lab-grid">${[...Array(Math.min(50, d)).keys()].map(() => "<span>🕳️</span>").join("") || "<span>🛡️</span>"}</div>`, reads: [["otvorené diery", d, 1, d > 0]], v: { d } }; },
+    d: s => `${s.d} otvorených dier`,
+    g: [{ k: "snap", t: "Nastav všetko tak, aby nezostala <b>žiadna</b> diera.", ok: s => s.d === 0, sol: "všetko automaticky, žiadny Windows 7" },
+        { k: "pick", t: "Prečo je nebezpečný <b>Windows 7</b>?", o: ["Výrobca ho už neopravuje – diery zostávajú", "Je pomalý", "Nemá farebné ikony", "Nie je nebezpečný"], a: 0, sol: "skončila podpora" },
+        { k: "pick", t: "Čo opravujú bezpečnostné aktualizácie?", o: ["Chyby, cez ktoré môže prísť útočník", "Pomalý internet", "Zabudnuté heslá", "Rozbitý monitor"], a: 0, sol: "bezpečnostné diery" }],
+    memo: ["<b>Aktualizácie</b> zapínaj automaticky – opravujú bezpečnostné diery."], vedel: "Podpora Windows 7 skončila v januári 2020 – odvtedy nedostáva opravy." });
+
+  /* ================= PRIMA 8.3 – autorské práva ================= */
+  add("cc", { name: "Skladač licencie Creative Commons", ic: "🅭",
+    intro: "Nakreslil si obrázok a chceš ho zdieľať. Poskladaj licenciu <b>Creative Commons</b>: <b>BY</b> – uveď autora, <b>NC</b> – nie na zárobok, <b>ND</b> – nemeniť, <b>SA</b> – zdieľaj rovnako.",
+    c: [{ k: "l", t: "multi", l: "Podmienky:", o: [["NC", "NC – nekomerčne"], ["ND", "ND – bez úprav"], ["SA", "SA – zdieľať rovnako"]] }],
+    f(s) { const err = has(s.l, "ND") && has(s.l, "SA"); const name = "CC BY" + (has(s.l, "NC") ? "-NC" : "") + (has(s.l, "ND") ? "-ND" : "") + (has(s.l, "SA") ? "-SA" : "");
+      const U = [["📚 škola ho dá do prezentácie", true], ["💰 firma ho vytlačí na tričká na predaj", !has(s.l, "NC")], ["✏️ niekto ho prefarbí", !has(s.l, "ND")]];
+      return { html: err ? "" : `<div class="sx-addr big">🅭 ${name}</div>` + cards(U.map(([t, ok]) => ({ e: ok ? "✅" : "⛔", t }))), out: err ? ["bad", "❌ ND a SA sa nedajú spojiť – keď sa dielo nesmie meniť, nemá čo „zdieľať rovnako“."] : ["", "Vždy treba uviesť autora (BY)."], v: { name: err ? "chyba" : name } }; },
+    d: s => s.name,
+    g: [{ k: "snap", t: "Nastav licenciu: obrázok môžu všetci <b>upravovať</b>, ale <b>nie predávať</b>.", ok: s => s.name === "CC BY-NC" || s.name === "CC BY-NC-SA", sol: "CC BY-NC (prípadne s SA)" },
+        { k: "snap", t: "Nastav <b>najprísnejšiu</b> licenciu CC.", ok: s => s.name === "CC BY-NC-ND", sol: "CC BY-NC-ND" },
+        { k: "pick", t: "Čo znamená skratka <b>BY</b>?", o: ["Treba uviesť autora", "Treba zaplatiť", "Nesmie sa meniť", "Platí len na Slovensku"], a: 0, sol: "uvedenie autora" }],
+    memo: ["<b>Creative Commons</b>: BY autor, NC nekomerčne, ND bez úprav, SA zdieľať rovnako."], vedel: "Aj Wikipédia používa licenciu CC BY-SA – jej texty smieš použiť, ak uvedieš zdroj." });
+
+  add("smiem", { name: "Smiem to použiť v projekte?", ic: "⚖️",
+    intro: "Robíš školskú prezentáciu a plagát na predaj na jarmoku. Vyber obrázok, jeho licenciu a či uvedieš autora. Sleduj, či je to v poriadku.",
+    c: [{ k: "kde", t: "one", l: "Použitie:", o: [["skola", "📚 školská prezentácia"], ["predaj", "💰 plagát na predaj"]] }, { k: "lic", t: "one", l: "Obrázok:", o: [["moj", "vlastná fotka"], ["ccby", "CC BY"], ["ccnc", "CC BY-NC"], ["copy", "© všetky práva vyhradené"]] }, { k: "aut", t: "one", l: "Autora:", o: [["ano", "uvediem"], ["nie", "neuvediem"]] }],
+    f(s) { let ok, why; if (s.lic === "moj") { ok = true; why = "Vlastné dielo môžeš použiť, ako chceš."; } else if (s.lic === "copy") { ok = false; why = "Bez súhlasu autora sa použiť nesmie."; } else if (s.aut === "nie") { ok = false; why = "Licencia CC vyžaduje uviesť autora."; } else if (s.lic === "ccnc" && s.kde === "predaj") { ok = false; why = "NC = nie na zárobok."; } else { ok = true; why = "Licencia to dovoľuje."; }
+      return { out: [ok ? "ok" : "bad", (ok ? "✅ Smieš. " : "⛔ Nesmieš. ") + why], v: { ok } }; },
+    d: s => `${s.kde}, ${s.lic}, autor ${s.aut} → ${s.ok ? "smie" : "nesmie"}`,
+    g: [{ k: "snap", t: "Na <b>plagát na predaj</b> použi cudzí obrázok tak, aby to bolo <b>legálne</b>.", ok: s => s.kde === "predaj" && s.lic === "ccby" && s.ok, sol: "CC BY a uvedený autor" },
+        { k: "snap", t: "Ukáž chybu: obrázok CC BY v školskej prezentácii, ale <b>bez autora</b>.", ok: s => s.kde === "skola" && s.lic === "ccby" && !s.ok, sol: "neuvedený autor" },
+        { k: "pick", t: "Smieš do prezentácie dať obrázok <b>© všetky práva vyhradené</b> nájdený na internete?", o: ["Nie, iba so súhlasom autora", "Áno, je na internete", "Áno, ak ho zmenším", "Áno, ak je to škola"], a: 0, sol: "potrebný súhlas" }],
+    memo: ["Cudzie dielo používaj podľa <b>licencie</b> a vždy uveď <b>autora</b>."], vedel: "Autorské práva vznikajú automaticky – aj tvoja kresba je chránená, hoci nie je označená ©." });
+
+  /* ================= PRIMA 8.4 – soc. siete ================= */
+  add("sukromie", { name: "Nastavenie súkromia profilu", ic: "🔐",
+    intro: "Nastav si profil na sociálnej sieti. Vpravo vidíš, čo o tebe uvidí <b>cudzí človek</b>.",
+    c: [{ k: "ucet", t: "one", l: "Účet:", o: [["ver", "verejný"], ["sukr", "súkromný"]] }, { k: "foto", t: "one", l: "Profilová fotka:", o: [["tvar", "moja tvár"], ["avatar", "avatar"]] }, { k: "info", t: "multi", l: "V profile:", o: [["skola", "🏫 škola"], ["mesto", "📍 mesto"], ["tel", "📱 telefón"], ["hobby", "⚽ záľuby"]] }, { k: "pol", t: "one", l: "Poloha pri príspevkoch:", o: [["zap", "zapnutá"], ["vyp", "vypnutá"]] }],
+    f(s) { const pub = s.ucet === "ver"; const see = []; see.push(s.foto === "tvar" ? "📸 tvoju tvár" : "🙂 avatar"); if (pub) { s.info.forEach(x => see.push({ skola: "🏫 tvoju školu", mesto: "📍 tvoje mesto", tel: "📱 tvoje číslo", hobby: "⚽ záľuby" }[x])); if (s.pol === "zap") see.push("🗺️ kde práve si"); }
+      const risk = (s.foto === "tvar" ? 15 : 0) + (pub ? s.info.filter(x => x !== "hobby").length * 20 + (s.pol === "zap" ? 25 : 0) : 0);
+      return { html: `<div class="sx-two"><div>👤 <b>Cudzí uvidí:</b><br>${see.join("<br>")}</div></div>` + meter("Riziko", Math.min(100, risk), 1), v: { risk: Math.min(100, risk) } }; },
+    d: s => `${s.ucet}, riziko ${s.risk} %`,
+    g: [{ k: "snap", t: "Nastav profil tak, aby riziko bolo <b>0 %</b>, ale profil ukazoval tvoje <b>záľuby</b>.", ok: s => s.risk === 0 && s.info.includes("hobby"), sol: "avatar a súkromný účet (alebo verejný len so záľubami a bez polohy)" },
+        { k: "pick", t: "Čo urobí <b>súkromný účet</b>?", o: ["Príspevky vidia len schválení priatelia", "Nikto ťa nenájde", "Profil sa vymaže", "Je platený"], a: 0, sol: "len priatelia" },
+        { k: "pick", t: "Prečo nezverejňovať <b>polohu</b>?", o: ["Cudzí zistí, kde si a kedy nie si doma", "Spomalí to mobil", "Fotky budú horšie", "Nie je to dôležité"], a: 0, sol: "bezpečnosť" }],
+    memo: ["Nastav <b>súkromný účet</b>, nezverejňuj školu, telefón ani <b>polohu</b>."], vedel: "Aj z fotky z okna sa dá niekedy zistiť, kde bývaš – podľa výhľadu." });
+
+  add("dosah", { name: "Ako ďaleko sa príspevok dostane", ic: "📢",
+    intro: "Uverejníš fotku. Nastav, kto ju uvidí, a koľko ľudí ju <b>zdieľa</b> ďalej. Raz zverejnené sa už nedá úplne vziať späť.",
+    c: [{ k: "kto", t: "one", l: "Kto uvidí:", o: [["kam", "len najlepší kamaráti (5)"], ["pri", "priatelia (150)"], ["ver", "verejné"]] }, { k: "zd", t: "num", l: "Koľkí z nich zdieľajú ďalej:", min: 0, max: 20, def: 2, u: "%" }, { k: "scr", t: "one", l: "Niekto urobí snímku:", o: [["nie", "nie"], ["ano", "áno"]] }],
+    f(s) { const base = { kam: 5, pri: 150, ver: 1000 }[s.kto], r = s.zd / 100; let tot = base, cur = base; for (let i = 0; i < 3; i++) { cur = cur * r * 150; tot += cur; } tot = Math.round(tot);
+      return { reads: [["uvidí ju asi", nf(tot) + " ľudí", 1, tot > 1000], ["dá sa vziať späť?", s.scr === "ano" || s.zd > 0 ? "nie úplne" : "áno"]], v: { tot, back: !(s.scr === "ano" || s.zd > 0) } }; },
+    d: s => `uvidí ${nf(s.tot)} ľudí`,
+    g: [{ k: "snap", t: "Ukáž, ako fotka pre <b>priateľov</b> uvidí <b>viac ako 10 000</b> ľudí, keď ju zdieľa len pár percent.", ok: s => s.kto === "pri" && s.tot > 10000, sol: "priatelia + zdieľanie okolo 5 % a viac" },
+        { k: "snap", t: "Nastav, aby fotku videlo najmenej ľudí a dala sa ešte <b>vziať späť</b>.", ok: s => s.kto === "kam" && s.back, sol: "len kamaráti, nikto nezdieľa, žiadna snímka" },
+        { k: "pick", t: "Platí, že čo raz zverejníš, môžeš vždy zmazať?", o: ["Nie, mohli to skopírovať alebo zdieľať", "Áno, vždy", "Áno, ak je účet súkromný", "Áno, po 24 hodinách zmizne"], a: 0, sol: "digitálna stopa" }],
+    memo: ["Čo raz zverejníš, môže sa <b>šíriť</b> ďalej – vytvára to <b>digitálnu stopu</b>."], vedel: "Aj „miznúce“ príspevky sa dajú zachytiť snímkou obrazovky." });
+
+  /* ================= PRIMA 8.5 – bezpečná komunikácia ================= */
+  add("falosny", { name: "Detektor falošného profilu", ic: "🎭",
+    intro: "Žiadosť o priateľstvo ti poslal „Max, 13“. Pozri si jeho profil a nastav, čo na ňom vidíš. Detektor odhadne, či je profil falošný.",
+    c: [{ k: "vek", t: "one", l: "Účet vznikol:", o: [["vcera", "včera"], ["roky", "pred 3 rokmi"]] }, { k: "fot", t: "one", l: "Fotky:", o: [["model", "1 dokonalá fotka ako z reklamy"], ["vela", "veľa bežných fotiek"]] }, { k: "pri", t: "one", l: "Spoloční priatelia:", o: [["0", "žiadni"], ["5", "5 spolužiakov"]] }, { k: "pis", t: "one", l: "Píše:", o: [["darcek", "„pošli fotku, dám ti skiny zadarmo“"], ["bezne", "bežne o škole a hrách"]] }],
+    f(s) { let p = 0; p += s.vek === "vcera" ? 25 : 0; p += s.fot === "model" ? 20 : 0; p += s.pri === "0" ? 20 : 0; p += s.pis === "darcek" ? 35 : 0;
+      return { html: meter("Podozrenie na falošný profil", p, 1), out: [p >= 60 ? "bad" : p >= 30 ? "warn" : "ok", p >= 60 ? "🚩 Takmer isto falošný – žiadosť odmietni a povedz rodičom." : p >= 30 ? "⚠️ Opatrne – over si, kto to je." : "✅ Vyzerá ako skutočný spolužiak."], v: { p } }; },
+    d: s => `podozrenie ${s.p} %`,
+    g: [{ k: "snap", t: "Nastav profil, ktorý je <b>takmer isto falošný</b> (100 %).", ok: s => s.p === 100, sol: "nový účet, modelová fotka, žiadni spoloční priatelia, láka darčekmi" },
+        { k: "snap", t: "Nastav profil, ktorý vyzerá ako <b>skutočný spolužiak</b> (0 %).", ok: s => s.p === 0, sol: "starý účet, bežné fotky, spoloční priatelia, bežné rozhovory" },
+        { k: "pick", t: "Čo je najväčší varovný signál?", o: ["Pýta fotky výmenou za darček", "Má veľa fotiek", "Chodí do tvojej školy", "Má rád hry"], a: 0, sol: "lákanie darčekom" }],
+    memo: ["Falošný profil: <b>nový účet</b>, málo fotiek, žiadni spoloční priatelia, <b>láka darčekmi</b>."], vedel: "Fotku z profilu sa dá vyhľadať cez vyhľadávanie obrázkov – často sa ukáže, že patrí niekomu inému." });
+
+  const REQ = [["r1", "👦 Tomáš, spolužiak, 20 spoločných priateľov"], ["r2", "👩 „Sofia, 14“, 0 spoločných, účet z včera"], ["r3", "👨 neznámy dospelý, „modelingová agentúra“"], ["r4", "👵 babka"]];
+  add("ziadosti", { name: "Žiadosti o priateľstvo", ic: "🤝",
+    intro: "Prišli ti 4 žiadosti o priateľstvo. Pri každej rozhodni: <b>prijať</b>, <b>ignorovať</b> alebo <b>zablokovať a nahlásiť</b>.",
+    c: [{ k: "m", t: "each", l: "Žiadosti:", i: REQ, o: [["ok", "✅ prijať"], ["ign", "🤷 ignorovať"], ["blok", "🚩 zablokovať"]] }],
+    f(s) { let safe = 100, fr = 0; REQ.forEach(([k]) => { const v = s.m[k]; if (!v) return; if ((k === "r2" || k === "r3") && v === "ok") safe -= 50; if ((k === "r1" || k === "r4") && v === "ok") fr++; });
+      return { html: meter("Bezpečnosť", safe) + meter("Spojenie s blízkymi", fr / 2 * 100), v: { safe, fr, r3: s.m.r3 || "" } }; },
+    d: s => `bezpečnosť ${s.safe} %, blízki ${s.fr}/2`,
+    g: [{ k: "snap", t: "Rozhodni tak, aby bezpečnosť aj spojenie s blízkymi boli <b>100 %</b> a „agentúru“ <b>nahlás</b>.", ok: s => s.safe === 100 && s.fr === 2 && s.r3 === "blok", sol: "Tomáš a babka prijať, Sofiu ignorovať alebo zablokovať, agentúru zablokovať" },
+        { k: "pick", t: "Prečo je podozrivý „agent modelingovej agentúry“ píšuci deťom?", o: ["Dospelý cudzinec láka deti – môže ísť o zneužitie", "Agentúry nemajú profily", "Lebo píše po slovensky", "Nie je podozrivý"], a: 0, sol: "nebezpečný dospelý" },
+        { k: "pick", t: "Koho prijímať za priateľov?", o: ["Ľudí, ktorých poznám aj naživo", "Každého, kto pošle žiadosť", "Tých, čo majú pekné fotky", "Najmä neznámych"], a: 0, sol: "len známych" }],
+    memo: ["Za priateľov prijímaj iba ľudí, ktorých <b>poznáš naživo</b>. Podozrivé profily <b>nahlás</b>."], vedel: "Na sociálnych sieťach je odhadom až desatina účtov falošných." });
+
+  /* ===== CSS doplnky pre nastavovacie simulátory ===== */
+  const css = `.sx-each{margin:8px 0}.sx-ei{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0;border-bottom:1px dashed #D6DCE6}.sx-ei>span{flex:1 1 220px;font-weight:600;font-size:14px}.sx-ei .sx-ctl{flex:0 1 auto}
+  .sx-seq{display:flex;flex-wrap:wrap;gap:4px;align-items:center;background:#fff;border:1px dashed #9AA6B8;border-radius:10px;padding:8px;margin:6px 0;min-height:42px}.sx-arr{color:#566381;font-weight:700}.sx-chip.used{opacity:.45}
+  .sx-unit{font-size:13px;color:#566381}.sx-prev{margin:10px 0 4px}
+  .sx-meter{display:flex;align-items:center;gap:10px;margin:6px 0}.sx-meter span{min-width:190px;font-weight:700;font-size:13.5px}.sx-meter>div{flex:1;height:14px;background:#E3E8F0;border-radius:999px;overflow:hidden}.sx-meter i{display:block;height:100%;transition:width .3s}.sx-meter b{min-width:48px;text-align:right}
+  .sx-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.sx-card{background:#fff;border:1.5px solid #D6DCE6;border-radius:12px;padding:8px;text-align:center;display:flex;flex-direction:column;gap:2px}.sx-card.ok{border-color:#12805A;background:#F2FBF6}.sx-card .e{font-size:22px}.sx-card small{color:#566381;font-size:12px}
+  .sx-mail>div{background:#fff;border:1px solid #D6DCE6;border-radius:8px;padding:6px 10px;margin:4px 0;font-size:14px}.sx-mail .star{border-left:5px solid #F2A516}.sx-mail .spam{opacity:.5;text-decoration:line-through}.sx-mail .del{opacity:.35}
+  .sx-two{display:flex;gap:8px;flex-wrap:wrap}.sx-two>div{flex:1 1 140px;background:#fff;border:1px solid #D6DCE6;border-radius:10px;padding:8px 10px;font-size:14px}
+  .sx-res{margin:6px 0;padding-left:22px}.sx-res li{background:#fff;border:1px solid #DCE3EC;border-radius:8px;padding:5px 9px;margin:4px 0;font-size:14px}.sx-res li.ad{background:#FFF8E5}.sx-res em{font-style:normal;font-size:11px;background:#F2A516;color:#fff;border-radius:4px;padding:0 5px}.sx-res small{color:#566381}
+  .sx-note-card{background:#FFFDF2;border:1px solid #E8DCA8;border-radius:10px;padding:8px 12px;font-size:14px}
+  .sx-bubble{background:#fff;border:1.6px solid #2F5BEA;border-radius:16px 16px 16px 4px;padding:10px 14px;font-size:16px;margin:6px 0 10px;max-width:520px}
+  .sx-chain{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}.sx-chain span b{color:#C0392B}
+  .sx-site{border:1.6px solid #9AA6B8;border-radius:10px;overflow:hidden;background:#fff}.sx-site .nav,.sx-site .sub{display:flex;gap:2px;background:#1E3FA8;padding:4px}.sx-site .sub{background:#D5DFFB}.sx-site span{padding:5px 10px;font-size:13px;color:#fff;border-radius:6px}.sx-site .sub span{color:#16213A}.sx-site span.on{background:#F2A516;color:#16213A}.sx-site .body{padding:16px;font-size:16px}
+  .sx-ipo{display:flex;gap:6px;align-items:stretch;flex-wrap:wrap}.sx-ipo>div{flex:1 1 120px;background:#fff;border:1.5px solid #D6DCE6;border-radius:10px;padding:8px;font-size:13.5px;text-align:center}.sx-ipo b{display:block;color:#1E3FA8;margin-bottom:4px}
+  .sx-load{height:20px;background:#E3E8F0;border-radius:999px;overflow:hidden}.sx-load i{display:block;height:100%;background:linear-gradient(90deg,#12805A,#F2A516,#C0392B)}
+  .sx-pc{font-size:22px;font-weight:700;background:#fff;border:1.6px solid #9AA6B8;border-radius:12px;padding:14px;text-align:center}.sx-pc.on{border-color:#12805A;background:#EFFAF5}
+  .sx-cores{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}.sx-cores>div{background:#fff;border:1px solid #D6DCE6;border-radius:10px;padding:6px 8px;font-size:13px}
+  .sx-lab-grid{display:flex;flex-wrap:wrap;gap:6px;font-size:26px}
+  @media (max-width:640px){.sx-meter span{min-width:110px;font-size:12px}.sx-ei>span{flex-basis:100%}}`;
+  const st = document.createElement("style"); st.textContent = css; (document.head || document.documentElement).appendChild(st);
+})();
+/* ===== SIMULÁTORY – SEKUNDA ===== */
+(function () {
+  "use strict";
+  const { mk, meter, cards, has } = SIMDU.P, { esc, nf } = SIMDU.H, G = SIMDU.G, Q = SIMDU.Q;
+  const add = (k, s) => { SIMDU.SIMS[k] = mk(s); };
+  const pct = x => Math.max(0, Math.min(100, Math.round(x)));
+  const res = (p, a, b, c) => [p >= 80 ? "ok" : p >= 50 ? "warn" : "bad", p >= 80 ? a : p >= 50 ? b : c];
+
+  /* 1.3 Zložka, stromová štruktúra */
+  const SF = [["f1", "📄 referat_dejepis.docx"], ["f2", "🖼️ vylet_tatry.jpg"], ["f3", "🎵 pesnicka.mp3"], ["f4", "📄 ulohy_matika.docx"], ["f5", "🖼️ selfie.png"]];
+  add("s_strom", { name: "Upratovanie do priečinkov", ic: "🗂️",
+    intro: "Na ploche je neporiadok. Každý súbor presuň do správneho <b>priečinka</b>. Vpravo uvidíš <b>stromovú štruktúru</b> a <b>cestu</b> k súborom.",
+    c: [{ k: "m", t: "each", l: "Súbor → priečinok:", i: SF, o: [["Skola\\Dejepis", "📁 Škola\\Dejepis"], ["Skola\\Matika", "📁 Škola\\Matika"], ["Fotky", "📁 Fotky"], ["Hudba", "📁 Hudba"]] }],
+    f(s) { const A = { f1: "Skola\\Dejepis", f2: "Fotky", f3: "Hudba", f4: "Skola\\Matika", f5: "Fotky" }, n = SF.filter(([k]) => s.m[k] === A[k]).length;
+      const tree = {}; SF.forEach(([k, l]) => { const d = s.m[k] || "Plocha"; (tree[d] = tree[d] || []).push(l); });
+      return { html: `<div class="sx-tree">📁 C:\\Users\\Ziak\\Dokumenty${Object.keys(tree).sort().map(d => `<div>└ 📁 ${d}${tree[d].map(f => `<div>└ ${f}</div>`).join("")}</div>`).join("")}</div>`, reads: [["správne zaradené", n + " / 5", 1]], v: { n, p1: s.m.f1 || "" } }; },
+    d: s => `správne ${s.n} z 5`,
+    g: [G("Uprac <b>všetkých 5</b> súborov do správnych priečinkov.", s => s.n === 5, "referát → Dejepis, úlohy → Matika, fotky → Fotky, pieseň → Hudba"),
+        Q("Aká je cesta k súboru referat_dejepis.docx po upratovaní?", ["C:\\Users\\Ziak\\Dokumenty\\Skola\\Dejepis\\referat_dejepis.docx", "C:\\Dejepis\\Skola\\referat_dejepis.docx", "Dokumenty/referat_dejepis", "C:\\referat_dejepis.docx\\Dejepis"], "cesta ide od koreňa disku cez priečinky až k súboru"),
+        Q("Prečo je dobré mať súbory v priečinkoch?", ["Rýchlo ich nájdem a mám poriadok", "Zaberajú menej miesta", "Počítač je rýchlejší", "Nemusím ich ukladať"], "poriadok a rýchle hľadanie")],
+    memo: ["<b>Priečinok</b> (zložka) môže obsahovať súbory aj ďalšie priečinky – vzniká <b>strom</b>.", "<b>Cesta</b> ukazuje, kde súbor leží: C:\\…\\priečinok\\súbor."], vedel: "Spätná lomka \\ oddeľuje priečinky vo Windows, v Linuxe a na webe sa používa lomka /." });
+
+  const TREE = { "C:": ["Users", "Windows"], "Users": ["Ziak"], "Ziak": ["Dokumenty", "Obrázky", "Hudba"], "Dokumenty": ["Skola"], "Skola": ["Biologia"], "Obrázky": ["Leto2026"], "Windows": [], "Hudba": [], "Biologia": [], "Leto2026": [] };
+  add("s_cesta", { name: "Navigácia v Prieskumníkovi", ic: "🧭",
+    intro: "Prechádzaj priečinkami ako v Prieskumníkovi. Klikaj na priečinky v aktuálnom priečinku alebo na <b>⬆ o úroveň vyššie</b>. Hore vidíš <b>adresný riadok</b> s cestou.",
+    c: [{ k: "p", t: "seq", l: "Kliky:", rep: 1, max: 12, o: [["..", "⬆ o úroveň vyššie"]].concat(Object.keys(TREE).filter(x => x !== "C:").map(x => [x, "📁 " + x])) }],
+    f(s) { let cur = ["C:"], bad = 0; s.p.forEach(x => { if (x === "..") { if (cur.length > 1) cur.pop(); } else if ((TREE[cur[cur.length - 1]] || []).includes(x)) cur.push(x); else bad++; });
+      const here = cur[cur.length - 1]; return { html: `<div class="sx-addr">📂 ${cur.join("\\")}</div>` + cards((TREE[here] || []).map(x => ({ e: "📁", t: x })).concat(TREE[here].length ? [] : [{ e: "📭", t: "prázdny" }])), reads: [["klikov", s.p.length], ["neplatné", bad, 0, bad]], v: { path: cur.join("\\"), n: s.p.length, bad } }; },
+    d: s => `${s.path} (${s.n} klikov)`,
+    g: [G("Dostaň sa do priečinka <b>Biologia</b> na čo najmenej klikov.", s => s.path === "C:\\Users\\Ziak\\Dokumenty\\Skola\\Biologia" && s.n === 5 && !s.bad, "Users → Ziak → Dokumenty → Skola → Biologia (5 klikov)"),
+        G("Z priečinka Biologia sa presuň do <b>Leto2026</b> (cesta musí byť správna).", s => s.path === "C:\\Users\\Ziak\\Obrázky\\Leto2026" && !s.bad, "3× ⬆, potom Obrázky → Leto2026"),
+        Q("Čo je <b>koreňový priečinok</b>?", ["Najvyšší priečinok disku, napr. C:\\", "Priečinok Dokumenty", "Kôš", "Posledný priečinok v strome"], "C:\\ – začiatok stromu")],
+    memo: ["Adresný riadok ukazuje <b>cestu</b>, ⬆ ide o <b>úroveň vyššie</b>.", "Koreň disku je <b>C:\\</b>."], vedel: "Klávesová skratka Alt + šípka hore v Prieskumníkovi ide o úroveň vyššie." });
+
+  /* 1.4 Operačný systém */
+  const OST = [["t1", "▶️ spustím hru"], ["t2", "💾 uložím referát na disk"], ["t3", "🖨️ tlačím na novej tlačiarni"], ["t4", "🖱️ kliknem na ikonu"], ["t5", "🔑 prihlásim sa heslom"]];
+  add("s_osuloh", { name: "Kto to v OS zariadi?", ic: "🧑‍✈️",
+    intro: "Operačný systém je ako <b>riaditeľ počítača</b>. Má oddelenia: <b>správu procesov a pamäte</b>, <b>správu súborov</b>, <b>ovládače zariadení</b>, <b>používateľské rozhranie</b> a <b>zabezpečenie</b>. Ku každej činnosti priraď oddelenie.",
+    c: [{ k: "m", t: "each", l: "Činnosť → časť OS:", i: OST, o: [["proc", "⚙️ procesy a pamäť"], ["sub", "📁 súbory"], ["ovl", "🔌 ovládače"], ["ui", "🖼️ rozhranie"], ["sec", "🔐 zabezpečenie"]] }],
+    f(s) { const A = { t1: "proc", t2: "sub", t3: "ovl", t4: "ui", t5: "sec" }, n = OST.filter(([k]) => s.m[k] === A[k]).length; return { html: meter("Počítač funguje", n * 20), v: { n } }; },
+    d: s => `správne ${s.n} z 5`,
+    g: [G("Priraď správne <b>všetkých 5</b> činností.", s => s.n === 5, "hra – procesy, referát – súbory, tlačiareň – ovládače, ikona – rozhranie, heslo – zabezpečenie"),
+        Q("Ktorý z týchto programov <b>je</b> operačný systém?", ["Linux", "Word", "Chrome", "Minecraft"], "Linux"),
+        Q("Čo by sa stalo bez operačného systému?", ["Počítač by sa zapol, ale nedalo by sa s ním pracovať", "Počítač by bol rýchlejší", "Fungoval by len internet", "Nič"], "OS sprostredkúva prácu s hardvérom")],
+    memo: ["OS riadi <b>procesy, pamäť, súbory, zariadenia</b> a poskytuje <b>rozhranie</b>."], vedel: "Aj v práčke či chladničke môže bežať jednoduchý operačný systém." });
+
+  add("s_boot", { name: "Štart počítača krok za krokom", ic: "🔋",
+    intro: "Po stlačení tlačidla prebehne <b>štart (bootovanie)</b>. Zoraď kroky. Ak je niečo v zlom poradí, počítač sa nezapne.",
+    c: [{ k: "s", t: "seq", l: "Poradie:", o: [["zap", "🔘 stlačím tlačidlo"], ["uefi", "🧾 spustí sa UEFI (BIOS)"], ["test", "🩺 test hardvéru"], ["zav", "🚚 zavádzač nájde OS na disku"], ["jadro", "🧠 načíta sa jadro OS"], ["prihl", "🔑 prihlasovacia obrazovka"]] }],
+    f(s) { const A = ["zap", "uefi", "test", "zav", "jadro", "prihl"], n = s.s.filter((x, i) => A[i] === x).length; return { html: meter("Štart", n / 6 * 100), out: n === 6 ? ["ok", "✅ Windows sa spustil."] : s.s.length === 6 ? ["bad", "❌ Štart sa zasekol."] : null, v: { n } }; },
+    d: s => `správne ${s.n} zo 6 krokov`,
+    g: [G("Zoraď štart počítača <b>správne</b>.", s => s.n === 6, "tlačidlo → UEFI → test → zavádzač → jadro → prihlásenie"),
+        Q("Kde je uložený operačný systém, kým sa počítač zapína?", ["Na disku", "V RAM", "V monitore", "V myši"], "na disku – zavádzač ho načíta do RAM"),
+        Q("Čo je <b>UEFI (BIOS)</b>?", ["Program na základnej doske, ktorý spustí počítač", "Antivírus", "Hra", "Druh disku"], "firmvér dosky")],
+    memo: ["Štart: <b>UEFI/BIOS → test → zavádzač → jadro OS → prihlásenie</b>."], vedel: "Rýchle spustenie vo Windows ukladá časť systému pri vypnutí, preto štart trvá kratšie." });
+
+  /* 1.5 Nastavenia Windows */
+  add("s_vzhlad", { name: "Prispôsob si plochu", ic: "🎨",
+    intro: "V <b>Nastaveniach → Prispôsobenie</b> a <b>Obrazovka</b> zmeníš vzhľad Windows. Nastav ho a sleduj náhľad.",
+    c: [{ k: "rez", t: "one", l: "Režim:", o: [["svetly", "☀️ svetlý"], ["tmavy", "🌙 tmavý"]] }, { k: "tap", t: "one", l: "Pozadie:", o: [["#2F5BEA", "modré"], ["#12805A", "zelené"], ["#C2560C", "oranžové"]] }, { k: "zv", t: "one", l: "Zväčšenie:", o: [["100", "100 %"], ["150", "150 %"], ["200", "200 %"]] }, { k: "noc", t: "one", l: "Nočné svetlo:", o: [["vyp", "vypnuté"], ["zap", "zapnuté"]] }],
+    f(s) { const dk = s.rez === "tmavy", f = +s.zv / 100;
+      return { html: `<div class="sx-desk" style="background:${s.tap};filter:${s.noc === "zap" ? "sepia(.45)" : "none"}"><div class="win" style="background:${dk ? "#202124" : "#fff"};color:${dk ? "#fff" : "#16213A"};font-size:${12 * f}px">📁 Prieskumník<br>Dokumenty · Obrázky</div><div class="bar" style="background:${dk ? "#111" : "#E9EDF3"}"><span style="font-size:${14 * f}px">⊞</span></div></div>`, v: {} }; },
+    d: s => `${s.rez}, ${s.zv} %, nočné ${s.noc}`,
+    g: [G("Nastav <b>tmavý</b> režim, <b>zelené</b> pozadie a <b>nočné svetlo</b> na večer.", s => s.rez === "tmavy" && s.tap === "#12805A" && s.noc === "zap", "tmavý + zelené + nočné svetlo"),
+        G("Babka zle vidí – nastav <b>najväčšie</b> zväčšenie a svetlý režim.", s => s.zv === "200" && s.rez === "svetly", "200 %, svetlý"),
+        Q("Na čo je <b>nočné svetlo</b>?", ["Obmedzí modré svetlo večer, aby sa lepšie zaspávalo", "Rozsvieti klávesnicu", "Zapne baterku", "Šetrí internet"], "menej modrého svetla")],
+    memo: ["Vzhľad: Nastavenia → <b>Prispôsobenie</b>, veľkosť: <b>Obrazovka → Mierka</b>."], vedel: "Klávesová skratka Win + I otvorí Nastavenia." });
+
+  add("s_ucty", { name: "Používateľské účty", ic: "👥",
+    intro: "Na rodinnom počítači majú účty viacerí. <b>Správca</b> smie inštalovať programy a meniť systém, <b>štandardný</b> používateľ nie. Nastav účty a sleduj, kto čo smie.",
+    c: [{ k: "ja", t: "one", l: "Môj účet:", o: [["spr", "správca"], ["std", "štandardný"]] }, { k: "brat", t: "one", l: "Mladší brat:", o: [["spr", "správca"], ["std", "štandardný"], ["det", "detský (rodinná kontrola)"]] }, { k: "heslo", t: "one", l: "Heslá:", o: [["nie", "bez hesla"], ["ano", "každý má heslo"]] }],
+    f(s) { const risk = (s.brat === "spr" ? 40 : 0) + (s.ja === "spr" ? 20 : 0) + (s.heslo === "nie" ? 40 : 0);
+      return { html: cards([{ e: s.ja === "spr" ? "✅" : "⛔", t: "ja: inštalácia hry" }, { e: s.brat === "spr" ? "✅" : "⛔", t: "brat: inštalácia hry" }, { e: s.brat === "det" ? "⏱️" : "—", t: "brat: časový limit" }, { e: s.heslo === "ano" ? "🔒" : "🔓", t: "súkromie súborov" }]) + meter("Riziko", risk, 1), v: { risk } }; },
+    d: s => `ja ${s.ja}, brat ${s.brat}, heslá ${s.heslo}, riziko ${s.risk} %`,
+    g: [G("Nastav účty <b>najbezpečnejšie</b>: brat s časovým limitom, každý s heslom, riziko 0 %.", s => s.risk === 0 && s.brat === "det", "ja štandardný, brat detský, heslá"),
+        Q("Prečo nepracovať stále ako <b>správca</b>?", ["Vírus by mal rovnaké práva a mohol by meniť systém", "Správca nemá internet", "Je to pomalšie", "Správca nevidí súbory"], "menšie práva = menšie škody"),
+        Q("Čo nesmie <b>štandardný</b> používateľ?", ["Inštalovať programy pre všetkých a meniť systém", "Písať v programe Word", "Pozerať video", "Ukladať svoje súbory"], "systémové zmeny")],
+    memo: ["<b>Správca</b> mení systém, <b>štandardný</b> účet je bezpečnejší na bežnú prácu."], vedel: "Keď program pýta „Povoliť zmeny v zariadení?“, je to Kontrola používateľských kont (UAC)." });
+
+  /* 1.6 Prostredie OS */
+  add("s_osporov", { name: "Štyri systémy, jedna úloha", ic: "🖥️",
+    intro: "Vyber operačný systém a úlohu. Simulátor ukáže, <b>kde a ako</b> sa to v danom systéme robí.",
+    c: [{ k: "os", t: "one", l: "Systém:", o: [["win", "Windows"], ["lin", "Linux (Ubuntu)"], ["and", "Android"], ["ios", "iOS"]] }, { k: "u", t: "one", l: "Úloha:", o: [["app", "nainštalovať aplikáciu"], ["set", "otvoriť nastavenia"], ["sub", "nájsť súbory"]] }],
+    f(s) { const T = { win: { app: "Microsoft Store", set: "⊞ Štart → ⚙️ Nastavenia", sub: "📁 Prieskumník" }, lin: { app: "Softvérové centrum / apt v termináli", set: "⚙️ Nastavenia v ponuke aplikácií", sub: "📁 Súbory (Nautilus)" }, and: { app: "Google Play", set: "⚙️ Nastavenia (ozubené koliesko)", sub: "📁 Súbory" }, ios: { app: "App Store", set: "⚙️ Nastavenia", sub: "📁 Súbory" } };
+      return { html: `<div class="sx-addr big">${T[s.os][s.u]}</div>`, v: { r: T[s.os][s.u] } }; },
+    d: s => `${s.os}: ${esc(s.r)}`,
+    g: [G("Zisti, kde sa inštalujú aplikácie v <b>iPhone</b>.", s => s.os === "ios" && s.u === "app", "App Store"),
+        G("Zisti, ako sa v <b>Linuxe</b> inštalujú programy.", s => s.os === "lin" && s.u === "app", "Softvérové centrum alebo príkaz apt"),
+        Q("Ktorý systém je <b>otvorený a zadarmo</b>?", ["Linux", "Windows", "iOS", "macOS"], "Linux")],
+    memo: ["Obchody s aplikáciami: <b>Microsoft Store, Google Play, App Store</b>, v Linuxe správca balíkov."], vedel: "Android je postavený na jadre Linuxu." });
+
+  const DESK = [["e1", "⊞ tlačidlo vľavo dole"], ["e2", "spodný pás s ikonami programov"], ["e3", "hodiny, zvuk a Wi-Fi vpravo dole"], ["e4", "obdĺžnik s programom a tromi tlačidlami hore"], ["e5", "obrázok s názvom na ploche"]];
+  add("s_plocha", { name: "Popíš plochu Windows", ic: "🪟",
+    intro: "Na pracovnej ploche je viac častí. Ku každému popisu vyber správny názov.",
+    c: [{ k: "m", t: "each", l: "Čo to je?", i: DESK, o: [["start", "tlačidlo Štart"], ["panel", "panel úloh"], ["oznam", "oznamovacia oblasť"], ["okno", "okno"], ["ikona", "ikona"]] }],
+    f(s) { const A = { e1: "start", e2: "panel", e3: "oznam", e4: "okno", e5: "ikona" }, n = DESK.filter(([k]) => s.m[k] === A[k]).length; return { html: `<div class="sx-desk" style="background:#2F5BEA"><div class="win">▭ okno &nbsp; – ☐ ✕</div><div class="bar"><span>⊞</span><span>📁 🌐 📝</span><span>🔊 📶 12:45</span></div></div>` + meter("Správne", n * 20), v: { n } }; },
+    d: s => `správne ${s.n} z 5`,
+    g: [G("Pomenuj <b>všetkých 5</b> častí správne.", s => s.n === 5, "Štart, panel úloh, oznamovacia oblasť, okno, ikona"),
+        Q("Čo urobí tlačidlo <b>–</b> v rohu okna?", ["Minimalizuje okno na panel úloh", "Zavrie program", "Zväčší okno", "Vymaže súbor"], "minimalizovať"),
+        Q("Kde nájdeš <b>hodiny a Wi-Fi</b>?", ["V oznamovacej oblasti", "V ponuke Štart", "V Koši", "V Prieskumníkovi"], "vpravo dole")],
+    memo: ["Plocha: <b>ikony</b>, <b>panel úloh</b>, <b>Štart</b>, <b>oznamovacia oblasť</b>, <b>okná</b>."], vedel: "Win + D skryje všetky okná a ukáže plochu." });
+
+  /* 1.7 Kancelárske balíky */
+  add("s_balik", { name: "Vybav triedu programami", ic: "🧰",
+    intro: "Škola potrebuje kancelárske programy do učebne s <b>30 počítačmi</b>. Vyber balík a sleduj cenu a čo budú vedieť.",
+    c: [{ k: "b", t: "one", l: "Balík:", o: [["ms", "Microsoft 365 (5 € / PC mesačne)"], ["lo", "LibreOffice (zadarmo)"], ["gd", "Google Dokumenty (zadarmo, online)"]] }, { k: "net", t: "one", l: "Internet v učebni:", o: [["ano", "funguje"], ["nie", "vypadol"]] }],
+    f(s) { const cost = s.b === "ms" ? 30 * 5 * 10 : 0, works = !(s.b === "gd" && s.net === "nie");
+      return { html: cards([{ e: "📝", t: s.b === "ms" ? "Word" : s.b === "lo" ? "Writer" : "Dokumenty", s: "text" }, { e: "📊", t: s.b === "ms" ? "Excel" : s.b === "lo" ? "Calc" : "Tabuľky", s: "tabuľky" }, { e: "📽️", t: s.b === "ms" ? "PowerPoint" : s.b === "lo" ? "Impress" : "Prezentácie", s: "prezentácie" }]), reads: [["cena za školský rok", nf(cost) + " €"], ["dá sa pracovať", works ? "áno" : "nie"]], v: { cost, works } }; },
+    d: s => `${s.b}, ${nf(s.cost)} €, ${s.works ? "funguje" : "nefunguje"}`,
+    g: [G("Vyber balík <b>zadarmo</b>, ktorý funguje aj <b>bez internetu</b>.", s => s.b === "lo" && s.cost === 0 && s.works, "LibreOffice"),
+        G("Ukáž, kedy online balík <b>nefunguje</b>.", s => !s.works, "Google Dokumenty bez internetu"),
+        Q("Ako sa volá tabuľkový procesor v LibreOffice?", ["Calc", "Excel", "Writer", "Impress"], "Calc")],
+    memo: ["Balíky: <b>Microsoft 365</b> (platený), <b>LibreOffice</b> (zadarmo), <b>Google</b> (online)."], vedel: "Žiaci majú cez školu Microsoft 365 často zadarmo vďaka licencii ministerstva." });
+
+  add("s_format", { name: "V akom formáte to poslať?", ic: "📤",
+    intro: "Posielaš sloh rôznym ľuďom. Vyber formát a sleduj, či ho príjemca otvorí a či ho môže meniť.",
+    c: [{ k: "kto", t: "one", l: "Príjemca:", o: [["uc", "pani učiteľka (Word)"], ["ka", "kamarát (LibreOffice)"], ["tl", "tlačiareň v copy centre"]] }, { k: "f", t: "one", l: "Formát:", o: [["docx", ".docx"], ["odt", ".odt"], ["pdf", ".pdf"]] }],
+    f(s) { const opens = s.f === "pdf" || s.kto !== "tl" || false, edit = s.f !== "pdf", look = s.f === "pdf" ? "presne ako u teba" : (s.kto === "ka" && s.f === "docx") || (s.kto === "uc" && s.f === "odt") ? "môže sa trochu posunúť" : "v poriadku";
+      const ok = s.kto === "tl" ? s.f === "pdf" : true;
+      return { reads: [["otvorí ho", ok ? "áno" : "nevie isto"], ["môže meniť", edit ? "áno" : "nie"], ["vzhľad", look]], v: { ok, edit, look } }; },
+    d: s => `${s.kto} – ${s.f}: ${s.look}${s.edit ? ", upraviteľný" : ""}`,
+    g: [G("Pošli sloh do <b>copy centra</b> tak, aby vyzeral presne ako u teba.", s => s.kto === "tl" && s.f === "pdf", ".pdf"),
+        G("Pošli sloh <b>kamarátovi s LibreOffice</b>, aby ho mohol upraviť a nič sa neposunulo.", s => s.kto === "ka" && s.f === "odt", ".odt"),
+        Q("Prečo sa na tlač a úrady posiela <b>PDF</b>?", ["Vyzerá všade rovnako a ťažko sa mení", "Je najmenší", "Dá sa ľahko upravovať", "Funguje len vo Worde"], "pevný vzhľad")],
+    memo: ["<b>.docx</b> – Word, <b>.odt</b> – LibreOffice, <b>.pdf</b> – na čítanie a tlač."], vedel: "PDF vymyslela firma Adobe v roku 1993." });
+
+  /* 1.8 Aplikačný softvér */
+  const AF = [["a1", "📄 navod.pdf"], ["a2", "🎵 hit.mp3"], ["a3", "🖼️ dovolenka.jpg"], ["a4", "🎬 film.mp4"], ["a5", "🗜️ fotky.zip"]];
+  add("s_otvorit", { name: "Otvoriť pomocou…", ic: "📂",
+    intro: "Každý typ súboru potrebuje vhodný program. Ku každému súboru vyber, čím ho otvoríš.",
+    c: [{ k: "m", t: "each", l: "Súbor → program:", i: AF, o: [["pdf", "📕 prehliadač PDF"], ["hud", "🎧 prehrávač hudby"], ["foto", "🖼️ prehliadač fotiek"], ["vid", "▶️ prehrávač videa"], ["arch", "🗜️ archivátor"]] }],
+    f(s) { const A = { a1: "pdf", a2: "hud", a3: "foto", a4: "vid", a5: "arch" }, n = AF.filter(([k]) => s.m[k] === A[k]).length; return { html: meter("Otvorené súbory", n * 20), v: { n } }; },
+    d: s => `správne ${s.n} z 5`,
+    g: [G("Ku <b>všetkým 5</b> súborom vyber správny program.", s => s.n === 5, "PDF, hudba, fotky, video, archivátor"),
+        Q("Podľa čoho Windows vie, čím súbor otvoriť?", ["Podľa prípony", "Podľa veľkosti", "Podľa dátumu", "Podľa farby ikony"], "prípona"),
+        Q("Ktorý program je <b>prehrávač videa</b>?", ["VLC", "Acrobat Reader", "Paint", "7-Zip"], "VLC")],
+    memo: ["Program sa vyberá podľa <b>prípony</b> súboru."], vedel: "VLC prehrá takmer každý formát videa a je zadarmo." });
+
+  add("s_pdf", { name: "Prehliadač PDF", ic: "📕",
+    intro: "Máš 12-stranový návod v PDF. Nastav zobrazenie a hľadaj slovo. Sleduj, koľko vidíš naraz a kde sa slovo nachádza.",
+    c: [{ k: "z", t: "one", l: "Lupa:", o: [["50", "50 %"], ["100", "100 %"], ["fit", "prispôsobiť strane"]] }, { k: "rz", t: "one", l: "Rozloženie:", o: [["1", "jedna strana"], ["2", "dve strany vedľa seba"]] }, { k: "q", t: "one", l: "Hľadať (Ctrl + F):", o: [["", "—"], ["batéria", "batéria"], ["záruka", "záruka"]] }],
+    f(s) { const hits = { "": [], batéria: [2, 5, 9], záruka: [12] }[s.q]; const vis = s.z === "fit" ? (s.rz === "2" ? 2 : 1) : s.z === "50" ? (s.rz === "2" ? 4 : 2) : .5 * +s.rz;
+      return { html: `<div class="sx-pages">${[...Array(12).keys()].map(i => `<span class="${hits.includes(i + 1) ? "hit" : ""}">${i + 1}</span>`).join("")}</div>`, reads: [["strán naraz", nf(vis, vis % 1 ? 1 : 0)], ["nájdené na stranách", hits.join(", ") || "—"]], v: { vis, hits: hits.join(",") } }; },
+    d: s => `vidno ${s.vis} str., hľadanie: ${s.hits || "—"}`,
+    g: [G("Nastav, aby si naraz videl <b>dve celé strany</b>.", s => s.vis === 2, "prispôsobiť strane + dve strany"),
+        G("Nájdi, na ktorej strane je informácia o <b>záruke</b>.", s => s.hits === "12", "Ctrl + F „záruka“ → strana 12"),
+        Q("Ktorá skratka otvorí hľadanie v dokumente?", ["Ctrl + F", "Ctrl + P", "Ctrl + S", "Alt + F4"], "Ctrl + F")],
+    memo: ["V PDF: <b>lupa</b>, <b>rozloženie strán</b>, hľadanie <b>Ctrl + F</b>."], vedel: "PDF sa dá otvoriť aj priamo v internetovom prehliadači." });
+
+  /* 2.1 Prostredie Wordu */
+  const WA = [["w1", "zmeniť písmo na tučné"], ["w2", "vložiť obrázok"], ["w3", "nastaviť okraje strany"], ["w4", "skontrolovať pravopis"], ["w5", "zapnúť pravítko"]];
+  add("s_pas", { name: "Kde je to tlačidlo?", ic: "🎀",
+    intro: "Word má <b>pás s nástrojmi</b> rozdelený na <b>karty</b>. Ku každej činnosti vyber kartu, na ktorej nájdeš tlačidlo.",
+    c: [{ k: "m", t: "each", l: "Činnosť → karta:", i: WA, o: [["dom", "Domov"], ["vlo", "Vložiť"], ["roz", "Rozloženie"], ["rev", "Revízia"], ["zob", "Zobraziť"]] }],
+    f(s) { const A = { w1: "dom", w2: "vlo", w3: "roz", w4: "rev", w5: "zob" }, n = WA.filter(([k]) => s.m[k] === A[k]).length; return { html: `<div class="sx-ribbon">${["Súbor", "Domov", "Vložiť", "Návrh", "Rozloženie", "Referencie", "Revízia", "Zobraziť"].map(x => `<span>${x}</span>`).join("")}</div>` + meter("Nájdené tlačidlá", n * 20), v: { n } }; },
+    d: s => `správne ${s.n} z 5`,
+    g: [G("Nájdi kartu pre <b>všetkých 5</b> činností.", s => s.n === 5, "Domov, Vložiť, Rozloženie, Revízia, Zobraziť"),
+        Q("Kde je príkaz <b>Uložiť ako</b>?", ["na karte Súbor", "na karte Domov", "na karte Vložiť", "na karte Zobraziť"], "Súbor"),
+        Q("Ako sa volá horný pruh s kartami a tlačidlami?", ["pás s nástrojmi", "stavový riadok", "panel úloh", "pravítko"], "pás s nástrojmi")],
+    memo: ["Pás s nástrojmi má karty <b>Domov, Vložiť, Rozloženie, Revízia, Zobraziť</b>…"], vedel: "Ctrl + F1 skryje alebo zobrazí pás s nástrojmi." });
+
+  add("s_stav", { name: "Stavový riadok a lupa", ic: "🔎",
+    intro: "Dole vo Worde je <b>stavový riadok</b>: počet strán a slov, jazyk, režim zobrazenia a lupa. Píšeš sloh, ktorý má mať 250 až 300 slov. Pridávaj odseky a sleduj stavový riadok.",
+    c: [{ k: "o", t: "num", l: "Odseky (každý 60 slov):", min: 0, max: 10, def: 2, u: "" }, { k: "z", t: "one", l: "Lupa:", o: [["50", "50 %"], ["100", "100 %"], ["150", "150 %"]] }, { k: "r", t: "one", l: "Zobrazenie:", o: [["tl", "rozloženie pri tlači"], ["cit", "režim čítania"], ["web", "webové rozloženie"]] }],
+    f(s) { const w = s.o * 60, pg = Math.max(1, Math.ceil(w / 330));
+      return { html: `<div class="sx-status">Strana ${pg} z ${pg} · ${w} slov · slovenčina · ${{ tl: "📄", cit: "📖", web: "🌐" }[s.r]} · ${s.z} %</div>`, out: w >= 250 && w <= 300 ? ["ok", "✅ Rozsah slohu sedí."] : ["", w < 250 ? "Sloh je krátky." : "Sloh je dlhý."], v: { w } }; },
+    d: s => `${s.w} slov, ${s.r}, ${s.z} %`,
+    g: [G("Napíš sloh, ktorý má <b>250 – 300 slov</b>, a zobraz ho v <b>režime čítania</b>.", s => s.w >= 250 && s.w <= 300 && s.r === "cit", "5 odsekov = 300 slov, režim čítania"),
+        Q("Kde vo Worde zistíš <b>počet slov</b>?", ["v stavovom riadku dole", "na karte Vložiť", "v ponuke Štart", "v názve súboru"], "stavový riadok"),
+        Q("Čo zmení <b>lupa</b>?", ["Iba to, ako veľko text vidíš na obrazovke", "Veľkosť písma v dokumente", "Veľkosť strany", "Počet slov"], "len zobrazenie")],
+    memo: ["<b>Stavový riadok</b>: strany, slová, jazyk, zobrazenie, lupa."], vedel: "Lupa nemení dokument – vytlačený vyzerá rovnako pri 50 % aj 200 %." });
+
+  /* 2.2 Vytvorenie, uloženie, otvorenie */
+  add("s_ulozako", { name: "Dialóg Uložiť ako", ic: "💾",
+    intro: "Ukladáš nový dokument. Vyber priečinok, napíš názov a typ súboru. Simulátor ukáže výslednú <b>cestu</b> a upozorní na chyby.",
+    c: [{ k: "d", t: "one", l: "Priečinok:", o: [["Dokumenty\\Skola", "Dokumenty\\Skola"], ["Plocha", "Plocha"], ["Stiahnuté", "Stiahnuté"]] }, { k: "n", t: "one", l: "Názov:", o: [["Dokument1", "Dokument1"], ["sloh_zima_Novak", "sloh_zima_Novak"], ["sloh: zima?", "sloh: zima?"]] }, { k: "t", t: "one", l: "Typ:", o: [["docx", "Dokument Word (.docx)"], ["pdf", "PDF (.pdf)"], ["odt", "OpenDocument (.odt)"]] }],
+    f(s) { const bad = /[:?]/.test(s.n), vag = s.n === "Dokument1";
+      return { html: `<div class="sx-addr">💾 C:\\Users\\Ziak\\${s.d}\\${esc(s.n)}.${s.t}</div>`, out: bad ? ["bad", "❌ Názov obsahuje zakázané znaky : ? (zakázané sú aj \\ / * \" < > |)."] : vag ? ["warn", "⚠️ Z názvu Dokument1 o pár dní nebudeš vedieť, čo je vnútri."] : ["ok", "✅ Uložené."], v: { ok: !bad && !vag } }; },
+    d: s => `${s.d}\\${esc(s.n)}.${s.t}`,
+    g: [G("Ulož sloh do priečinka <b>Skola</b> s výstižným názvom ako <b>dokument Word</b>.", s => s.ok && s.d === "Dokumenty\\Skola" && s.t === "docx", "Dokumenty\\Skola\\sloh_zima_Novak.docx"),
+        G("Vyskúšaj názov so <b>zakázanými znakmi</b>.", s => /[:?]/.test(s.n), "sloh: zima?"),
+        Q("Kedy použiješ <b>Uložiť ako</b> namiesto Uložiť?", ["Keď chcem inú cestu, názov alebo typ súboru", "Vždy", "Nikdy", "Keď chcem dokument vytlačiť"], "nová kópia / iné miesto")],
+    memo: ["<b>Uložiť</b> prepíše súbor, <b>Uložiť ako</b> vytvorí nový (iné miesto, názov, typ).", "V názve nesmie byť <b>\\ / : * ? \" < > |</b>."], vedel: "Ctrl + S = Uložiť, F12 = Uložiť ako." });
+
+  add("s_autosave", { name: "Výpadok prúdu", ic: "⚡",
+    intro: "Píšeš referát <b>60 minút</b>. Nastav, ako ukladáš. V 55. minúte vypadne prúd. Koľko práce stratíš?",
+    c: [{ k: "ctrl", t: "one", l: "Ctrl + S stláčam:", o: [["0", "nikdy"], ["30", "každých 30 min"], ["5", "každých 5 min"]] }, { k: "auto", t: "one", l: "Automatické ukladanie (OneDrive):", o: [["vyp", "vypnuté"], ["zap", "zapnuté"]] }],
+    f(s) { let last = 0; if (+s.ctrl) last = Math.floor(55 / +s.ctrl) * +s.ctrl; if (s.auto === "zap") last = 55; const lost = 55 - last;
+      return { html: meter("Zachránená práca", last / 55 * 100), reads: [["stratené minúty", lost, 1, lost > 10]], v: { lost } }; },
+    d: s => `Ctrl+S ${s.ctrl === "0" ? "nikdy" : "každých " + s.ctrl + " min"}, autosave ${s.auto} → stratené ${s.lost} min`,
+    g: [G("Nastav ukladanie tak, aby si <b>nestratil nič</b>.", s => s.lost === 0, "automatické ukladanie zapnuté"),
+        G("Bez automatického ukladania stratíš najviac <b>5 minút</b>.", s => s.auto === "vyp" && s.lost <= 5, "Ctrl + S každých 5 min"),
+        Q("Kde sa dá nájsť staršia verzia dokumentu z OneDrive?", ["v histórii verzií", "v koši", "v ponuke Štart", "nikde"], "História verzií")],
+    memo: ["Ukladaj často (<b>Ctrl + S</b>) alebo zapni <b>automatické ukladanie</b>."], vedel: "Word má aj Automatické obnovenie – po páde ponúkne poslednú uloženú kópiu." });
+
+  /* 2.3 Strana, písmo, riadkovanie */
+  add("s_stranka", { name: "Nastavenie strany", ic: "📄",
+    intro: "Na karte <b>Rozloženie</b> nastavíš veľkosť papiera, orientáciu a okraje. Sleduj náhľad strany.",
+    c: [{ k: "v", t: "one", l: "Papier:", o: [["A4", "A4"], ["A5", "A5"]] }, { k: "o", t: "one", l: "Orientácia:", o: [["n", "na výšku"], ["s", "na šírku"]] }, { k: "ok", t: "one", l: "Okraje:", o: [["uz", "úzke 1,27 cm"], ["nor", "normálne 2,5 cm"], ["sir", "široké 5 cm"]] }],
+    f(s) { let w = s.v === "A4" ? 210 : 148, h = s.v === "A4" ? 297 : 210; if (s.o === "s") [w, h] = [h, w]; const m = { uz: 12.7, nor: 25, sir: 50 }[s.ok], sc = .5, area = Math.round((w - 2 * m) * (h - 2 * m) / (w * h) * 100);
+      return { html: `<svg viewBox="0 0 ${w * sc + 20} ${h * sc + 20}" class="sx-svg" style="max-width:${w * sc + 20}px"><rect x="10" y="10" width="${w * sc}" height="${h * sc}" fill="#fff" stroke="#566381"/><rect x="${10 + m * sc}" y="${10 + m * sc}" width="${(w - 2 * m) * sc}" height="${(h - 2 * m) * sc}" fill="#D5DFFB"/></svg>`, reads: [["miesto na text", area + " %", 1], ["rozmer", w + " × " + h + " mm"]], v: { area } }; },
+    d: s => `${s.v}, ${s.o === "n" ? "na výšku" : "na šírku"}, okraje ${s.ok} → ${s.area} %`,
+    g: [G("Nastav stranu A4 na šírku s <b>najväčším</b> miestom na text.", s => s.v === "A4" && s.o === "s" && s.ok === "uz", "A4, na šírku, úzke okraje"),
+        G("Nastav A5 na výšku s normálnymi okrajmi (brožúrka).", s => s.v === "A5" && s.o === "n" && s.ok === "nor", "A5, na výšku, normálne"),
+        Q("Aký veľký je papier <b>A4</b>?", ["210 × 297 mm", "148 × 210 mm", "100 × 150 mm", "297 × 420 mm"], "210 × 297 mm")],
+    memo: ["Strana: <b>veľkosť</b>, <b>orientácia</b>, <b>okraje</b> – karta Rozloženie."], vedel: "Papier A5 je presne polovica A4, A3 je dvojnásobok A4." });
+
+  add("s_odsek", { name: "Písmo a riadkovanie", ic: "🔤",
+    intro: "Referát musí mať najviac <b>1 stranu</b>. Nastav písmo, veľkosť, riadkovanie a zarovnanie a sleduj, koľko strán zaberie a ako dobre sa číta.",
+    c: [{ k: "p", t: "one", l: "Písmo:", o: [["Calibri", "Calibri"], ["Times New Roman", "Times New Roman"], ["Comic Sans MS", "Comic Sans"]] }, { k: "vel", t: "one", l: "Veľkosť:", o: [["10", "10"], ["12", "12"], ["16", "16"]] }, { k: "r", t: "one", l: "Riadkovanie:", o: [["1", "1,0"], ["1.5", "1,5"], ["2", "2,0"]] }, { k: "z", t: "one", l: "Zarovnanie:", o: [["left", "vľavo"], ["justify", "do bloku"], ["center", "na stred"]] }],
+    f(s) { const pages = Math.round(+s.vel / 12 * +s.r / 1.15 * .75 * 100) / 100; const read = pct(100 - (s.vel === "10" ? 25 : 0) - (s.p === "Comic Sans MS" ? 25 : 0) - (s.z === "center" ? 30 : 0) - (s.r === "1" ? 10 : 0));
+      return { html: `<div class="sx-paper" style="font-family:'${s.p}';font-size:${+s.vel * 1.1}px;line-height:${+s.r * 1.2};text-align:${s.z}">Netopiere sú jediné cicavce, ktoré naozaj lietajú. V tme sa orientujú pomocou ozveny a zimu prespia v jaskyniach.</div>` + meter("Čitateľnosť", read), reads: [["strán", nf(pages, 2), 1, pages > 1]], v: { pages, read } }; },
+    d: s => `${s.p} ${s.vel}, riadkovanie ${s.r}, ${s.z} → ${nf(s.pages, 2)} str., čitateľnosť ${s.read} %`,
+    g: [G("Nastav referát na <b>najviac 1 stranu</b> s čitateľnosťou <b>aspoň 80 %</b>.", s => s.pages <= 1 && s.read >= 80, "napr. Calibri 12, riadkovanie 1,5, vľavo alebo do bloku (0,98 strany)"),
+        G("Ukáž, ako <b>nemá</b> vyzerať odborný text (čitateľnosť do 30 %).", s => s.read <= 30, "Comic Sans, 10, na stred, riadkovanie 1"),
+        Q("Kde sa nastavuje riadkovanie?", ["v skupine Odsek na karte Domov", "na karte Vložiť", "v ponuke Súbor → Tlač", "v Prieskumníkovi"], "Domov → Odsek")],
+    memo: ["Odborný text: čitateľné písmo 11 – 12, riadkovanie 1,15 – 1,5, zarovnanie vľavo alebo do bloku."], vedel: "Times New Roman vznikol pre noviny The Times v roku 1932." });
+
+  /* 2.4 Kopírovanie a obtekanie */
+  add("s_schranka", { name: "Kopírovať, vystrihnúť, prilepiť", ic: "📋",
+    intro: "V texte sú tri slová v zlom poradí: <b>DOM PES VEĽKÝ</b>. Používaj schránku: <b>Ctrl + X</b> vystrihne, <b>Ctrl + C</b> skopíruje, <b>Ctrl + V</b> prilepí na koniec. Poskladaj vetu.",
+    c: [{ k: "s", t: "seq", l: "Moje kroky:", rep: 1, max: 10, o: [["x:DOM", "✂ Ctrl+X „DOM“"], ["x:PES", "✂ Ctrl+X „PES“"], ["x:VEĽKÝ", "✂ Ctrl+X „VEĽKÝ“"], ["c:PES", "📋 Ctrl+C „PES“"], ["v", "📌 Ctrl+V na koniec"], ["z", "↩ Ctrl+Z späť"]] }],
+    f(s) { let doc = ["DOM", "PES", "VEĽKÝ"], clip = "", hist = []; s.s.forEach(a => { hist.push([doc.slice(), clip]); if (a === "z") { hist.pop(); const h = hist.pop(); if (h) [doc, clip] = [h[0], h[1]]; return; } const [t, w] = a.split(":"); if (t === "x" && doc.includes(w)) { doc.splice(doc.indexOf(w), 1); clip = w; } else if (t === "c" && doc.includes(w)) clip = w; else if (t === "v" && clip) doc.push(clip); });
+      return { html: `<div class="sx-addr big">${doc.join(" ") || "<i>prázdne</i>"}</div><div class="sx-note">📋 Schránka: <b>${clip || "prázdna"}</b></div>`, v: { doc: doc.join(" ") } }; },
+    d: s => `„${s.doc}“`,
+    g: [G("Poskladaj vetu <b>VEĽKÝ DOM PES</b>.", s => s.doc === "VEĽKÝ DOM PES", "Ctrl+X DOM, Ctrl+V, Ctrl+X PES, Ctrl+V"),
+        G("Pomocou kopírovania urob text <b>DOM PES VEĽKÝ PES</b>.", s => s.doc === "DOM PES VEĽKÝ PES", "Ctrl+C PES a Ctrl+V"),
+        Q("Aký je rozdiel medzi <b>Ctrl + C</b> a <b>Ctrl + X</b>?", ["C nechá text na mieste, X ho odstráni", "C je rýchlejšie", "X kopíruje do iného programu", "Žiadny"], "kopírovať vs. vystrihnúť")],
+    memo: ["<b>Ctrl + C</b> kopírovať, <b>Ctrl + X</b> vystrihnúť, <b>Ctrl + V</b> prilepiť, <b>Ctrl + Z</b> späť."], vedel: "Win + V vo Windows ukáže históriu schránky – posledných 25 skopírovaných vecí." });
+
+  add("s_obtekanie", { name: "Obtekanie obrázka", ic: "🖼️",
+    intro: "Vkladáš obrázok do článku. Vyber spôsob <b>obtekania textom</b> a polohu a sleduj náhľad.",
+    c: [{ k: "o", t: "one", l: "Obtekanie:", o: [["riadok", "v riadku s textom"], ["stv", "štvorcové"], ["za", "za textom"], ["pred", "pred textom"]] }, { k: "p", t: "one", l: "Poloha:", o: [["l", "vľavo"], ["r", "vpravo"]] }],
+    f(s) { const T = "Text článku o zime. ".repeat(10); const img = `<span class="sx-img" style="${s.o === "stv" ? `float:${s.p === "l" ? "left" : "right"};margin:4px 8px` : s.o === "riadok" ? "display:inline-block;vertical-align:bottom" : `position:absolute;${s.p === "l" ? "left" : "right"}:10px;top:10px;opacity:${s.o === "za" ? .35 : 1};z-index:${s.o === "za" ? 0 : 2}`}">❄️</span>`;
+      return { html: `<div class="sx-paper" style="position:relative;font-size:13px">${img}<span style="position:relative;z-index:1">${T}</span></div>`, out: s.o === "pred" ? ["bad", "⚠️ Obrázok zakrýva text."] : null, v: {} }; },
+    d: s => `${s.o}, ${s.p === "l" ? "vľavo" : "vpravo"}`,
+    g: [G("Obrázok daj <b>vpravo</b> tak, aby ho text pekne <b>obtekal</b>.", s => s.o === "stv" && s.p === "r", "štvorcové, vpravo"),
+        G("Obrázok použi ako <b>vodotlač</b> v pozadí textu.", s => s.o === "za", "za textom"),
+        Q("Pri ktorom obtekaní obrázok <b>zakryje</b> text?", ["pred textom", "za textom", "štvorcové", "v riadku s textom"], "pred textom")],
+    memo: ["Obtekanie: <b>v riadku</b>, <b>štvorcové</b>, <b>za textom</b>, <b>pred textom</b>."], vedel: "Kotva pri obrázku ukazuje, ku ktorému odseku obrázok patrí." });
+
+  /* 3.1 Logo v Skicári */
+  const PAL = ["#FFFFFF", "#1E3FA8", "#F2A516", "#C0392B"];
+  add("s_pixel", { name: "Pixelové logo", ic: "🟦",
+    intro: "Nakresli jednoduché logo na mriežke 8 × 8. Vyber farbu štetca a klikaj na pixely (druhým klikom farbu zmažeš). Dobré logo je <b>jednoduché</b>, má <b>málo farieb</b> a často je <b>súmerné</b>.",
+    c: [{ k: "b", t: "one", l: "Farba štetca:", o: [["1", "🟦 modrá"], ["2", "🟨 žltá"], ["3", "🟥 červená"]] }, { k: "g", t: "grid", l: "Kresli:", w: 8, h: 8, b: "b", pal: PAL }],
+    f(s) { const g = s.g, n = g.filter(Boolean).length, cols = new Set(g.filter(Boolean)).size; let sym = true; for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) if (g[y * 8 + x] !== g[y * 8 + 7 - x]) sym = false;
+      return { reads: [["vyfarbené pixely", n], ["farieb", cols], ["súmerné", sym ? "áno ↔" : "nie"]], v: { n, cols, sym } }; },
+    d: s => `${s.n} pixelov, ${s.cols} farby, ${s.sym ? "súmerné" : "nesúmerné"}`,
+    g: [G("Nakresli <b>súmerné</b> logo (ľavá polovica = zrkadlo pravej) s aspoň <b>16</b> pixelmi.", s => s.sym && s.n >= 16, "čokoľvek zrkadlové, napr. srdce či písmeno H"),
+        G("Nakresli logo z <b>presne 2 farieb</b> s aspoň 10 pixelmi.", s => s.cols === 2 && s.n >= 10, "dve farby štetca"),
+        Q("Ktorý nástroj v Skicári vyfarbí celú uzavretú plochu naraz?", ["Výplň (vedierko)", "Guma", "Ceruzka", "Lupa"], "vedierko")],
+    memo: ["Dobré logo: <b>jednoduché</b>, málo farieb, dobre zapamätateľné."], vedel: "Logo Apple v roku 1977 malo 6 farebných pruhov, dnes je jednofarebné." });
+
+  const PT = [["p1", "nakresliť presný kruh"], ["p2", "vyfarbiť pozadie"], ["p3", "napísať názov školy"], ["p4", "vymazať chybu"], ["p5", "otočiť logo o 90°"]];
+  add("s_nastroje", { name: "Nástroje Skicára", ic: "🖌️",
+    intro: "Ku každej úlohe pri tvorbe loga vyber vhodný nástroj Skicára.",
+    c: [{ k: "m", t: "each", l: "Úloha → nástroj:", i: PT, o: [["tvar", "⬭ tvar + Shift"], ["vyp", "🪣 výplň"], ["txt", "A text"], ["guma", "🧽 guma"], ["otoc", "↻ otočiť"]] }],
+    f(s) { const A = { p1: "tvar", p2: "vyp", p3: "txt", p4: "guma", p5: "otoc" }, n = PT.filter(([k]) => s.m[k] === A[k]).length; return { html: meter("Logo hotové", n * 20), v: { n } }; },
+    d: s => `správne ${s.n} z 5`,
+    g: [G("Vyber nástroj pre <b>všetkých 5</b> úloh.", s => s.n === 5, "tvar+Shift, výplň, text, guma, otočiť"),
+        Q("Prečo pri kreslení elipsy držíš <b>Shift</b>?", ["Aby bol presný kruh", "Aby bola hrubšia", "Aby sa vyfarbila", "Aby sa uložila"], "presný kruh / štvorec"),
+        Q("Prečo výplň niekedy vyfarbí celý obrázok?", ["Tvar nie je uzavretý – farba „vytečie“", "Je zlá farba", "Obrázok je veľký", "Skicár je pokazený"], "medzera v obryse")],
+    memo: ["<b>Shift</b> + tvar = kruh/štvorec, <b>výplň</b> len do uzavretej plochy."], vedel: "Skicár (Paint) je vo Windows od roku 1985." });
+
+  /* 3.2 Logo firmy */
+  add("s_kontrast", { name: "Farby loga a kontrast", ic: "🌗",
+    intro: "Vyber farbu pozadia a písma loga. Sleduj <b>kontrast</b> – či sa dá názov firmy prečítať aj z diaľky.",
+    c: [{ k: "bg", t: "one", l: "Pozadie:", o: [["#FFFFFF", "biela"], ["#FFE082", "svetložltá"], ["#1E3FA8", "tmavomodrá"], ["#12805A", "zelená"]] }, { k: "fg", t: "one", l: "Písmo:", o: [["#FFFFFF", "biela"], ["#FFD54F", "žltá"], ["#16213A", "čierna"], ["#4CAF50", "zelená"]] }],
+    f(s) { const L = h => { const c = [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4)); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }; const a = L(s.bg), b = L(s.fg), r = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+      return { html: `<div class="sx-logo" style="background:${s.bg};color:${s.fg}">🐝 VČIELKA s.r.o.</div>`, reads: [["kontrast", nf(r, 1) + " : 1", 1, r < 4.5]], out: r >= 7 ? ["ok", "✅ Výborne čitateľné."] : r >= 4.5 ? ["warn", "Čitateľné."] : ["bad", "❌ Zle čitateľné."], v: { r: Math.round(r * 10) / 10 } }; },
+    d: s => `kontrast ${nf(s.r, 1)} : 1`,
+    g: [G("Nastav farby s kontrastom <b>aspoň 10 : 1</b>.", s => s.r >= 10, "napr. čierne písmo na bielej alebo žltej"),
+        G("Nastav <b>zle čitateľnú</b> kombináciu (kontrast pod 2 : 1).", s => s.r < 2, "napr. žltá na bielej, zelená na zelenej"),
+        Q("Aký kontrast sa odporúča pre bežný text?", ["aspoň 4,5 : 1", "1 : 1", "aspoň 1,5 : 1", "na kontraste nezáleží"], "4,5 : 1")],
+    memo: ["Text musí mať dostatočný <b>kontrast</b> s pozadím (aspoň 4,5 : 1)."], vedel: "Kontrast 21 : 1 má čierna na bielej – viac sa nedá." });
+
+  add("s_logovelk", { name: "Logo v rôznych veľkostiach", ic: "🔍",
+    intro: "Logo musí fungovať na billboarde aj ako malá ikonka na karte prehliadača (16 × 16 px). Nastav, aké podrobné je logo, a sleduj čitateľnosť v rôznych veľkostiach.",
+    c: [{ k: "det", t: "one", l: "Logo:", o: [["jed", "jednoduchý symbol"], ["str", "symbol + krátky názov"], ["slo", "podrobná kresba + dlhý text"]] }, { k: "kde", t: "one", l: "Použitie:", o: [["fav", "ikonka 16 px"], ["viz", "vizitka"], ["bil", "billboard"]] }],
+    f(s) { const R = { jed: { fav: 95, viz: 90, bil: 85 }, str: { fav: 50, viz: 95, bil: 95 }, slo: { fav: 5, viz: 40, bil: 90 } }[s.det][s.kde]; return { html: meter("Čitateľnosť", R), v: { R } }; },
+    d: s => `${s.det} na ${s.kde}: ${s.R} %`,
+    g: [G("Vyber logo, ktoré bude čitateľné aj ako <b>ikonka 16 px</b> (aspoň 90 %).", s => s.kde === "fav" && s.R >= 90, "jednoduchý symbol"),
+        G("Ukáž, že podrobná kresba <b>nefunguje</b> na vizitke (pod 50 %).", s => s.det === "slo" && s.kde === "viz", "podrobná kresba na vizitke"),
+        Q("Prečo firmy majú viac <b>variantov loga</b>?", ["Aby fungovalo v rôznych veľkostiach a na rôznom pozadí", "Aby boli drahšie", "Lebo sa nevedia rozhodnúť", "Kvôli zákonu"], "rôzne použitie")],
+    memo: ["Logo musí fungovať <b>malé aj veľké</b> – preto sa robia varianty."], vedel: "Logá sa za posledné roky zjednodušujú, aby boli čitateľné na mobile." });
+
+  /* 3.3 Logo na tlač a publikovanie */
+  add("s_export", { name: "Exportér loga", ic: "📦",
+    intro: "Logo potrebuješ na rôzne účely. Vyber formát a farebný model a sleduj, či je výsledok vhodný.",
+    c: [{ k: "u", t: "one", l: "Na čo:", o: [["web", "web"], ["tlac", "tlač letákov"], ["tric", "tričká (veľká tlač)"]] }, { k: "f", t: "one", l: "Formát:", o: [["png", "PNG (priehľadné)"], ["jpg", "JPG"], ["pdf", "PDF / SVG (vektor)"]] }, { k: "m", t: "one", l: "Farby:", o: [["rgb", "RGB"], ["cmyk", "CMYK"]] }],
+    f(s) { let p = 100, W = []; if (s.u === "web") { if (s.m === "cmyk") { p -= 40; W.push("Obrazovka používa RGB."); } if (s.f === "jpg") { p -= 30; W.push("JPG nemá priehľadnosť – logo bude v bielom obdĺžniku."); } }
+      else { if (s.m === "rgb") { p -= 30; W.push("Tlačiareň mieša farby CMYK – farby sa posunú."); } if (s.f !== "pdf") { p -= s.u === "tric" ? 50 : 30; W.push("Bitmapa sa pri zväčšení rozkostičkuje."); } }
+      return { html: meter("Vhodnosť", p), out: [p === 100 ? "ok" : "warn", p === 100 ? "✅ Presne tak." : W.join(" ")], v: { p } }; },
+    d: s => `${s.u}: ${s.f.toUpperCase()}, ${s.m.toUpperCase()} → ${s.p} %`,
+    g: [G("Priprav logo na <b>web</b> so 100 % vhodnosťou.", s => s.u === "web" && s.p === 100, "PNG (alebo vektor), RGB"),
+        G("Priprav logo na <b>tričká</b> so 100 % vhodnosťou.", s => s.u === "tric" && s.p === 100, "vektor PDF/SVG, CMYK"),
+        Q("Čo znamená <b>CMYK</b>?", ["Farby tlače: azúrová, purpurová, žltá, čierna", "Farby obrazovky", "Formát súboru", "Rozlíšenie"], "tlačové farby")],
+    memo: ["Web: <b>RGB, PNG/SVG</b>. Tlač: <b>CMYK, vektor (PDF)</b>."], vedel: "K v CMYK znamená Key – kľúčovú, čiernu farbu." });
+
+  add("s_orez", { name: "Pomer strán a orezanie", ic: "✂️",
+    intro: "Logo s rozmermi <b>1200 × 600 px</b> (2 : 1) treba dať na rôzne miesta. Vyber cieľ a spôsob, ako ho prispôsobíš.",
+    c: [{ k: "c", t: "one", l: "Cieľ:", o: [["prof", "profilová fotka 1 : 1"], ["ban", "banner 4 : 1"], ["sir", "široký obrázok 2 : 1"]] }, { k: "sp", t: "one", l: "Prispôsobím:", o: [["natiah", "natiahnem"], ["orez", "orežem"], ["okraj", "pridám okraje (pozadie)"]] }],
+    f(s) { const same = s.c === "sir"; const r = same ? ["ok", "✅ Pomer sedí, netreba nič meniť."] : s.sp === "natiah" ? ["bad", "❌ Logo je zdeformované."] : s.sp === "orez" ? ["warn", "⚠️ Časť loga (napr. text) sa odrezala."] : ["ok", "✅ Logo je celé a nezdeformované."];
+      return { out: r, v: { r: r[0] } }; },
+    d: s => `${s.c}, ${s.sp} → ${s.r}`,
+    g: [G("Daj logo na <b>profilovú fotku</b> bez deformácie a bez odrezania.", s => s.c === "prof" && s.sp === "okraj", "pridať okraje"),
+        G("Ukáž, čo spraví <b>natiahnutie</b> pri banneri.", s => s.c === "ban" && s.sp === "natiah", "deformácia"),
+        Q("Aký pomer strán má štvorec?", ["1 : 1", "2 : 1", "16 : 9", "4 : 3"], "1 : 1")],
+    memo: ["Pri zmene <b>pomeru strán</b>: neťahať – orezať alebo pridať okraje."], vedel: "Instagram pôvodne povoľoval len štvorcové fotky 1 : 1." });
+
+  /* 3.4 Hlavičkový papier */
+  add("s_hlavicka", { name: "Navrhni hlavičkový papier", ic: "🧾",
+    intro: "Hlavičkový papier firmy má obsahovať údaje, podľa ktorých firmu spoznáš a kontaktuješ. Vyber, čo naň dáš.",
+    c: [{ k: "e", t: "multi", l: "Na papieri:", o: [["logo", "logo"], ["nazov", "názov firmy"], ["adr", "adresa"], ["ico", "IČO"], ["kont", "telefón a e-mail"], ["web", "web"], ["mem", "vtipný obrázok"], ["vel", "obrovské logo na pol strany"]] }],
+    f(s) { const need = ["logo", "nazov", "adr", "ico", "kont"], p = pct(need.filter(x => has(s.e, x)).length * 20 - (has(s.e, "mem") ? 30 : 0) - (has(s.e, "vel") ? 30 : 0));
+      return { html: `<div class="sx-paper" style="font-size:12px"><b>${has(s.e, "logo") ? "🐝 " : ""}${has(s.e, "nazov") ? "VČIELKA s.r.o." : ""}</b> ${has(s.e, "adr") ? "· Hlavná 1, Rimavská Sobota" : ""} ${has(s.e, "ico") ? "· IČO 12345678" : ""}<br>${has(s.e, "kont") ? "📞 0900 123 456 · ✉️ info@vcielka.sk" : ""} ${has(s.e, "web") ? "· 🌐 vcielka.sk" : ""}${has(s.e, "mem") ? "<br>😂🐸" : ""}${has(s.e, "vel") ? "<div style='font-size:60px'>🐝</div>" : ""}<hr>Vážený pán…</div>` + meter("Profesionalita", p), v: { p } }; },
+    d: s => `profesionalita ${s.p} %`,
+    g: [G("Navrhni hlavičkový papier so <b>100 %</b> profesionalitou.", s => s.p === 100, "logo, názov, adresa, IČO, kontakt (web môže byť navyše)"),
+        Q("Čo je <b>IČO</b>?", ["Identifikačné číslo organizácie", "Číslo účtu", "Telefónne číslo", "Heslo firmy"], "identifikačné číslo"),
+        Q("Kde vo Worde vytvoríš hlavičku, ktorá je na každej strane?", ["Vložiť → Hlavička", "Domov → Písmo", "Revízia → Pravopis", "Zobraziť → Lupa"], "Vložiť → Hlavička")],
+    memo: ["Hlavičkový papier: <b>logo, názov, adresa, IČO, kontakt</b> – jednoducho a prehľadne."], vedel: "Šablónu hlavičkového papiera uložíš ako .dotx – každý nový list potom začne z nej." });
+
+  add("s_pata", { name: "Hlavička, päta a čísla strán", ic: "🔢",
+    intro: "Ponuka firmy má 3 strany. Nastav hlavičku, číslovanie a <b>odlišnú prvú stranu</b> (titulnú). Sleduj náhľad strán.",
+    c: [{ k: "h", t: "one", l: "Hlavička:", o: [["nie", "žiadna"], ["logo", "logo a názov"]] }, { k: "c", t: "one", l: "Čísla strán:", o: [["nie", "žiadne"], ["dole", "dole na stred"], ["hore", "hore vpravo"]] }, { k: "prv", t: "one", l: "Odlišná prvá strana:", o: [["nie", "nie"], ["ano", "áno"]] }],
+    f(s) { const pg = i => `<div class="sx-pg">${(s.prv === "ano" && i === 1) ? "<b>TITULNÁ</b>" : `${s.h === "logo" ? "<small>🐝 Včielka</small>" : ""}${s.c === "hore" ? `<small style="float:right">${i}</small>` : ""}`}<div class="t">≡≡≡</div>${s.c === "dole" && !(s.prv === "ano" && i === 1) ? `<small>${i}</small>` : ""}</div>`;
+      return { html: `<div class="sx-pgs">${[1, 2, 3].map(pg).join("")}</div>`, v: {} }; },
+    d: s => `hlavička ${s.h}, čísla ${s.c}, prvá odlišná ${s.prv}`,
+    g: [G("Nastav: titulná strana bez hlavičky a čísla, ostatné s logom a číslom <b>dole</b>.", s => s.h === "logo" && s.c === "dole" && s.prv === "ano", "logo, dole, odlišná prvá strana"),
+        Q("Čo sa stane, keď v hlavičke zmeníš text na 2. strane?", ["Zmení sa na všetkých stranách (okrem odlišnej prvej)", "Zmení sa len na 2. strane", "Vymaže sa dokument", "Nič"], "hlavička je spoločná"),
+        Q("Prečo nevpisovať čísla strán ručne?", ["Automatické číslovanie sa samo upraví, keď pridáš stranu", "Ručne to nejde", "Je to drahšie", "Kvôli farbe"], "automatika")],
+    memo: ["Hlavička a päta sú na <b>každej strane</b>, číslovanie je <b>automatické</b>."], vedel: "Dvojklik do hornej časti strany vo Worde otvorí úpravu hlavičky." });
+
+  /* 4.1 Inštalácia programu */
+  add("s_instal", { name: "Sprievodca inštaláciou", ic: "📥",
+    intro: "Inštaluješ program na úpravu fotiek. Prejdi sprievodcom. Pozor: niektoré inštalátory majú zaškrtnuté <b>pribalené programy</b>, ktoré nechceš.",
+    c: [{ k: "lic", t: "one", l: "Licenčná zmluva:", o: [["ano", "súhlasím"], ["nie", "nesúhlasím"]] }, { k: "typ", t: "one", l: "Typ inštalácie:", o: [["odp", "odporúčaná (všetko)"], ["vlast", "vlastná"]] }, { k: "x", t: "multi", l: "Zaškrtnuté navyše:", o: [["tool", "☑ panel nástrojov SuperSearch"], ["home", "☑ zmeniť domovskú stránku"], ["ikon", "☑ ikona na ploche"]], def: ["tool", "home", "ikon"] }],
+    f(s) { if (s.lic === "nie") return { out: ["bad", "⛔ Bez súhlasu s licenciou sa program nenainštaluje."], v: { ok: false, junk: 0 } };
+      const junk = s.typ === "odp" ? 2 : s.x.filter(x => x !== "ikon").length; return { html: cards([{ e: "✅", t: "Foto editor" }].concat(junk ? [{ e: "🗑️", t: junk + " nechcené programy" }] : [])), out: junk ? ["warn", "⚠️ Nainštalovalo sa aj niečo, čo si nechcel."] : ["ok", "✅ Čistá inštalácia."], v: { ok: true, junk } }; },
+    d: s => s.ok ? `nainštalované, nechcené: ${s.junk}` : "nenainštalované",
+    g: [G("Nainštaluj program <b>bez</b> nechcených doplnkov (ikona na ploche môže ostať).", s => s.ok && s.junk === 0, "súhlas, vlastná inštalácia, odškrtnúť panel a domovskú stránku"),
+        G("Ukáž, čo spraví <b>odporúčaná</b> inštalácia.", s => s.ok && s.junk === 2, "odporúčaná – nainštaluje aj doplnky"),
+        Q("Kde sa nechcené programy najčastejšie skrývajú?", ["v predvolene zaškrtnutých políčkach", "v ponuke Štart", "v koši", "v aktualizáciách Windows"], "zaškrtnuté políčka")],
+    memo: ["Pri inštalácii voľ <b>vlastnú</b> inštaláciu a <b>odškrtni</b> pribalené programy."], vedel: "Programy, ktoré sa nainštalujú „ako bonus“, sa volajú PUP – potenciálne nechcené programy." });
+
+  add("s_stiahni", { name: "Odkiaľ program stiahnuť?", ic: "⬇️",
+    intro: "Chceš program GIMP. Na internete je veľa tlačidiel „Stiahnuť“. Vyber zdroj a sleduj riziko.",
+    c: [{ k: "z", t: "one", l: "Zdroj:", o: [["ofic", "gimp.org (oficiálna stránka)"], ["store", "Microsoft Store"], ["rekl", "veľké zelené DOWNLOAD v reklame"], ["crack", "„GIMP_PRO_CRACK.exe“ z fóra"]] }, { k: "kont", t: "one", l: "Pred spustením:", o: [["nic", "nič nekontrolujem"], ["av", "skontrolujem antivírusom"]] }],
+    f(s) { const r = { ofic: 5, store: 0, rekl: 70, crack: 95 }[s.z] * (s.kont === "av" ? .6 : 1); return { html: meter("Riziko vírusu", r, 1), v: { r: Math.round(r) } }; },
+    d: s => `${s.z}, riziko ${s.r} %`,
+    g: [G("Stiahni GIMP s <b>najmenším</b> rizikom.", s => s.r <= 5, "oficiálna stránka alebo Microsoft Store"),
+        Q("Prečo je nebezpečné tlačidlo DOWNLOAD v <b>reklame</b>?", ["Vedie inam, často na malvér", "Je pomalšie", "Je platené", "Nie je nebezpečné"], "falošné tlačidlá"),
+        Q("GIMP je zadarmo. Čo je <b>crack</b>?", ["Nelegálne „prelomenie“ programu, často s vírusom", "Novšia verzia", "Návod", "Oficiálna aktualizácia"], "nelegálna úprava")],
+    memo: ["Programy sťahuj z <b>oficiálnej stránky</b> alebo z <b>obchodu</b>."], vedel: "GIMP je bezplatný open-source editor fotiek, podobný Photoshopu." });
+
+  /* 4.2 Úprava fotografií */
+  const photo = (x, W, H) => { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#7EC8F0"); g.addColorStop(.6, "#E8F4FF"); g.addColorStop(.6, "#6BAA4A"); g.addColorStop(1, "#3F7A2A"); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.fillStyle = "#FFD54F"; x.beginPath(); x.arc(W * .8, H * .2, H * .12, 0, 7); x.fill(); x.fillStyle = "#8D5524"; x.fillRect(W * .2, H * .35, W * .06, H * .3); x.fillStyle = "#2E7D32"; x.beginPath(); x.arc(W * .23, H * .33, H * .17, 0, 7); x.fill(); x.fillStyle = "#E53935"; x.fillRect(W * .5, H * .45, W * .18, H * .18); x.fillStyle = "#6D2B1F"; x.beginPath(); x.moveTo(W * .48, H * .46); x.lineTo(W * .59, H * .33); x.lineTo(W * .7, H * .46); x.fill(); };
+  add("s_jas", { name: "Oprav tmavú fotku", ic: "☀️",
+    intro: "Fotka z výletu je tmavá a vyblednutá. Uprav <b>jas</b>, <b>kontrast</b> a <b>sýtosť</b>, kým nebude vyzerať ako vzor vpravo.",
+    cv: [440, 160],
+    c: [{ k: "j", t: "num", l: "Jas:", min: -50, max: 50, s: 10, def: -40, u: "" }, { k: "k", t: "num", l: "Kontrast:", min: -50, max: 50, s: 10, def: -30, u: "" }, { k: "sy", t: "num", l: "Sýtosť:", min: -50, max: 50, s: 10, def: -30, u: "" }],
+    draw(cv, s) { const x = cv.getContext("2d"); x.clearRect(0, 0, 440, 160); const o = document.createElement("canvas"); o.width = 210; o.height = 150; photo(o.getContext("2d"), 210, 150);
+      x.filter = `brightness(${100 + (s.j + 40) * 1.2}%) contrast(${100 + (s.k + 30) * 1.4}%) saturate(${100 + (s.sy + 30) * 1.6}%) brightness(.6) contrast(.6) saturate(.5)`; x.drawImage(o, 5, 5); x.filter = "none"; x.drawImage(o, 225, 5); x.fillStyle = "#16213A"; x.font = "bold 12px Arial"; x.fillText("tvoja úprava", 10, 152); x.fillText("vzor", 230, 152); },
+    f(s) { const d = Math.abs(s.j - 30) + Math.abs(s.k - 40) + Math.abs(s.sy - 40); return { reads: [["zhoda so vzorom", pct(100 - d / 1.5) + " %", 1]], v: { z: pct(100 - d / 1.5) } }; },
+    d: s => `jas ${s.j}, kontrast ${s.k}, sýtosť ${s.sy} → zhoda ${s.z} %`,
+    g: [G("Uprav fotku tak, aby sa zhodovala so vzorom aspoň na <b>90 %</b>.", s => s.z >= 90, "jas +30, kontrast +40, sýtosť +40"),
+        Q("Čo robí <b>kontrast</b>?", ["Zväčšuje rozdiel medzi svetlými a tmavými miestami", "Mení len farbu oblohy", "Zmenšuje fotku", "Orezáva fotku"], "rozdiel svetlé/tmavé"),
+        Q("Prečo pri úpravách pracovať na <b>kópii</b> fotky?", ["Aby som mal originál, keby sa úprava nepodarila", "Kópia je menšia", "Originál sa nedá upraviť", "Kvôli farbám"], "originál zostane")],
+    memo: ["Základné úpravy: <b>jas, kontrast, sýtosť</b>, teplota farieb, orezanie."], vedel: "Úprava fotky príliš veľkou sýtosťou vyzerá neprirodzene – menej je niekedy viac." });
+
+  add("s_kompoz", { name: "Pravidlo tretín", ic: "📐",
+    intro: "Pri orezaní fotky pomáha <b>pravidlo tretín</b>: dôležitý objekt dáš na priesečník čiar, ktoré delia fotku na tretiny. Posúvaj výrez a sleduj, kde je domček.",
+    cv: [440, 170],
+    c: [{ k: "x", t: "num", l: "Výrez vodorovne:", min: 0, max: 4, def: 2, u: "" }, { k: "y", t: "num", l: "Výrez zvisle:", min: 0, max: 2, def: 1, u: "" }, { k: "m", t: "one", l: "Mriežka:", o: [["ano", "zobraziť"], ["nie", "skryť"]] }],
+    draw(cv, s) { const x = cv.getContext("2d"), o = document.createElement("canvas"); o.width = 300; o.height = 210; photo(o.getContext("2d"), 300, 210); x.clearRect(0, 0, 440, 170); const sx = s.x * 22, sy = s.y * 22;
+      x.drawImage(o, sx, sy, 210, 150, 115, 10, 210, 150); if (s.m === "ano") { x.strokeStyle = "rgba(255,255,255,.9)"; x.lineWidth = 1.5; [1, 2].forEach(i => { x.beginPath(); x.moveTo(115 + i * 70, 10); x.lineTo(115 + i * 70, 160); x.stroke(); x.beginPath(); x.moveTo(115, 10 + i * 50); x.lineTo(325, 10 + i * 50); x.stroke(); }); } },
+    f(s) { const hx = 300 * .59 - s.x * 22, hy = 210 * .5 - s.y * 22; const d = Math.min(...[[140, 100], [70, 100], [140, 50], [70, 50]].map(([a, b]) => Math.hypot(hx - a, hy - b))); return { reads: [["vzdialenosť domčeka od priesečníka", Math.round(d) + " px", 1, d > 20]], v: { d: Math.round(d) } }; },
+    d: s => `domček ${s.d} px od priesečníka`,
+    g: [G("Posuň výrez tak, aby bol červený domček <b>na priesečníku</b> (do 15 px).", s => s.d <= 15, "posuň výrez, kým domček nesedí na čiare tretín"),
+        Q("Kam podľa pravidla tretín dáš <b>horizont</b>?", ["na jednu z vodorovných čiar tretín", "presne do stredu", "úplne hore", "úplne dole"], "na tretinu"),
+        Q("Čo je <b>orezanie</b> fotky?", ["Odstránenie okrajov, ktoré nechceš", "Zmenšenie súboru", "Zmena farieb", "Otočenie"], "výrez")],
+    memo: ["<b>Pravidlo tretín</b>: dôležité veci na priesečníky čiar."], vedel: "Mobilné fotoaparáty vedia zobraziť mriežku tretín priamo pri fotení." });
+
+  /* 4.3 Fotky na web */
+  add("s_webfoto", { name: "Príprava fotky na web", ic: "🌐",
+    intro: "Fotka z mobilu má 4000 × 3000 px a 6 MB. Na školský web smie mať najviac <b>500 kB</b> a aspoň 1200 px na šírku, aby bola ostrá. Nastav šírku a kvalitu JPEG.",
+    c: [{ k: "w", t: "one", l: "Šírka:", o: [["4000", "4000 px (originál)"], ["2000", "2000 px"], ["1200", "1200 px"], ["600", "600 px"]] }, { k: "q", t: "one", l: "Kvalita JPEG:", o: [["95", "95 %"], ["80", "80 %"], ["50", "50 %"]] }],
+    f(s) { const w = +s.w, kb = Math.round(w * w * .75 / 1e6 * { 95: 520, 80: 260, 50: 130 }[s.q]); const sharp = w >= 1200 && s.q !== "50";
+      return { reads: [["rozmer", w + " × " + w * .75 + " px"], ["veľkosť", kb >= 1024 ? nf(kb / 1024, 1) + " MB" : kb + " kB", 1, kb > 500], ["kvalita na webe", sharp ? "ostrá" : "rozmazaná"]], v: { kb, sharp } }; },
+    d: s => `${s.w} px, JPEG ${s.q} % → ${s.kb} kB`,
+    g: [G("Priprav fotku: <b>do 500 kB</b> a pritom <b>ostrá</b>.", s => s.kb <= 500 && s.sharp, "1200 px, kvalita 80 %"),
+        Q("Prečo nedávať na web originál 6 MB?", ["Stránka by sa načítavala pomaly a míňala dáta", "Je to zakázané", "Fotka by bola rozmazaná", "Nezmestí sa na server"], "rýchlosť načítania"),
+        Q("Ako zmenšíš fotku bez deformácie?", ["Zmením šírku a výška sa dopočíta podľa pomeru strán", "Zmením iba šírku na polovicu a výšku nechám", "Natiahnem ju myšou", "Orežem ju na štvorec"], "zachovať pomer strán")],
+    memo: ["Fotka na web: <b>menšie rozmery</b> (napr. 1200 px) a <b>kompresia</b> JPEG okolo 80 %."], vedel: "Google hodnotí stránky aj podľa rýchlosti – ťažké fotky stránke škodia." });
+
+  add("s_exif", { name: "Čo prezradí fotka (metaúdaje)", ic: "🕵️",
+    intro: "V fotke sú skryté <b>metaúdaje (EXIF)</b>: dátum, mobil a niekedy aj <b>GPS poloha</b>. Pred zverejnením rozhodni, čo z nej odstrániš.",
+    c: [{ k: "zm", t: "multi", l: "Odstránim:", o: [["gps", "📍 GPS polohu"], ["dat", "📅 dátum a čas"], ["mob", "📱 typ mobilu"], ["aut", "👤 meno autora"]] }, { k: "kde", t: "one", l: "Fotka je odfotená:", o: [["doma", "doma na záhrade"], ["more", "na pláži pri mori"]] }],
+    f(s) { const left = ["gps", "dat", "mob", "aut"].filter(x => !has(s.zm, x)); const risk = (has(left, "gps") ? (s.kde === "doma" ? 70 : 30) : 0) + (has(left, "dat") ? 10 : 0) + (has(left, "aut") ? 15 : 0);
+      return { html: `<div class="sx-tab-mini">${[["📍 GPS", "48.3829, 20.0215"], ["📅 dátum", "18. 12. 2026 14:31"], ["📱 mobil", "Galaxy A55"], ["👤 autor", "Jana Nováková"]].map((r, i) => `<div class="${has(s.zm, ["gps", "dat", "mob", "aut"][i]) ? "del" : ""}">${r[0]}: <b>${r[1]}</b></div>`).join("")}</div>` + meter("Riziko pre súkromie", risk, 1), v: { risk, gps: has(s.zm, "gps") } }; },
+    d: s => `riziko ${s.risk} %`,
+    g: [G("Fotku zo <b>záhrady</b> priprav na zverejnenie s rizikom <b>0 %</b>.", s => s.kde === "doma" && s.risk === 0, "odstrániť GPS, dátum aj autora"),
+        G("Ukáž, prečo je GPS z fotky <b>doma</b> najnebezpečnejšie.", s => s.kde === "doma" && !s.gps && s.risk >= 70, "nechaj GPS pri fotke z domu"),
+        Q("Čo prezradí <b>GPS</b> v metaúdajoch?", ["Presné miesto, kde bola fotka urobená", "Kto je na fotke", "Heslo k mobilu", "Nič"], "polohu")],
+    memo: ["<b>Metaúdaje (EXIF)</b> môžu obsahovať polohu – pred zverejnením ich odstráň."], vedel: "Veľké sociálne siete EXIF pri nahratí mažú, ale e-mail či cloud ho často nechajú." });
+
+  /* 4.4 Archivácia fotiek */
+  const NM = [["IMG_4512.jpg", "IMG_4512.jpg"], ["2026-07-14_Tatry_001.jpg", "2026-07-14_Tatry_001.jpg"], ["fotka (3) - kópia.jpg", "fotka (3) - kópia.jpg"]];
+  add("s_nazvy", { name: "Pomenovanie a triedenie fotiek", ic: "🏷️",
+    intro: "Máš 3 000 fotiek. Vyber spôsob pomenovania a triedenia do priečinkov a sleduj, ako rýchlo nájdeš fotky z leta v Tatrách.",
+    c: [{ k: "n", t: "one", l: "Názvy súborov:", o: NM }, { k: "p", t: "one", l: "Priečinky:", o: [["nic", "všetko v jednom"], ["rok", "podľa roku"], ["rokakcia", "rok → udalosť"]] }],
+    f(s) { const t = { "IMG_4512.jpg": 60, "2026-07-14_Tatry_001.jpg": 10, "fotka (3) - kópia.jpg": 80 }[s.n] * { nic: 1, rok: .5, rokakcia: .2 }[s.p]; const sec = Math.round(t * 6);
+      return { html: `<div class="sx-addr">📁 Fotky${s.p === "nic" ? "" : "\\2026"}${s.p === "rokakcia" ? "\\Tatry" : ""}\\${s.n}</div>`, reads: [["hľadanie trvá", sec >= 60 ? Math.round(sec / 60) + " min" : sec + " s", 1, sec > 60]], v: { sec } }; },
+    d: s => `${esc(s.n)}, ${s.p} → ${s.sec} s`,
+    g: [G("Nastav archív, v ktorom fotky z Tatier nájdeš <b>najrýchlejšie</b>.", s => s.sec === 12, "dátum_udalosť_číslo + priečinky rok → udalosť"),
+        Q("Prečo písať dátum v tvare <b>2026-07-14</b>?", ["Súbory sa zoradia podľa dátumu správne", "Je to kratšie", "Windows iný nepozná", "Kvôli farbe"], "rok-mesiac-deň sa radí správne"),
+        Q("Čo zbytočne zaberá miesto v galérii?", ["duplikáty a rozmazané fotky", "priečinky", "názvy súborov", "metaúdaje"], "duplikáty")],
+    memo: ["Pomenovanie <b>RRRR-MM-DD_udalosť_číslo</b>, priečinky <b>rok → udalosť</b>."], vedel: "Programy ako Bulk Rename Utility premenujú tisíce súborov naraz." });
+
+  const MED = [["dvd", "💿 DVD (4,7 GB, ~10 rokov)"], ["usb", "🔑 USB kľúč (64 GB)"], ["hdd", "💽 externý disk (2 TB)"], ["cloud", "☁️ cloud (mimo domu)"], ["mob", "📱 len v mobile"]];
+  add("s_nosice", { name: "Archív podľa pravidla 3-2-1", ic: "🗄️",
+    intro: "Archív fotiek má 40 GB. Pravidlo <b>3-2-1</b>: aspoň <b>3 kópie</b>, na <b>2 rôznych</b> druhoch médií, <b>1</b> mimo domu. Vyber médiá.",
+    c: [{ k: "m", t: "multi", l: "Kópie na:", o: MED }],
+    f(s) { const fit = s.m.filter(x => x !== "dvd"); const copies = s.m.length, types = new Set(s.m.map(x => x === "cloud" ? "c" : x === "mob" ? "m" : x)).size, off = has(s.m, "cloud");
+      const ok3 = copies >= 3, ok2 = types >= 2, ok1 = off, dvd = has(s.m, "dvd");
+      return { html: cards([{ e: ok3 ? "✅" : "❌", t: "3 kópie", s: copies + "×" }, { e: ok2 ? "✅" : "❌", t: "2 druhy médií", s: types + "" }, { e: ok1 ? "✅" : "❌", t: "1 mimo domu" }]), out: dvd ? ["warn", "⚠️ Na jedno DVD sa 40 GB nezmestí – potrebuješ 9 diskov."] : null, v: { ok: ok3 && ok2 && ok1 && !dvd } }; },
+    d: s => `${s.m.join(", ")}${s.ok ? " – 3-2-1 splnené" : ""}`,
+    g: [G("Vyber médiá tak, aby si splnil pravidlo <b>3-2-1</b> (bez DVD).", s => s.ok, "napr. mobil + externý disk + cloud"),
+        Q("Ktoré médium vydrží najdlhšie bez starostí?", ["Žiadne – kópie treba občas skontrolovať a obnoviť", "USB kľúč", "DVD", "mobil"], "každé médium starne"),
+        Q("Čo znamená „1 mimo domu“?", ["Jedna kópia je inde (cloud, u babky), keby doma vyhorelo", "Jeden súbor na ploche", "Jeden priečinok", "Jedno heslo"], "pre prípad požiaru či krádeže")],
+    memo: ["Pravidlo <b>3-2-1</b>: 3 kópie, 2 druhy médií, 1 mimo domu."], vedel: "Lacné DVD môžu byť nečitateľné už po 5 až 10 rokoch." });
+
+  /* 5.1 Zásady prezentácie */
+  add("s_slajd", { name: "Snímkový doktor", ic: "🩺",
+    intro: "Uprav snímku o Slnečnej sústave tak, aby ju bolo vidno aj z poslednej lavice. Sleduj teplomer čitateľnosti.",
+    c: [{ k: "t", t: "one", l: "Text:", o: [["vety", "8 dlhých viet"], ["body", "4 krátke body"]] }, { k: "v", t: "one", l: "Veľkosť písma:", o: [["14", "14"], ["28", "28"], ["40", "40"]] }, { k: "f", t: "one", l: "Farby:", o: [["dobre", "biele písmo na tmavomodrej"], ["zle", "žlté písmo na bielej"]] }, { k: "o", t: "one", l: "Obrázok:", o: [["ano", "obrázok planét"], ["vela", "10 animovaných GIF-ov"], ["nie", "žiadny"]] }],
+    f(s) { const p = pct((s.t === "body" ? 30 : 0) + { 14: 0, 28: 25, 40: 20 }[s.v] + (s.f === "dobre" ? 25 : 0) + { ano: 20, vela: -10, nie: 5 }[s.o]);
+      return { html: `<div class="sx-slide" style="background:${s.f === "dobre" ? "#1E3FA8" : "#fff"};color:${s.f === "dobre" ? "#fff" : "#FFE082"};font-size:${+s.v / 2.4}px"><b>Slnečná sústava</b><br>${s.t === "body" ? "• 8 planét<br>• Slnko v strede<br>• Zem je tretia<br>• Jupiter najväčší" : "Slnečná sústava je planetárny systém, ktorý tvorí Slnko a všetky telesá… ".repeat(2)}${s.o === "ano" ? " 🪐" : s.o === "vela" ? " 🪐🌍🌞🚀✨🌙⭐☄️🛸🌠" : ""}</div>` + meter("Čitateľnosť", p), v: { p } }; },
+    d: s => `čitateľnosť ${s.p} %`,
+    g: [G("Uprav snímku na <b>100 %</b> čitateľnosť.", s => s.p === 100, "4 body, písmo 28, biele na modrej, jeden obrázok"),
+        Q("Koľko textu patrí na snímku?", ["Len kľúčové slová a krátke body", "Celý referát", "Čo najviac viet", "Žiadny text"], "heslovite"),
+        Q("Prečo nedávať veľa animovaných obrázkov?", ["Odvádzajú pozornosť od toho, čo hovoríš", "Sú drahé", "PowerPoint ich nepozná", "Spomalia internet"], "rušia")],
+    memo: ["Snímka: <b>málo textu</b>, veľké písmo (24+), <b>kontrast</b>, 1 – 2 obrázky."], vedel: "Pravidlo 6 × 6: najviac 6 bodov a 6 slov v bode." });
+
+  add("s_struktura", { name: "Stavba prezentácie", ic: "🧱",
+    intro: "Zoraď snímky prezentácie o psoch do správneho poradia.",
+    c: [{ k: "s", t: "seq", l: "Poradie snímok:", o: [["tit", "Titulná snímka"], ["obs", "Obsah"], ["ras", "Plemená psov"], ["sta", "Starostlivosť"], ["zav", "Záver"], ["zdr", "Zdroje"]] }],
+    f(s) { const A = ["tit", "obs", "ras", "sta", "zav", "zdr"], ok = (x, i) => A[i] === x || (i === 2 && x === "sta") || (i === 3 && x === "ras"); const n = s.s.filter(ok).length; return { html: meter("Štruktúra", n / 6 * 100), v: { n } }; },
+    d: s => `správne ${s.n} zo 6`,
+    g: [G("Zoraď <b>všetkých 6</b> snímok správne.", s => s.n === 6, "titulná → obsah → 2 snímky obsahu → záver → zdroje"),
+        Q("Čo patrí na <b>titulnú</b> snímku?", ["názov témy a meno autora", "zoznam zdrojov", "záver", "všetky obrázky"], "názov + autor"),
+        Q("Kam patria <b>zdroje</b>?", ["na poslednú snímku", "na titulnú snímku", "nikam", "do každého bodu"], "na koniec")],
+    memo: ["Prezentácia: <b>titulná → obsah → jadro → záver → zdroje</b>."], vedel: "Ľudia si najlepšie pamätajú začiatok a koniec prezentácie." });
+
+  /* 5.2 Prezentovanie */
+  add("s_recnik", { name: "Tréning prezentovania", ic: "🎤",
+    intro: "Vyber, ako budeš prezentovať, a sleduj, koľko spolužiakov ťa pozorne počúva.",
+    c: [{ k: "a", t: "multi", l: "Pri prezentovaní:", o: [["oci", "👀 pozerám do triedy"], ["cit", "📖 čítam text zo snímok"], ["pom", "🐢 hovorím pomaly a nahlas"], ["chrb", "🙃 stojím chrbtom k triede"], ["prik", "💡 uvádzam príklady"], ["mob", "📱 držím mobil"]] }],
+    f(s) { const p = pct(30 + (has(s.a, "oci") ? 20 : 0) + (has(s.a, "pom") ? 20 : 0) + (has(s.a, "prik") ? 20 : 0) - (has(s.a, "cit") ? 25 : 0) - (has(s.a, "chrb") ? 25 : 0) - (has(s.a, "mob") ? 15 : 0) + 10);
+      return { html: `<div class="sx-lab-grid">${[...Array(10).keys()].map(i => `<span>${i < p / 10 ? "🙂" : "😴"}</span>`).join("")}</div>` + meter("Pozornosť triedy", p), v: { p } }; },
+    d: s => `pozornosť ${s.p} %`,
+    g: [G("Prezentuj tak, aby ťa počúvala <b>celá trieda</b>.", s => s.p === 100, "očný kontakt, pomaly a nahlas, príklady"),
+        Q("Čo pomôže pri <b>tréme</b>?", ["Vyskúšať si prezentáciu vopred nahlas", "Nespať pred prezentáciou", "Čítať všetko zo snímok", "Hovoriť čo najrýchlejšie"], "nácvik"),
+        Q("Čo je <b>prezentačné zobrazenie</b>?", ["Na tvojom monitore vidíš poznámky a čas, trieda len snímku", "Tlač snímok", "Zväčšenie písma", "Kontrola pravopisu"], "pomoc pre rečníka")],
+    memo: ["Hovor <b>pomaly a nahlas</b>, pozeraj do triedy, nečítaj zo snímok."], vedel: "Klávesa B počas prezentácie zatemní obrazovku – trieda sa sústredí na teba." });
+
+  add("s_cas", { name: "Stopky prezentácie", ic: "⏱️",
+    intro: "Na prezentáciu máš <b>5 minút</b>. Nastav počet snímok a čas na jednu snímku a sleduj, či sa zmestíš.",
+    c: [{ k: "n", t: "num", l: "Počet snímok:", min: 3, max: 20, def: 12, u: "" }, { k: "t", t: "num", l: "Čas na snímku:", min: 10, max: 90, s: 10, def: 40, u: "s" }],
+    f(s) { const tot = s.n * s.t; return { html: meter("Využitý čas (5 min = 100 %)", tot / 300 * 100), reads: [["spolu", Math.floor(tot / 60) + " min " + tot % 60 + " s", 1, tot > 300]], out: tot > 300 ? ["bad", "❌ Prekročíš čas."] : tot < 240 ? ["warn", "⚠️ Skončíš príliš skoro."] : ["ok", "✅ Tak akurát."], v: { tot } }; },
+    d: s => `${s.n} snímok × ${s.t} s = ${s.tot} s`,
+    g: [G("Nastav prezentáciu na <b>presne 5 minút</b> s aspoň 6 snímkami.", s => s.tot === 300 && s.n >= 6, "napr. 6 × 50 s, 10 × 30 s"),
+        Q("Čo urobíš, keď ti pri skúške vychádza 8 minút a máš 5?", ["Skrátim alebo zlúčim snímky", "Budem hovoriť rýchlejšie", "Vynechám záver", "Nič"], "skrátiť obsah"),
+        Q("Kedy je najlepšie zmerať čas prezentácie?", ["pri nácviku nahlas doma", "počas prezentácie", "po prezentácii", "netreba"], "nácvik")],
+    memo: ["Plánuj asi <b>30 – 60 s</b> na snímku a vyskúšaj si čas vopred."], vedel: "PowerPoint vie čas nacvičiť: Prezentácia → Nacvičiť časovanie." });
+
+  /* 5.3 Projekt prezentácia */
+  add("s_postup", { name: "Postup projektu", ic: "🗓️",
+    intro: "Na projekt máš 2 týždne. Zoraď kroky práce v rozumnom poradí.",
+    c: [{ k: "s", t: "seq", l: "Postup:", o: [["tema", "🎯 vyberiem tému"], ["osnova", "📝 osnova"], ["zdroje", "🔍 zbieram informácie a zdroje"], ["snimky", "🖼️ tvorím snímky"], ["kontr", "✅ kontrola pravopisu a zdrojov"], ["nacvik", "🎤 nácvik"], ["odovzd", "📤 odovzdanie"]] }],
+    f(s) { const A = ["tema", "osnova", "zdroje", "snimky", "kontr", "nacvik", "odovzd"], n = s.s.filter((x, i) => A[i] === x || (i === 1 && x === "zdroje") || (i === 2 && x === "osnova")).length; return { html: meter("Plán", n / 7 * 100), v: { n } }; },
+    d: s => `správne ${s.n} zo 7`,
+    g: [G("Zoraď <b>všetkých 7</b> krokov.", s => s.n === 7, "téma → osnova a zdroje → snímky → kontrola → nácvik → odovzdanie"),
+        Q("Prečo si zdroje zapisovať <b>hneď pri hľadaní</b>?", ["Na konci ich už nenájdem", "Je to rýchlejšie písať", "Kvôli farbám", "Netreba ich zapisovať"], "inak sa stratia"),
+        Q("Čo je <b>plagiát</b>?", ["Vydávanie cudzej práce za svoju", "Citácia so zdrojom", "Vlastný obrázok", "Osnova"], "kopírovanie bez uvedenia autora")],
+    memo: ["Projekt: <b>téma → osnova → zdroje → tvorba → kontrola → nácvik</b>."], vedel: "Veľké projekty sa plánujú v Ganttovom diagrame – časovej osi úloh." });
+
+  add("s_animacie", { name: "Prechody a animácie s mierou", ic: "✨",
+    intro: "Nastav, koľko a aké efekty použiješ v prezentácii, a sleduj, či pôsobí profesionálne.",
+    c: [{ k: "p", t: "one", l: "Prechody:", o: [["ziadne", "žiadne"], ["jeden", "jeden jemný všade"], ["rozne", "na každej snímke iný"]] }, { k: "a", t: "num", l: "Animácií na snímke:", min: 0, max: 10, def: 6, u: "" }, { k: "zv", t: "one", l: "Zvuky efektov:", o: [["nie", "vypnuté"], ["ano", "potlesk a výstrely"]] }],
+    f(s) { const p = pct(100 - (s.p === "rozne" ? 35 : s.p === "ziadne" ? 5 : 0) - Math.max(0, s.a - 2) * 10 - (s.zv === "ano" ? 30 : 0)); return { html: meter("Profesionalita", p), v: { p } }; },
+    d: s => `profesionalita ${s.p} %`,
+    g: [G("Nastav efekty na <b>100 %</b> profesionalitu.", s => s.p === 100, "jeden jemný prechod, najviac 2 animácie, bez zvukov"),
+        Q("Kedy má animácia zmysel?", ["Keď postupne odkrýva body, o ktorých hovorím", "Vždy, čím viac, tým lepšie", "Keď chcem pobaviť", "Nikdy"], "podporí výklad"),
+        Q("Aký je rozdiel medzi prechodom a animáciou?", ["Prechod je medzi snímkami, animácia je na objekte", "Žiadny", "Animácia je medzi snímkami", "Prechod je zvuk"], "prechod vs. animácia")],
+    memo: ["Efekty <b>s mierou</b>: jeden jemný prechod, málo animácií, bez zvukov."], vedel: "Profesionálni rečníci (TED) používajú animácie len zriedka." });
+
+  /* 6.1 Myšlienkové mapy */
+  const MW = [["w1", "dážď"], ["w2", "rieka"], ["w3", "pitná voda"], ["w4", "ľad"], ["w5", "šetrenie vodou"], ["w6", "para"]];
+  add("s_mapa", { name: "Postav myšlienkovú mapu", ic: "🧠",
+    intro: "V strede mapy je téma <b>VODA</b>. Okolo sú hlavné vetvy. Každé kľúčové slovo priraď k vetve.",
+    c: [{ k: "m", t: "each", l: "Slovo → vetva:", i: MW, o: [["sk", "🧊 skupenstvá"], ["pr", "🌧️ v prírode"], ["cl", "🚰 človek a voda"]] }],
+    f(s) { const A = { w1: "pr", w2: "pr", w3: "cl", w4: "sk", w5: "cl", w6: "sk" }, n = MW.filter(([k]) => s.m[k] === A[k]).length;
+      const br = b => MW.filter(([k]) => s.m[k] === b).map(x => x[1]).join(", ") || "…";
+      return { html: `<svg viewBox="0 0 440 170" class="sx-svg"><circle cx="220" cy="85" r="34" fill="#2F5BEA"/><text x="220" y="90" text-anchor="middle" fill="#fff" font-weight="700">VODA</text>${[[70, 30, "🧊 skupenstvá", "sk"], [370, 30, "🌧️ v prírode", "pr"], [220, 160, "🚰 človek a voda", "cl"]].map(([x, y, t, b]) => `<line x1="220" y1="85" x2="${x}" y2="${y}" stroke="#9AA6B8" stroke-width="3"/><text x="${x}" y="${y - 2}" text-anchor="middle" font-size="12" font-weight="700">${t}</text><text x="${x}" y="${y + 13}" text-anchor="middle" font-size="11" fill="#566381">${br(b)}</text>`).join("")}</svg>`, reads: [["správne", n + " / 6", 1]], v: { n } }; },
+    d: s => `správne ${s.n} zo 6`,
+    g: [G("Priraď <b>všetkých 6</b> slov k správnym vetvám.", s => s.n === 6, "ľad, para → skupenstvá; dážď, rieka → príroda; pitná voda, šetrenie → človek"),
+        Q("Čo je v <b>strede</b> myšlienkovej mapy?", ["hlavná téma", "záver", "najdlhšia veta", "zdroj"], "téma"),
+        Q("Čo píšeme na vetvy?", ["krátke kľúčové slová", "celé vety", "otázky", "nič"], "kľúčové slová")],
+    memo: ["Mapa: <b>téma v strede</b>, hlavné <b>vetvy</b>, na nich <b>kľúčové slová</b>."], vedel: "Myšlienkové mapy spopularizoval Tony Buzan v 70. rokoch." });
+
+  add("s_mapastyl", { name: "Zapamätateľná mapa", ic: "🌈",
+    intro: "Nastav vzhľad myšlienkovej mapy a sleduj, ako dobre si ju zapamätáš.",
+    c: [{ k: "f", t: "one", l: "Farby vetiev:", o: [["jedna", "všetko čierne"], ["vetvy", "každá vetva iná farba"], ["duha", "každé slovo iná farba"]] }, { k: "o", t: "one", l: "Obrázky:", o: [["nie", "žiadne"], ["ikony", "malé ikony pri vetvách"]] }, { k: "t", t: "one", l: "Na vetvách:", o: [["slova", "1 – 2 slová"], ["vety", "celé vety"]] }],
+    f(s) { const p = pct(30 + { jedna: 0, vetvy: 30, duha: 10 }[s.f] + (s.o === "ikony" ? 20 : 0) + (s.t === "slova" ? 20 : -10)); return { html: meter("Zapamätateľnosť", p), v: { p } }; },
+    d: s => `zapamätateľnosť ${s.p} %`,
+    g: [G("Nastav mapu na <b>100 %</b> zapamätateľnosť.", s => s.p === 100, "farba podľa vetiev, ikony, 1 – 2 slová"),
+        Q("Prečo má každá vetva vlastnú farbu?", ["Mozog si ľahšie spojí súvisiace pojmy", "Je to povinné", "Lepšie sa tlačí", "Netreba"], "zoskupenie"),
+        Q("Prečo nepísať na vetvy celé vety?", ["Mapa by bola neprehľadná a ťažko zapamätateľná", "Nevojdú sa tam písmená", "Je to zakázané", "Lebo je to pomalé"], "prehľadnosť")],
+    memo: ["Farby podľa <b>vetiev</b>, <b>obrázky</b>, krátke <b>kľúčové slová</b>."], vedel: "Obrázok si mozog zapamätá ľahšie ako slovo." });
+
+  /* 6.2 Programy na myšlienkové mapy */
+  add("s_mmprog", { name: "Vyber program na mapy", ic: "🛠️",
+    intro: "Nastav, čo od programu potrebuješ, a simulátor odporučí vhodný nástroj.",
+    c: [{ k: "net", t: "one", l: "Internet:", o: [["online", "pracujem online"], ["offline", "musí fungovať bez internetu"]] }, { k: "tim", t: "one", l: "Spolupráca:", o: [["sam", "robím sám"], ["tim", "so spolužiakmi naraz"]] }, { k: "cena", t: "one", l: "Cena:", o: [["free", "zadarmo"], ["plat", "môže byť platený"]] }],
+    f(s) { const r = s.net === "offline" ? (s.cena === "free" ? "FreeMind / Freeplane" : "XMind") : s.tim === "tim" ? (s.cena === "free" ? "Canva / Miro (zadarmo verzia)" : "MindMeister") : (s.cena === "free" ? "Canva / Coggle" : "MindMeister");
+      return { html: `<div class="sx-addr big">💡 ${r}</div>`, v: { r } }; },
+    d: s => s.r,
+    g: [G("Nájdi program <b>zadarmo</b>, ktorý funguje <b>bez internetu</b>.", s => /FreeMind/.test(s.r), "FreeMind / Freeplane"),
+        G("Nájdi nástroj, kde budete na mape pracovať <b>v tíme naraz</b> a zadarmo.", s => /Canva/.test(s.r) && s.tim === "tim", "Canva / Miro"),
+        Q("Aká je výhoda <b>online</b> nástroja?", ["Mapa je dostupná odkiaľkoľvek a dá sa zdieľať", "Funguje bez internetu", "Nikdy sa nestratí", "Je vždy zadarmo"], "prístup a zdieľanie")],
+    memo: ["Offline: <b>FreeMind, XMind</b>. Online a v tíme: <b>MindMeister, Canva, Miro</b>."], vedel: "Myšlienkovú mapu nakreslíš aj ručne – papier funguje vždy." });
+
+  add("s_mmexport", { name: "Export mapy", ic: "📤",
+    intro: "Hotovú mapu potrebuješ na rôzne účely. Vyber formát exportu.",
+    c: [{ k: "u", t: "one", l: "Na čo:", o: [["tlac", "vytlačiť na nástenku"], ["prez", "vložiť do prezentácie"], ["upr", "neskôr ďalej upravovať"]] }, { k: "f", t: "one", l: "Formát:", o: [["pdf", "PDF"], ["png", "PNG obrázok"], ["mm", "vlastný formát programu (.mm, .xmind)"]] }],
+    f(s) { const ok = { tlac: "pdf", prez: "png", upr: "mm" }[s.u] === s.f; return { out: [ok ? "ok" : "warn", ok ? "✅ Presne tak." : "⚠️ Dá sa, ale nie je to najvhodnejšie."], v: { ok } }; },
+    d: s => `${s.u} → ${s.f}`,
+    g: [G("Exportuj mapu tak, aby si ju mohol <b>neskôr upravovať</b>.", s => s.u === "upr" && s.ok, "vlastný formát programu"),
+        G("Exportuj mapu na <b>vloženie do prezentácie</b>.", s => s.u === "prez" && s.ok, "PNG"),
+        Q("Prečo si nechať aj súbor vo formáte programu?", ["Z PDF ani PNG sa mapa už ľahko neupraví", "Je menší", "Lepšie sa tlačí", "Netreba"], "upraviteľnosť")],
+    memo: ["Tlač – <b>PDF</b>, obrázok – <b>PNG</b>, ďalšie úpravy – <b>formát programu</b>."], vedel: "Online nástroje vedia mapu zdieľať aj odkazom, bez exportu." });
+
+  /* 6.3 Tvorba v editore */
+  add("s_klavesy", { name: "Editor máp klávesnicou", ic: "⌨️",
+    intro: "V editore máp: <b>Tab</b> pridá <b>podtému</b> (o úroveň nižšie), <b>Enter</b> pridá <b>súrodenca</b> (na rovnakej úrovni), <b>Shift + Tab</b> vráti o úroveň vyššie. Začína sa na téme ŠKOLA.",
+    c: [{ k: "s", t: "seq", l: "Stlačené klávesy:", rep: 1, max: 10, o: [["tab", "Tab"], ["ent", "Enter"], ["stab", "Shift + Tab"]] }],
+    f(s) { let lvl = 0, nodes = [[0, "ŠKOLA"]], c = 0; s.s.forEach(k => { if (k === "tab") lvl++; else if (k === "stab") lvl = Math.max(1, lvl - 1); if (lvl === 0) return; c++; nodes.push([lvl, "uzol " + c]); });
+      const sig = nodes.map(n => n[0]).join("");
+      return { html: `<div class="sx-tree">${nodes.map(([l, t]) => `<div style="margin-left:${l * 18}px">${l ? "└ " : "🧠 "}${t}</div>`).join("")}</div>`, v: { sig, n: nodes.length - 1 } }; },
+    d: s => `${s.n} uzlov, úrovne ${s.sig}`,
+    g: [G("Vytvor 3 hlavné vetvy pod témou (všetky na 1. úrovni).", s => s.sig === "0111", "Tab, Enter, Enter"),
+        G("Vytvor vetvu, pod ňou 2 podtémy a potom ďalšiu hlavnú vetvu.", s => s.sig === "01221", "Tab, Tab, Enter, Shift+Tab"),
+        Q("Ktorá kláves pridá <b>podtému</b>?", ["Tab", "Enter", "Delete", "Esc"], "Tab")],
+    memo: ["<b>Tab</b> = podtéma, <b>Enter</b> = rovnaká úroveň, <b>Shift + Tab</b> = o úroveň vyššie."], vedel: "Klávesové skratky sú rovnaké vo väčšine editorov máp aj osnovy vo Worde." });
+
+  add("s_rozlozenie", { name: "Rozloženie mapy", ic: "🗺️",
+    intro: "Editor vie mapu rozložiť rôzne. Vyber obsah a rozloženie a sleduj, či sa hodia k sebe.",
+    c: [{ k: "o", t: "one", l: "Obsah:", o: [["tema", "téma s vetvami (zvieratá)"], ["hist", "dejiny – udalosti v čase"], ["firma", "kto je komu šéf v klube"]] }, { k: "r", t: "one", l: "Rozloženie:", o: [["rad", "radiálne (okolo stredu)"], ["cas", "časová os"], ["org", "organizačný strom"]] }],
+    f(s) { const ok = { tema: "rad", hist: "cas", firma: "org" }[s.o] === s.r; return { html: meter("Prehľadnosť", ok ? 100 : 45), v: { ok } }; },
+    d: s => `${s.o} + ${s.r}`,
+    g: [G("Vyber vhodné rozloženie pre <b>dejiny</b>.", s => s.o === "hist" && s.ok, "časová os"),
+        G("Vyber vhodné rozloženie pre <b>klub</b> (kto komu šéfuje).", s => s.o === "firma" && s.ok, "organizačný strom"),
+        Q("Aké rozloženie má klasická myšlienková mapa?", ["radiálne – okolo stredu", "časová os", "tabuľka", "zoznam"], "radiálne")],
+    memo: ["Myšlienková mapa – <b>radiálne</b>, udalosti – <b>časová os</b>, hierarchia – <b>strom</b>."], vedel: "Organizačný strom firmy sa volá organigram." });
+
+  /* 6.4 Vlastná mapa */
+  add("s_rubrika", { name: "Skontroluj si mapu", ic: "📋",
+    intro: "Pred odovzdaním mapy si prejdi <b>kritériá</b>. Zaškrtni, čo tvoja mapa spĺňa, a sleduj odhad známky.",
+    c: [{ k: "k", t: "multi", l: "Moja mapa má:", o: [["stred", "tému v strede"], ["vetvy", "aspoň 4 hlavné vetvy"], ["hlbka", "aspoň 2 úrovne pod vetvami"], ["slova", "kľúčové slová, nie vety"], ["farby", "farby podľa vetiev"], ["obr", "obrázky alebo ikony"], ["zdroj", "uvedený zdroj"]] }],
+    f(s) { const n = s.k.length, z = n >= 7 ? 1 : n >= 6 ? 2 : n >= 4 ? 3 : n >= 2 ? 4 : 5; return { html: meter("Splnené kritériá", n / 7 * 100), reads: [["odhad známky", z, 1, z > 3]], v: { n, z } }; },
+    d: s => `${s.n} zo 7 kritérií → ${s.z}`,
+    g: [G("Zaškrtni kritériá na známku <b>1</b>.", s => s.z === 1, "všetkých 7"),
+        Q("Prečo kontrolovať prácu podľa kritérií?", ["Vidím, čo chýba, ešte pred odovzdaním", "Aby som mal viac práce", "Nemá to zmysel", "Kvôli učiteľovi"], "sebahodnotenie"),
+        Q("Čo je <b>úroveň</b> mapy?", ["Vzdialenosť od stredu – vetva, podvetva, …", "Počet farieb", "Veľkosť písma", "Počet obrázkov"], "hĺbka stromu")],
+    memo: ["Pred odovzdaním skontroluj prácu podľa <b>kritérií</b>."], vedel: "Sebahodnotenie je jeden z najúčinnejších spôsobov, ako sa zlepšiť." });
+
+  add("s_zdielaj", { name: "Zdieľanie mapy", ic: "🔗",
+    intro: "Mapu chceš zdieľať. Nastav, kto má prístup a čo smie, a sleduj, kto môže mapu zmeniť.",
+    c: [{ k: "kto", t: "one", l: "Prístup:", o: [["ja", "len ja"], ["konk", "konkrétni ľudia (spolužiaci)"], ["link", "ktokoľvek s odkazom"]] }, { k: "pr", t: "one", l: "Oprávnenie:", o: [["view", "zobraziť"], ["kom", "komentovať"], ["edit", "upravovať"]] }],
+    f(s) { const can = s.kto === "ja" ? "len ty" : s.pr === "edit" ? (s.kto === "link" ? "ktokoľvek na internete" : "spolužiaci") : "len ty"; const risk = s.kto === "link" && s.pr === "edit" ? 90 : s.kto === "link" ? 30 : 0;
+      return { reads: [["upravovať môže", can]], html: meter("Riziko", risk, 1), v: { can, risk } }; },
+    d: s => `${s.kto}, ${s.pr} → upravuje ${s.can}`,
+    g: [G("Spolužiaci majú mapu <b>spolu upravovať</b>, cudzí ju nesmú ani vidieť.", s => s.kto === "konk" && s.pr === "edit", "konkrétni ľudia + upravovať"),
+        G("Pani učiteľka má mapu len <b>komentovať</b> cez odkaz.", s => s.pr === "kom" && s.kto !== "ja", "komentovať"),
+        Q("Prečo je riskantné „ktokoľvek s odkazom môže upravovať“?", ["Ktokoľvek, komu sa odkaz dostane, mapu zmení alebo zmaže", "Je to pomalé", "Je to platené", "Nie je to riskantné"], "nekontrolovaný prístup")],
+    memo: ["Pri zdieľaní nastav <b>komu</b> a <b>čo</b>: zobraziť / komentovať / upravovať."], vedel: "História verzií vráti mapu do stavu pred nechcenou zmenou." });
+
+  /* 7.1 Edukačné programy */
+  add("s_priamka", { name: "Mini GeoGebra: priamka", ic: "📈",
+    intro: "Vzdelávacie simulácie ako <b>GeoGebra</b> ukazujú matematiku naživo. Meň čísla <b>a</b> a <b>b</b> v rovnici <b>y = a · x + b</b> a sleduj priamku.",
+    c: [{ k: "a", t: "num", l: "a (sklon):", min: -3, max: 3, def: 1, u: "" }, { k: "b", t: "num", l: "b (posun):", min: -4, max: 4, def: 0, u: "" }],
+    f(s) { const X = x => 220 + x * 25, Y = y => 110 - y * 18; let ax = ""; for (let i = -8; i <= 8; i++) ax += `<line x1="${X(i)}" y1="5" x2="${X(i)}" y2="215" stroke="#EEF1F6"/>`; for (let j = -5; j <= 5; j++) ax += `<line x1="15" y1="${Y(j)}" x2="425" y2="${Y(j)}" stroke="#EEF1F6"/>`;
+      const P = [[2, 3], [0, -1]];
+      return { html: `<svg viewBox="0 0 440 220" class="sx-svg">${ax}<line x1="15" y1="110" x2="425" y2="110" stroke="#566381"/><line x1="220" y1="5" x2="220" y2="215" stroke="#566381"/><line x1="${X(-8)}" y1="${Y(-8 * s.a + s.b)}" x2="${X(8)}" y2="${Y(8 * s.a + s.b)}" stroke="#2F5BEA" stroke-width="3"/>${P.map(([x, y]) => `<circle cx="${X(x)}" cy="${Y(y)}" r="5" fill="#C0392B"/><text x="${X(x) + 7}" y="${Y(y) - 6}" font-size="11">[${x}; ${y}]</text>`).join("")}</svg><div class="sx-addr">y = ${s.a} · x ${s.b < 0 ? "− " + -s.b : "+ " + s.b}</div>`, v: { a: s.a, b: s.b } }; },
+    d: s => `y = ${s.a}x ${s.b < 0 ? "− " + -s.b : "+ " + s.b}`,
+    g: [G("Nastav priamku, ktorá prechádza <b>oboma červenými bodmi</b> [2; 3] a [0; −1].", s => s.a === 2 && s.b === -1, "y = 2x − 1"),
+        G("Nastav <b>vodorovnú</b> priamku y = 3.", s => s.a === 0 && s.b === 3, "a = 0, b = 3"),
+        Q("Čo je výhoda vzdelávacej simulácie?", ["Môžem skúšať a hneď vidím výsledok", "Nemusím rozmýšľať", "Je to hra bez učenia", "Nahradí učiteľa"], "skúšanie a okamžitá spätná väzba")],
+    memo: ["Vzdelávacie programy umožňujú <b>skúšať</b> a hneď vidieť <b>výsledok</b>."], vedel: "GeoGebra je zadarmo a používajú ju milióny žiakov na celom svete." });
+
+  add("s_karticky", { name: "Aplikácia na slovíčka", ic: "🗂️",
+    intro: "Aplikácia na slovíčka ti každý deň dá nové slová a opakovanie. Nastav ju a sleduj, koľko slov budeš ovládať po mesiaci.",
+    c: [{ k: "n", t: "num", l: "Nových slov denne:", min: 0, max: 50, s: 5, def: 30, u: "" }, { k: "op", t: "one", l: "Opakovanie:", o: [["nie", "bez opakovania"], ["ano", "opakovanie podľa aplikácie"]] }, { k: "dni", t: "num", l: "Dní v týždni:", min: 1, max: 7, def: 3, u: "" }],
+    f(s) { const days = Math.round(30 * s.dni / 7), keep = s.op === "ano" ? (s.n <= 15 ? .9 : s.n <= 25 ? .75 : .5) : .2, know = Math.round(days * s.n * keep), min = Math.round(s.n * (s.op === "ano" ? 1.5 : .5));
+      return { reads: [["denne učenia", min + " min"], ["ovládaš po mesiaci", know + " slov", 1]], v: { know, min } }; },
+    d: s => `${s.n} slov denne, ${s.dni}× týždenne, ${s.op} → ${s.know} slov`,
+    g: [G("Nastav učenie, aby si po mesiaci ovládal <b>aspoň 300</b> slov, ale učil sa najviac <b>25 minút</b> denne.", s => s.know >= 300 && s.min <= 25, "napr. 15 slov denne, opakovanie, 7 dní v týždni"),
+        Q("Prečo aplikácia slovíčka <b>opakuje</b>?", ["Bez opakovania by sme väčšinu zabudli", "Aby sme sa nudili", "Kvôli reklamám", "Je to chyba"], "krivka zabúdania"),
+        Q("Čo je lepšie?", ["Učiť sa každý deň trochu", "Raz týždenne veľa naraz", "Len pred písomkou", "Je to jedno"], "pravidelnosť")],
+    memo: ["Pravidelné učenie s <b>opakovaním</b> je účinnejšie ako veľa naraz."], vedel: "Metóda, ktorú tieto aplikácie používajú, sa volá rozložené opakovanie (spaced repetition)." });
+
+  /* 7.2 Informačný systém školy */
+  add("s_priemer", { name: "Vážený priemer známok", ic: "🧮",
+    intro: "V školskom systéme majú známky <b>váhu</b>: písomka 3, ústne skúšanie 2, domáca úloha 1. Pridávaj známky a sleduj vážený priemer.",
+    c: [{ k: "p", t: "one", l: "Písomka (váha 3):", o: [["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"]] }, { k: "u", t: "one", l: "Ústne (váha 2):", o: [["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"]] }, { k: "d", t: "one", l: "Domáca úloha (váha 1):", o: [["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"]] }],
+    f(s) { const v = (3 * s.p + 2 * s.u + 1 * s.d) / 6, ob = (+s.p + +s.u + +s.d) / 3; return { reads: [["vážený priemer", nf(v, 2), 1], ["obyčajný priemer", nf(ob, 2)]], v: { v: Math.round(v * 100) / 100, ob } }; },
+    d: s => `vážený ${nf(s.v, 2)}`,
+    g: [G("Nastav známky tak, aby bol vážený priemer <b>presne 2,00</b>, hoci jedna známka je <b>4</b>.", s => s.v === 2 && (s.p === "4" || s.u === "4" || s.d === "4"), "napr. písomka 2, ústne 1, DÚ 4 → (6 + 2 + 4) / 6 = 2"),
+        G("Ukáž, že <b>písomka</b> ovplyvní priemer najviac: písomka 4, ostatné 1.", s => s.p === "4" && s.u === "1" && s.d === "1", "(12 + 2 + 1) / 6 = 2,5"),
+        Q("Ako sa počíta vážený priemer?", ["(známka × váha) spolu ÷ súčet váh", "súčet známok ÷ počet", "najlepšia známka", "posledná známka"], "Σ(z·v) / Σv")],
+    memo: ["<b>Vážený priemer</b> = Σ(známka × váha) ÷ Σ váh."], vedel: "Aj gymrs.eu/student ráta vážený priemer – hodina má váhu 0,5, DÚ 0,25." });
+
+  add("s_dochadzka", { name: "Dochádzka v systéme", ic: "📅",
+    intro: "V polroku je z informatiky <b>34 hodín</b>. Kto vymešká viac ako <b>30 %</b>, môže byť neklasifikovaný a ide na komisionálne preskúšanie. Nastav vymeškané hodiny.",
+    c: [{ k: "o", t: "num", l: "Ospravedlnené:", min: 0, max: 20, def: 4, u: "h" }, { k: "n", t: "num", l: "Neospravedlnené:", min: 0, max: 5, def: 0, u: "h" }],
+    f(s) { const tot = s.o + s.n, p = tot / 34 * 100; return { html: meter("Vymeškané", p, 1), reads: [["spolu", tot + " h (" + nf(p, 1) + " %)", 1, p > 30]], out: p > 30 ? ["bad", "⚠️ Viac ako 30 % – hrozí neklasifikovanie."] : s.n ? ["warn", "⚠️ Neospravedlnené hodiny rieši triedny učiteľ (napomenutie, znížená známka zo správania)."] : ["ok", "✅ V poriadku."], v: { tot, p, n: s.n } }; },
+    d: s => `${s.tot} h = ${nf(s.p, 1)} %`,
+    g: [G("Nastav <b>najviac</b> ospravedlnených hodín tak, aby si ešte <b>neprekročil 30 %</b> (bez neospravedlnených).", s => s.n === 0 && s.tot === 10, "10 h = 29,4 %; 11 h = 32,4 %"),
+        Q("Kto vidí dochádzku v školskom systéme?", ["žiak, rodič, triedny a vyučujúci", "ktokoľvek na internete", "len riaditeľ", "nikto"], "oprávnené osoby"),
+        Q("Prečo má každý v systéme iné <b>oprávnenia</b>?", ["Aby každý videl a menil len to, čo mu patrí", "Je to lacnejšie", "Kvôli rýchlosti", "Nemajú"], "ochrana údajov")],
+    memo: ["Informačný systém školy: známky, dochádzka, rozvrh – každý vidí podľa <b>oprávnení</b>."], vedel: "Na Slovensku najviac škôl používa systém EduPage od slovenskej firmy." });
+
+  /* 8.1 Elektronická kancelária */
+  const KAL = { Ty: [9, 10, 14], Ema: [11, 14, 15], Tomáš: [9, 12, 13] };
+  add("s_stretnutie", { name: "Naplánuj stretnutie v kalendári", ic: "📆",
+    intro: "Chceš naplánovať online stretnutie s Emou a Tomášom na <b>1 hodinu</b>. Zdieľaný kalendár ukazuje, kedy kto nemôže. Vyber čas a pozvi ich.",
+    c: [{ k: "h", t: "one", l: "Začiatok:", o: [8, 9, 10, 11, 12, 13, 14, 15].map(h => [String(h), h + ":00"]) }, { k: "inv", t: "multi", l: "Pozvať:", o: [["Ema", "Ema"], ["Tomáš", "Tomáš"]] }],
+    f(s) { const h = +s.h, busy = Object.entries(KAL).filter(([k, L]) => L.includes(h)).map(x => x[0]);
+      return { html: `<table class="sx-tab"><thead><tr><th></th>${[8, 9, 10, 11, 12, 13, 14, 15].map(x => `<th>${x}</th>`).join("")}</tr></thead><tbody>${Object.entries(KAL).map(([k, L]) => `<tr><td><b>${k}</b></td>${[8, 9, 10, 11, 12, 13, 14, 15].map(x => `<td style="background:${L.includes(x) ? "#FBE3E0" : x === h ? "#DDF3EA" : "#fff"}">${L.includes(x) ? "✖" : x === h ? "✔" : ""}</td>`).join("")}</tr>`).join("")}</tbody></table>`, out: busy.length ? ["bad", "❌ V tom čase nemôže: " + busy.join(", ")] : s.inv.length < 2 ? ["warn", "Pozvi oboch."] : ["ok", "✅ Pozvánka odoslaná, všetci môžu."], v: { ok: !busy.length && s.inv.length === 2, h } }; },
+    d: s => `${s.h}:00${s.ok ? ", všetci môžu" : ""}`,
+    g: [G("Nájdi čas, keď môžu <b>všetci traja</b>, a pozvi oboch.", s => s.ok, "8:00 – jediná hodina, keď nikto nemá ✖"),
+        Q("Na čo je <b>zdieľaný kalendár</b>?", ["Vidím, kedy majú kolegovia voľno", "Na kreslenie", "Na zálohu súborov", "Na posielanie peňazí"], "plánovanie"),
+        Q("Ktorý nástroj slúži na online stretnutie?", ["Teams / Meet / Zoom", "Excel", "Skicár", "Kalkulačka"], "videokonferencia")],
+    memo: ["E-kancelária: <b>zdieľaný kalendár</b>, <b>online stretnutia</b>, cloud."], vedel: "Teams a Outlook ukážu voľné okná kolegov priamo pri plánovaní." });
+
+  add("s_epodpis", { name: "Dokument pre úrad", ic: "🏛️",
+    intro: "Rodičia potrebujú poslať úradu žiadosť. Vyber, ako ju pošlú a podpíšu, a sleduj, či ju úrad prijme.",
+    c: [{ k: "c", t: "one", l: "Poslať cez:", o: [["mail", "obyčajný e-mail"], ["slov", "slovensko.sk (elektronická schránka)"], ["posta", "poštou"]] }, { k: "p", t: "one", l: "Podpis:", o: [["nie", "bez podpisu"], ["sken", "naskenovaný podpis"], ["kep", "elektronický podpis občianskym preukazom (eID)"], ["ruka", "vlastnou rukou"]] }],
+    f(s) { const ok = (s.c === "slov" && s.p === "kep") || (s.c === "posta" && s.p === "ruka"); return { out: [ok ? "ok" : "bad", ok ? "✅ Úrad žiadosť prijal." : "❌ Úrad žiadosť neprijme – chýba platný podpis alebo správny spôsob doručenia."], v: { ok, c: s.c } }; },
+    d: s => `${s.c} + ${s.p} → ${s.ok ? "prijatá" : "neprijatá"}`,
+    g: [G("Pošli žiadosť <b>elektronicky</b> tak, aby ju úrad prijal.", s => s.ok && s.c === "slov", "slovensko.sk + elektronický podpis eID"),
+        Q("Čo potrebuješ na elektronický podpis?", ["občiansky preukaz s čipom (eID), čítačku a PIN", "e-mail", "fotku podpisu", "heslo k Wi-Fi"], "eID"),
+        Q("Prečo nestačí naskenovaný podpis?", ["Dá sa ľahko skopírovať, nepreukazuje, kto podpísal", "Je rozmazaný", "Je čiernobiely", "Stačí"], "nedá sa overiť")],
+    memo: ["Úradné podanie online: <b>slovensko.sk</b> + <b>elektronický podpis</b> (eID)."], vedel: "Elektronický podpis s eID má na Slovensku rovnakú platnosť ako vlastnoručný." });
+
+  /* 8.2 Technológie v športe a umení */
+  const SNZ = [["z1", "počet krokov"], ["z2", "tep srdca"], ["z3", "trasa behu"], ["z4", "výška – schody"]];
+  add("s_hodinky", { name: "Senzory v športových hodinkách", ic: "⌚",
+    intro: "Športové hodinky majú viac <b>senzorov</b>. Ku každému údaju vyber senzor, ktorý ho meria.",
+    c: [{ k: "m", t: "each", l: "Údaj → senzor:", i: SNZ, o: [["acc", "akcelerometer"], ["opt", "optický snímač (svetlo na koži)"], ["gps", "GPS"], ["bar", "barometer (tlak vzduchu)"]] }, { k: "kr", t: "num", l: "Krokov za deň:", min: 0, max: 20000, s: 1000, def: 6000, u: "" }],
+    f(s) { const A = { z1: "acc", z2: "opt", z3: "gps", z4: "bar" }, n = SNZ.filter(([k]) => s.m[k] === A[k]).length, km = s.kr * .7 / 1000;
+      return { reads: [["správne senzory", n + " / 4", 1], ["prejdené", nf(km, 1) + " km"], ["kalórie", Math.round(s.kr * .04) + " kcal"]], v: { n, kr: s.kr, km } }; },
+    d: s => `senzory ${s.n}/4, ${s.kr} krokov = ${nf(s.km, 1)} km`,
+    g: [G("Priraď správne <b>všetky 4</b> senzory.", s => s.n === 4, "akcelerometer, optický, GPS, barometer"),
+        G("Nastav počet krokov, pri ktorom prejdeš <b>7 km</b> (krok = 70 cm).", s => s.kr === 10000, "10 000 krokov"),
+        Q("Ako hodinky merajú tep?", ["Svetlom cez kožu sledujú prietok krvi", "Mikrofónom", "Cez GPS", "Odhadom podľa času"], "optický senzor")],
+    memo: ["Hodinky: <b>akcelerometer</b> (kroky), <b>optický</b> snímač (tep), <b>GPS</b> (trasa), <b>barometer</b> (výška)."], vedel: "Odporúčaných 10 000 krokov denne vzniklo pôvodne z japonskej reklamy na krokomer." });
+
+  add("s_var", { name: "Videorozhodca a vysokorýchlostné kamery", ic: "⚽",
+    intro: "Pri ofsajde rozhoduje zlomok sekundy. Nastav počet kamier a snímok za sekundu a sleduj, ako presne VAR určí polohu hráča.",
+    c: [{ k: "k", t: "num", l: "Počet kamier:", min: 1, max: 12, def: 2, u: "" }, { k: "fps", t: "one", l: "Snímok za sekundu:", o: [["25", "25"], ["50", "50"], ["200", "200"]] }],
+    f(s) { const err = Math.round(800 / +s.fps / Math.sqrt(s.k)); return { reads: [["presnosť polohy", "± " + err + " cm", 1, err > 10]], out: err <= 5 ? ["ok", "✅ Rozhodnutie je spoľahlivé."] : ["warn", "⚠️ Pri tesnom ofsajde môže byť rozhodnutie zlé."], v: { err } }; },
+    d: s => `${s.k} kamier, ${s.fps} fps → ± ${s.err} cm`,
+    g: [G("Nastav systém s presnosťou <b>± 3 cm</b> alebo lepšou.", s => s.err <= 3, "veľa kamier a 200 fps"),
+        Q("Prečo pomáha viac <b>snímok za sekundu</b>?", ["Zachytí presnejší okamih prihrávky", "Obraz je farebnejší", "Je lacnejšie", "Nepomáha"], "jemnejší čas"),
+        Q("Kde sa ešte používa podobná technológia?", ["Jastrabie oko v tenise", "Účtovníctvo", "Pečenie chleba", "Nikde"], "Hawk-Eye")],
+    memo: ["Technológie v športe: <b>senzory</b>, <b>vysokorýchlostné kamery</b>, analýza dát."], vedel: "Systém VAR na MS 2022 používal 12 kamier sledujúcich 29 bodov tela každého hráča." });
+
+  /* 8.3 Film a hudba */
+  add("s_stream", { name: "Streamovanie a mobilné dáta", ic: "📺",
+    intro: "Máš mobilný balík <b>10 GB</b> na mesiac. Nastav kvalitu videa a koľko hodín mesačne pozeráš cez mobilné dáta.",
+    c: [{ k: "q", t: "one", l: "Kvalita:", o: [["sd", "SD (0,7 GB/h)"], ["hd", "HD (3 GB/h)"], ["4k", "4K (7 GB/h)"]] }, { k: "h", t: "num", l: "Hodín mesačne:", min: 0, max: 30, def: 10, u: "h" }, { k: "wifi", t: "one", l: "Doma cez Wi-Fi:", o: [["nie", "nie"], ["ano", "áno – mobilné dáta len 2 h"]] }],
+    f(s) { const per = { sd: .7, hd: 3, "4k": 7 }[s.q], h = s.wifi === "ano" ? Math.min(2, s.h) : s.h, gb = Math.round(per * h * 10) / 10; return { html: meter("Využitie balíka 10 GB", gb * 10, 1), reads: [["minieš", nf(gb, 1) + " GB", 1, gb > 10]], out: gb > 10 ? ["bad", "❌ Dáta ti dôjdu pred koncom mesiaca."] : null, v: { gb, h: s.h } }; },
+    d: s => `${s.q}, ${s.h} h → ${nf(s.gb, 1)} GB`,
+    g: [G("Pozeraj <b>aspoň 10 hodín</b> mesačne a nevyčerpaj 10 GB.", s => s.h >= 10 && s.gb <= 10, "SD kvalita alebo doma cez Wi-Fi"),
+        Q("Prečo 4K spotrebuje toľko dát?", ["Má 4-krát viac pixelov ako Full HD", "Má lepší zvuk", "Je dlhšie", "Nespotrebuje"], "viac pixelov"),
+        Q("Čo je <b>streamovanie</b>?", ["Prehrávanie cez internet bez stiahnutia celého súboru", "Kopírovanie DVD", "Nahrávanie z rádia", "Tlač plagátu"], "priebežné prehrávanie")],
+    memo: ["Stream sa prehráva <b>priebežne</b>, vyššia kvalita = viac <b>dát</b>."], vedel: "Netflix spotrebuje okolo 15 % všetkých dát stiahnutých na internete." });
+
+  add("s_mixer", { name: "Hudobný mixážny pult", ic: "🎚️",
+    intro: "Pieseň má 4 stopy: <b>spev, gitara, basa, bicie</b>. Nastav ich hlasitosť. Spev má byť najvýraznejší, ale nič sa nesmie stratiť.",
+    c: [{ k: "sp", t: "num", l: "🎤 spev:", min: 0, max: 10, def: 5, u: "" }, { k: "gi", t: "num", l: "🎸 gitara:", min: 0, max: 10, def: 8, u: "" }, { k: "ba", t: "num", l: "🎵 basa:", min: 0, max: 10, def: 5, u: "" }, { k: "bi", t: "num", l: "🥁 bicie:", min: 0, max: 10, def: 9, u: "" }],
+    f(s) { const L = [s.sp, s.gi, s.ba, s.bi], top = s.sp > Math.max(s.gi, s.ba, s.bi), all = L.every(x => x >= 3), clip = L.reduce((a, b) => a + b) > 28;
+      return { html: `<div class="sx-mix">${[["🎤", s.sp], ["🎸", s.gi], ["🎵", s.ba], ["🥁", s.bi]].map(([e, v]) => `<div><i style="height:${v * 10}%"></i><span>${e}</span></div>`).join("")}</div>`, out: clip ? ["bad", "❌ Príliš nahlas – zvuk skresľuje (clipping)."] : top && all ? ["ok", "✅ Vyvážený mix, spev je zreteľný."] : ["warn", !top ? "⚠️ Spev zaniká." : "⚠️ Niektorý nástroj nie je počuť."], v: { ok: top && all && !clip } }; },
+    d: s => `spev ${s.sp}, gitara ${s.gi}, basa ${s.ba}, bicie ${s.bi}`,
+    g: [G("Namixuj pieseň tak, aby bol <b>spev najvýraznejší</b>, všetko bolo počuť a nič neskresľovalo.", s => s.ok, "napr. spev 8, gitara 6, basa 5, bicie 6"),
+        Q("Čo je <b>stopa</b> v hudobnom programe?", ["Samostatná nahrávka jedného nástroja alebo hlasu", "Celá pieseň", "Prípona súboru", "Reproduktor"], "jedna vrstva"),
+        Q("Ako sa volá skreslenie z príliš hlasného signálu?", ["clipping", "streaming", "kodek", "bitrate"], "clipping")],
+    memo: ["V hudbe sa nahráva do <b>stôp</b>, mix nastaví ich <b>hlasitosť</b>."], vedel: "Kedysi sa pieseň nahrávala naraz na jeden pás, dnes môže mať aj 100 stôp." });
+
+  /* ===== CSS ===== */
+  const css = `.sx-tree{background:#fff;border:1px solid #D6DCE6;border-radius:10px;padding:8px 12px;font-family:Consolas,monospace;font-size:13px}.sx-tree div{margin-left:14px}
+  .sx-desk{border-radius:10px;height:150px;position:relative;overflow:hidden;border:1.6px solid #566381}.sx-desk .win{position:absolute;left:30px;top:20px;padding:8px 12px;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.3);background:#fff}.sx-desk .bar{position:absolute;left:0;right:0;bottom:0;height:30px;display:flex;justify-content:space-between;align-items:center;padding:0 10px;background:#E9EDF3}
+  .sx-ribbon{display:flex;gap:2px;flex-wrap:wrap;background:#2B579A;padding:4px;border-radius:8px 8px 0 0;margin-bottom:6px}.sx-ribbon span{color:#fff;font-size:12px;padding:4px 8px}
+  .sx-status{background:#E9EDF3;font-size:13px;padding:5px 10px;border-radius:6px;font-family:Consolas,monospace}
+  .sx-paper{background:#fff;border:1px solid #9AA6B8;border-radius:4px;padding:14px 16px;box-shadow:0 4px 10px -6px rgba(0,0,0,.3);overflow:hidden;min-height:110px}
+  .sx-img{display:inline-block;width:60px;height:50px;background:#D5DFFB;border-radius:6px;font-size:30px;text-align:center;line-height:50px}
+  .sx-logo{font-size:30px;font-weight:800;padding:22px;border-radius:12px;text-align:center;border:1px solid #D6DCE6}
+  .sx-pgs{display:flex;gap:10px}.sx-pg{flex:1;aspect-ratio:.7;background:#fff;border:1px solid #9AA6B8;border-radius:4px;padding:6px;font-size:11px;display:flex;flex-direction:column;justify-content:space-between;text-align:center}.sx-pg .t{color:#C5CDD9;font-size:20px}
+  .sx-pages{display:flex;flex-wrap:wrap;gap:4px}.sx-pages span{width:28px;height:36px;border:1px solid #9AA6B8;border-radius:3px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:12px}.sx-pages span.hit{background:#FFE082;font-weight:800}
+  .sx-tab-mini div{background:#fff;border:1px solid #D6DCE6;border-radius:6px;padding:4px 9px;margin:3px 0;font-size:13.5px}.sx-tab-mini div.del{opacity:.35;text-decoration:line-through}
+  .sx-slide{aspect-ratio:16/9;max-width:420px;border-radius:8px;border:1px solid #9AA6B8;padding:14px;overflow:hidden;line-height:1.35}
+  .sx-mix{display:flex;gap:16px;height:130px;align-items:flex-end;padding:8px;background:#16213A;border-radius:10px}.sx-mix>div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}.sx-mix i{display:block;width:60%;background:linear-gradient(0deg,#12805A,#F2A516,#C0392B);border-radius:4px}.sx-mix span{font-size:20px}`;
+  const st = document.createElement("style"); st.textContent = css; (document.head || document.documentElement).appendChild(st);
+})();
+/* ===== SIMULÁTORY – TERCIA ===== */
+(function () {
+  "use strict";
+  const { mk, meter, cards, has } = SIMDU.P, { esc, nf } = SIMDU.H, G = SIMDU.G, Q = SIMDU.Q;
+  const add = (k, s) => { SIMDU.SIMS[k] = mk(s); };
+  const pct = x => Math.max(0, Math.min(100, Math.round(x)));
+  const COLS = "ABCDE";
+  const sheet = (data, hi) => `<table class="sx-xl"><thead><tr><th></th>${COLS.split("").map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>${data.map((r, i) => `<tr><th>${i + 1}</th>${r.map((v, j) => `<td class="${hi && hi(i, j) ? "hi" : ""}">${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+
+  /* 5.1 Excel – prostredie a vzorce */
+  add("t_oblast", { name: "Bunky a oblasti", ic: "🔲",
+    intro: "Bunka má <b>adresu</b> zo stĺpca (písmeno) a riadka (číslo), napr. <b>B3</b>. <b>Oblasť</b> sa zapisuje dvojbodkou: <b>A1:C2</b> = obdĺžnik od A1 po C2. Nastav začiatok a koniec oblasti.",
+    c: [{ k: "c1", t: "one", l: "Od stĺpca:", o: COLS.split("").map(c => [c, c]) }, { k: "r1", t: "num", l: "Od riadka:", min: 1, max: 5, def: 1, u: "" }, { k: "c2", t: "one", l: "Po stĺpec:", o: COLS.split("").map(c => [c, c]), def: "B" }, { k: "r2", t: "num", l: "Po riadok:", min: 1, max: 5, def: 2, u: "" }],
+    f(s) { const a = Math.min(COLS.indexOf(s.c1), COLS.indexOf(s.c2)), b = Math.max(COLS.indexOf(s.c1), COLS.indexOf(s.c2)), r1 = Math.min(s.r1, s.r2), r2 = Math.max(s.r1, s.r2), n = (b - a + 1) * (r2 - r1 + 1);
+      return { html: sheet([...Array(5)].map(() => Array(5).fill("")), (i, j) => i + 1 >= r1 && i + 1 <= r2 && j >= a && j <= b) + `<div class="sx-addr">${s.c1}${s.r1}:${s.c2}${s.r2}</div>`, reads: [["buniek v oblasti", n, 1]], v: { ref: `${COLS[a]}${r1}:${COLS[b]}${r2}`, n } }; },
+    d: s => `${s.ref} (${s.n} buniek)`,
+    g: [G("Označ oblasť <b>B2:D4</b>.", s => s.ref === "B2:D4", "od B2 po D4 – 9 buniek"),
+        G("Označ celý <b>stĺpec C</b> v tabuľke (riadky 1 – 5).", s => s.ref === "C1:C5", "C1:C5"),
+        Q("Koľko buniek má oblasť <b>A1:B3</b>?", ["6", "5", "3", "2"], "2 stĺpce × 3 riadky")],
+    memo: ["Adresa bunky = <b>stĺpec + riadok</b> (B3).", "Oblasť: <b>A1:C2</b> – ľavý horný a pravý dolný roh."], vedel: "Excel má 16 384 stĺpcov – posledný je XFD." });
+
+  const SD = [["Jablká", 3, 1.2], ["Hrušky", 2, 1.5], ["Banány", 5, 0.9]];
+  add("t_vzorec", { name: "Skladač vzorcov", ic: "🧮",
+    intro: "Vzorec začína znakom <b>=</b> a používa <b>adresy buniek</b>. Keď sa číslo v bunke zmení, výsledok sa prepočíta sám. Poskladaj vzorec do bunky D2 – cena za jablká (kg × cena za kg).",
+    c: [{ k: "a", t: "one", l: "Prvý operand:", o: [["B2", "B2"], ["C2", "C2"], ["3", "3"]] }, { k: "op", t: "one", l: "Operácia:", o: [["*", "×  (*)"], ["+", "+"], ["-", "−"], ["/", "÷  (/)"]] }, { k: "b", t: "one", l: "Druhý operand:", o: [["C2", "C2"], ["B2", "B2"], ["1,2", "1,2"]] }, { k: "kg", t: "num", l: "Zmeň B2 (kg jabĺk):", min: 1, max: 9, def: 3, u: "kg" }],
+    f(s) { const val = x => x === "B2" ? s.kg : x === "C2" ? 1.2 : +String(x).replace(",", "."); const A = val(s.a), B = val(s.b), r = { "*": A * B, "+": A + B, "-": A - B, "/": A / B }[s.op]; const usesRef = /[A-Z]\d/.test(s.a) && /[A-Z]\d/.test(s.b);
+      return { html: sheet([["Ovocie", "kg", "€/kg", "Spolu"], ["Jablká", s.kg, "1,2", nf(r, 2)], ["Hrušky", 2, "1,5", ""]], (i, j) => i === 1 && j === 3) + `<div class="sx-addr">D2: =${s.a}${s.op}${s.b}</div>`, reads: [["výsledok", nf(r, 2) + " €", 1]], v: { f: `=${s.a}${s.op}${s.b}`, r: Math.round(r * 100) / 100, usesRef, correct: s.op === "*" && ((s.a === "B2" && s.b === "C2") || (s.a === "C2" && s.b === "B2")) } }; },
+    d: s => `${s.f} → ${nf(s.r, 2)}`,
+    g: [G("Poskladaj vzorec, ktorý vypočíta cenu jabĺk <b>len z adries buniek</b>.", s => s.correct, "=B2*C2"),
+        G("Zmeň množstvo jabĺk na <b>5 kg</b> so správnym vzorcom a sleduj, že sa výsledok prepočítal (6 €).", s => s.correct && s.r === 6, "B2 = 5, =B2*C2 → 6"),
+        Q("Prečo písať do vzorca <b>adresy</b>, a nie čísla?", ["Výsledok sa prepočíta sám, keď sa údaj zmení", "Je to kratšie", "Excel čísla nepozná", "Kvôli farbe"], "automatický prepočet")],
+    memo: ["Vzorec začína <b>=</b>, používa <b>adresy</b> (=B2*C2) a sám sa prepočíta."], vedel: "Stlačenie F2 v bunke ukáže vzorec farebne aj s bunkami, ktoré používa." });
+
+  /* 5.2 Funkcie */
+  const SKOK = [["Kvak", 42], ["Žbluňk", 55], ["Pružinka", 61], ["Ropucha", 38], ["Skokan", 55]];
+  add("t_funkcie", { name: "Žabia olympiáda – funkcie", ic: "🐸",
+    intro: "Žaby skákali do diaľky (v cm). Vyber <b>funkciu</b> a <b>oblasť</b> a sleduj výsledok v bunke B7.",
+    c: [{ k: "fn", t: "one", l: "Funkcia:", o: [["SUM", "SUM (súčet)"], ["AVERAGE", "AVERAGE (priemer)"], ["MAX", "MAX"], ["MIN", "MIN"], ["COUNT", "COUNT (počet)"]] }, { k: "do", t: "one", l: "Oblasť:", o: [["B6", "B2:B6 (všetky)"], ["B4", "B2:B4 (prvé tri)"]] }],
+    f(s) { const L = SKOK.slice(0, s.do === "B6" ? 5 : 3).map(x => x[1]); const r = { SUM: L.reduce((a, b) => a + b), AVERAGE: L.reduce((a, b) => a + b) / L.length, MAX: Math.max(...L), MIN: Math.min(...L), COUNT: L.length }[s.fn];
+      return { html: sheet([["Žaba", "Skok (cm)", "", "", ""]].concat(SKOK.map(x => [x[0], x[1], "", "", ""])).concat([["Výsledok", nf(r, r % 1 ? 1 : 0), "", "", ""]]), (i, j) => j === 1 && i >= 1 && i <= (s.do === "B6" ? 5 : 3)) + `<div class="sx-addr">B7: =${s.fn}(B2:${s.do})</div>`, v: { fn: s.fn, do: s.do, r } }; },
+    d: s => `=${s.fn}(B2:${s.do}) → ${nf(s.r, s.r % 1 ? 1 : 0)}`,
+    g: [G("Zisti <b>najdlhší</b> skok zo všetkých žiab.", s => s.fn === "MAX" && s.do === "B6", "=MAX(B2:B6) → 61"),
+        G("Vypočítaj <b>priemerný</b> skok všetkých žiab.", s => s.fn === "AVERAGE" && s.do === "B6", "=AVERAGE(B2:B6) → 50,2"),
+        Q("Čo vráti <b>COUNT(B2:B6)</b>?", ["5 – počet buniek s číslom", "251 – súčet", "61 – maximum", "38 – minimum"], "počet čísel")],
+    memo: ["<b>SUM</b> súčet, <b>AVERAGE</b> priemer, <b>MAX</b>/<b>MIN</b>, <b>COUNT</b> počet."], vedel: "Excel má viac ako 400 funkcií." });
+
+  add("t_chyby", { name: "Lov na chyby vo vzorcoch", ic: "⚠️",
+    intro: "Excel hlási chyby, keď vo vzorci niečo nesedí. Vyber vzorec a sleduj, čo Excel zobrazí.",
+    c: [{ k: "f", t: "one", l: "Vzorec v bunke:", o: [["=B2/C2", "=B2/C2 (C2 je 0)"], ["=SUMA(B2:B6)", "=SUMA(B2:B6)"], ["=B2+A2", "=B2+A2 (A2 je text)"], ["=SUM(B2:B6)", "=SUM(B2:B6)"]] }, { k: "w", t: "one", l: "Šírka stĺpca:", o: [["uzka", "úzka"], ["ok", "normálna"]] }],
+    f(s) { let r = { "=B2/C2": "#DELENIENULOU!", "=SUMA(B2:B6)": "#NÁZOV?", "=B2+A2": "#HODNOTA!", "=SUM(B2:B6)": "251" }[s.f]; if (r === "251" && s.w === "uzka") r = "####";
+      const why = { "#DELENIENULOU!": "Delíš nulou.", "#NÁZOV?": "Excel nepozná funkciu – preklep v názve.", "#HODNOTA!": "Počítaš s textom.", "####": "Číslo sa nezmestí – rozšír stĺpec.", "251": "V poriadku." }[r];
+      return { html: `<div class="sx-addr big">${r}</div>`, out: [r === "251" ? "ok" : "bad", why], v: { r } }; },
+    d: s => s.r,
+    g: [G("Nastav situáciu, keď Excel ukáže <b>####</b>.", s => s.r === "####", "správny vzorec v úzkom stĺpci"),
+        G("Vyskúšaj vzorec s <b>preklepom</b> v názve funkcie.", s => s.r === "#NÁZOV?", "=SUMA(…)"),
+        Q("Čo znamená chyba <b>#HODNOTA!</b>?", ["V operácii je text namiesto čísla", "Delenie nulou", "Úzky stĺpec", "Neznáma funkcia"], "text v počítaní")],
+    memo: ["<b>####</b> úzky stĺpec, <b>#NÁZOV?</b> preklep, <b>#HODNOTA!</b> text, <b>#DELENIENULOU!</b> delenie 0."], vedel: "Anglický Excel píše chyby inak: #DIV/0!, #NAME?, #VALUE!." });
+
+  /* 5.3 Grafy */
+  add("t_typgrafu", { name: "Aký graf kedy", ic: "📊",
+    intro: "Vyber údaje a typ grafu. Simulátor ukáže, či graf údaje ukazuje zrozumiteľne.",
+    c: [{ k: "u", t: "one", l: "Údaje:", o: [["cas", "teplota počas týždňa"], ["podiel", "ako triedu cestuje (pešo/bus/auto) v %"], ["porov", "počet žiakov v 4 triedach"]] }, { k: "g", t: "one", l: "Graf:", o: [["ciar", "čiarový"], ["kolac", "koláčový"], ["stlp", "stĺpcový"]] }],
+    f(s) { const ok = { cas: "ciar", podiel: "kolac", porov: "stlp" }[s.u] === s.g, half = s.g === "stlp";
+      const D = { cas: [12, 14, 11, 16, 18, 17, 15], podiel: [50, 30, 20], porov: [28, 31, 25, 30] }[s.u]; let svg = "";
+      if (s.g === "kolac") { let a = 0; const tot = D.reduce((x, y) => x + y); svg = D.map((v, i) => { const b = a + v / tot * 6.283; const p = `M110 80 L${110 + 60 * Math.cos(a)} ${80 + 60 * Math.sin(a)} A60 60 0 ${b - a > 3.14 ? 1 : 0} 1 ${110 + 60 * Math.cos(b)} ${80 + 60 * Math.sin(b)}Z`; a = b; return `<path d="${p}" fill="${["#2F5BEA", "#F2A516", "#12805A", "#C0392B", "#6A3FD0", "#0B6F8A", "#E67E22"][i]}"/>`; }).join(""); }
+      else if (s.g === "stlp") { const m = Math.max(...D); svg = D.map((v, i) => `<rect x="${20 + i * 340 / D.length}" y="${150 - v / m * 130}" width="${280 / D.length}" height="${v / m * 130}" fill="#2F5BEA"/>`).join(""); }
+      else { const m = Math.max(...D); svg = `<polyline fill="none" stroke="#2F5BEA" stroke-width="3" points="${D.map((v, i) => `${20 + i * 360 / (D.length - 1)},${150 - v / m * 130}`).join(" ")}"/>`; }
+      return { html: `<svg viewBox="0 0 400 160" class="sx-svg">${svg}</svg>` + meter("Vhodnosť", ok ? 100 : half ? 60 : 25), v: { ok } }; },
+    d: s => `${s.u} + ${s.g}${s.ok ? " ✓" : ""}`,
+    g: [G("Vyber vhodný graf pre <b>teplotu počas týždňa</b>.", s => s.u === "cas" && s.ok, "čiarový – vývoj v čase"),
+        G("Vyber vhodný graf pre <b>podiely v %</b>.", s => s.u === "podiel" && s.ok, "koláčový – časti celku"),
+        Q("Kedy použiješ <b>stĺpcový</b> graf?", ["Na porovnanie hodnôt rôznych skupín", "Na podiely z celku", "Na vývoj v čase s mnohými bodmi", "Nikdy"], "porovnanie")],
+    memo: ["<b>Čiarový</b> – vývoj v čase, <b>koláčový</b> – časti celku, <b>stĺpcový</b> – porovnanie."], vedel: "Koláčový graf so 7 a viac dielikmi je neprehľadný – vtedy je lepší stĺpcový." });
+
+  add("t_klamlivy", { name: "Klamlivý graf", ic: "🤥",
+    intro: "Predaj dvoch firiem: <b>A = 100</b>, <b>B = 110</b>. Rozdiel je len 10 %. Zmeň, kde začína os y, a sleduj, ako veľký rozdiel graf <b>zdanlivo</b> ukazuje.",
+    c: [{ k: "y0", t: "one", l: "Os y začína na:", o: [["0", "0"], ["50", "50"], ["90", "90"], ["98", "98"]] }],
+    f(s) { const y0 = +s.y0, h = v => (v - y0) / (115 - y0) * 130, look = Math.round(h(110) / h(100) * 100 - 100);
+      return { html: `<svg viewBox="0 0 300 160" class="sx-svg" style="max-width:320px"><line x1="40" y1="150" x2="280" y2="150" stroke="#566381"/><text x="8" y="150" font-size="11">${y0}</text><rect x="70" y="${150 - h(100)}" width="70" height="${h(100)}" fill="#9AA6B8"/><rect x="180" y="${150 - h(110)}" width="70" height="${h(110)}" fill="#2F5BEA"/><text x="105" y="${145 - h(100)}" text-anchor="middle" font-size="12">A 100</text><text x="215" y="${145 - h(110)}" text-anchor="middle" font-size="12">B 110</text></svg>`, reads: [["skutočný rozdiel", "10 %"], ["graf vyzerá ako rozdiel", look + " %", 1, look > 20]], v: { look } }; },
+    d: s => `graf ukazuje ${s.look} %`,
+    g: [G("Nastav <b>poctivý</b> graf, kde rozdiel vyzerá tak, ako naozaj je.", s => s.look <= 10, "os od 0"),
+        G("Nastav graf, ktorý rozdiel <b>zveličí viac ako 5-krát</b>.", s => s.look > 50, "os od 98 – stĺpec B vyzerá mnohonásobne vyšší"),
+        Q("Na čo sa pozrieť pri grafe v novinách?", ["Kde začína os y a aké sú jednotky", "Akú má farbu", "Kto ho nakreslil", "Koľko má stĺpcov"], "os y")],
+    memo: ["Stĺpcový graf má mať os y od <b>nuly</b>, inak zveličuje rozdiely."], vedel: "Klamlivé grafy sa často objavujú v reklamách a politických kampaniach." });
+
+  /* 5.4 Projekt – meranie */
+  add("t_kyvadlo", { name: "Pokus s kyvadlom", ic: "⏳",
+    intro: "Skúmaš, od čoho závisí <b>čas kmitu</b> kyvadla. Meň dĺžku šnúrky a hmotnosť závažia a zapisuj výsledky do tabuľky.",
+    c: [{ k: "l", t: "one", l: "Dĺžka šnúrky:", o: [["25", "25 cm"], ["50", "50 cm"], ["100", "100 cm"], ["200", "200 cm"]] }, { k: "m", t: "one", l: "Závažie:", o: [["50", "50 g"], ["200", "200 g"]] }, { k: "rec", t: "multi", l: "Zapísané merania:", o: [["25", "25 cm"], ["50", "50 cm"], ["100", "100 cm"], ["200", "200 cm"]] }],
+    f(s) { const T = l => Math.round(2 * Math.PI * Math.sqrt(l / 100 / 9.81) * 100) / 100; const rows = s.rec.slice().sort((a, b) => a - b);
+      return { html: `<div class="sx-split"><svg viewBox="0 0 140 160" style="width:140px"><line x1="70" y1="5" x2="${70 + 30}" y2="${10 + +s.l / 1.5}" stroke="#566381" stroke-width="2"/><circle cx="${100}" cy="${10 + +s.l / 1.5}" r="${s.m === "200" ? 12 : 7}" fill="#C0392B"/></svg>${sheet([["dĺžka (cm)", "čas kmitu (s)", "", "", ""]].concat(rows.map(l => [l, nf(T(+l), 2), "", "", ""])))}</div>`, reads: [["aktuálny kmit", nf(T(+s.l), 2) + " s", 1]], v: { n: rows.length, m: s.m } }; },
+    d: s => `${s.n} meraní v tabuľke`,
+    g: [G("Zapíš do tabuľky <b>všetky 4</b> dĺžky.", s => s.n === 4, "zaznamenaj 25, 50, 100 aj 200 cm"),
+        Q("Ako sa zmení čas kmitu, keď dáš <b>ťažšie</b> závažie?", ["Nezmení sa", "Predĺži sa", "Skráti sa", "Kyvadlo sa zastaví"], "čas kmitu nezávisí od hmotnosti"),
+        Q("Čo sa stane s časom kmitu pri <b>4-krát dlhšej</b> šnúrke?", ["Predĺži sa 2-krát", "Predĺži sa 4-krát", "Nezmení sa", "Skráti sa"], "T závisí od odmocniny dĺžky")],
+    memo: ["Bádanie: <b>meniť jednu vec</b>, ostatné nechať, merať a zapisovať do tabuľky."], vedel: "Galileo vraj objavil zákony kyvadla, keď v katedrále pozoroval hojdajúci sa luster." });
+
+  add("t_zaver", { name: "Záver z grafu", ic: "🔬",
+    intro: "Graf ukazuje počet hodín spánku a priemernú známku 6 žiakov. Vyber závery, ktoré z údajov <b>naozaj vyplývajú</b>.",
+    c: [{ k: "z", t: "multi", l: "Moje závery:", o: [["a", "Kto viac spal, mal v priemere lepšiu známku."], ["b", "Spánok spôsobuje lepšie známky u všetkých ľudí na svete."], ["c", "Najlepšiu známku mal žiak s 9 hodinami spánku."], ["d", "Žiaci, ktorí spia 5 hodín, sú leniví."]] }],
+    f(s) { const P = [[5, 3.4], [6, 3.0], [7, 2.4], [8, 2.0], [9, 1.5], [9, 1.7]]; const ok = has(s.z, "a") && has(s.z, "c") && !has(s.z, "b") && !has(s.z, "d");
+      return { html: `<svg viewBox="0 0 300 150" class="sx-svg" style="max-width:340px"><line x1="30" y1="130" x2="290" y2="130" stroke="#566381"/><line x1="30" y1="10" x2="30" y2="130" stroke="#566381"/>${P.map(([h, z]) => `<circle cx="${30 + (h - 4) * 45}" cy="${130 - (4 - z) * 38}" r="6" fill="#2F5BEA"/>`).join("")}<text x="160" y="148" font-size="11" text-anchor="middle">hodiny spánku →</text><text x="4" y="12" font-size="10">lepšia známka ↑</text></svg>`, v: { ok, wrong: s.z.filter(x => x === "b" || x === "d").length } }; },
+    d: s => s.ok ? "závery sú podložené" : `nepodložené závery: ${s.wrong}`,
+    g: [G("Vyber <b>iba</b> závery, ktoré z grafu naozaj vyplývajú.", s => s.ok, "a, c"),
+        Q("Prečo z 6 žiakov nemôžeme tvrdiť niečo o <b>všetkých ľuďoch</b>?", ["Vzorka je príliš malá", "Graf je zle nakreslený", "Spánok sa nedá merať", "Môžeme"], "malá vzorka"),
+        Q("Čo znamená, že dve veci spolu <b>súvisia</b>?", ["Menia sa spolu, ale jedna nemusí spôsobovať druhú", "Jedna vždy spôsobuje druhú", "Sú rovnaké", "Nič"], "korelácia ≠ príčina")],
+    memo: ["Záver musí vychádzať z <b>údajov</b>. Súvislosť ešte neznamená <b>príčinu</b>."], vedel: "Predaj zmrzliny a počet utopených spolu súvisia – oboje spôsobuje leto, nie zmrzlina." });
+
+  /* 6.3 Cloud */
+  add("t_cloudmiesto", { name: "Plný cloud", ic: "☁️",
+    intro: "Máš cloud zadarmo s <b>15 GB</b>. Synchronizuješ fotky z mobilu, školské súbory a zálohu hier. Nastav, čo sa synchronizuje, a sleduj miesto.",
+    c: [{ k: "f", t: "one", l: "Fotky:", o: [["orig", "v pôvodnej kvalite (12 GB)"], ["kompr", "v úspornej kvalite (4 GB)"], ["nie", "nesynchronizovať"]] }, { k: "sk", t: "one", l: "Školské súbory (1 GB):", o: [["ano", "áno"], ["nie", "nie"]] }, { k: "h", t: "one", l: "Záloha hier (6 GB):", o: [["ano", "áno"], ["nie", "nie"]] }, { k: "p", t: "one", l: "Predplatné:", o: [["0", "zadarmo 15 GB"], ["100", "100 GB za 2 €/mes."]] }],
+    f(s) { const u = { orig: 12, kompr: 4, nie: 0 }[s.f] + (s.sk === "ano" ? 1 : 0) + (s.h === "ano" ? 6 : 0), cap = s.p === "0" ? 15 : 100;
+      return { html: meter("Obsadené", u / cap * 100, 1), reads: [["obsadené", u + " GB z " + cap + " GB", 1, u > cap]], out: u > cap ? ["bad", "❌ Cloud je plný – synchronizácia sa zastavila."] : null, v: { u, cap, all: s.f !== "nie" && s.sk === "ano" && s.h === "ano" } }; },
+    d: s => `${s.u} / ${s.cap} GB`,
+    g: [G("Synchronizuj fotky, školu <b>aj</b> hry a zmesti sa do <b>bezplatných 15 GB</b>.", s => s.all && s.cap === 15 && s.u <= 15, "fotky v úspornej kvalite (4 + 1 + 6 = 11 GB)"),
+        Q("Čo je <b>synchronizácia</b>?", ["Rovnaké súbory v cloude aj vo všetkých zariadeniach", "Mazanie súborov", "Tlač súborov", "Šifrovanie"], "zosúladenie"),
+        Q("Je synchronizácia aj zálohou?", ["Nie úplne – zmazanie v jednom zariadení sa prenesie aj do cloudu", "Áno, vždy", "Áno, ak je cloud platený", "Nie, cloud nemá súbory"], "zmazanie sa synchronizuje")],
+    memo: ["Cloud má obmedzené miesto. <b>Synchronizácia</b> ≠ <b>záloha</b>."], vedel: "Zmazaný súbor ostáva v koši cloudu zvyčajne 30 dní." });
+
+  add("t_cloudbezp", { name: "Bezpečne v cloude", ic: "🔐",
+    intro: "Nastav zabezpečenie cloudového účtu a zdieľania a sleduj, či sa k súborom nedostane cudzí.",
+    c: [{ k: "h", t: "one", l: "Heslo:", o: [["slabe", "rovnaké ako všade"], ["silne", "silné a jedinečné"]] }, { k: "fa", t: "one", l: "Dvojfaktorové overenie:", o: [["vyp", "vypnuté"], ["zap", "zapnuté"]] }, { k: "lnk", t: "one", l: "Zdieľaný priečinok:", o: [["kto", "ktokoľvek s odkazom"], ["ludia", "len pozvaní ľudia"]] }, { k: "pc", t: "one", l: "Na školskom PC:", o: [["ost", "ostanem prihlásený"], ["odh", "odhlásim sa"]] }],
+    f(s) { const r = pct((s.h === "slabe" ? 30 : 0) + (s.fa === "vyp" ? 25 : 0) + (s.lnk === "kto" ? 25 : 0) + (s.pc === "ost" ? 20 : 0)); return { html: meter("Riziko úniku", r, 1), v: { r } }; },
+    d: s => `riziko ${s.r} %`,
+    g: [G("Nastav všetko na riziko <b>0 %</b>.", s => s.r === 0, "silné heslo, 2FA, len pozvaní, odhlásiť sa"),
+        Q("Prečo je nebezpečné rovnaké heslo všade?", ["Keď unikne z jednej stránky, útočník skúsi aj cloud", "Je ťažké zapamätať", "Je pomalé", "Nie je"], "únik hesla"),
+        Q("Kto uvidí súbor so zdieľaním „ktokoľvek s odkazom“?", ["Každý, komu sa odkaz dostane", "Len ja", "Len učiteľ", "Nikto"], "odkaz sa šíri")],
+    memo: ["Cloud chráň <b>silným heslom</b>, <b>2FA</b>, rozumným zdieľaním a <b>odhlásením</b>."], vedel: "Väčšina únikov z cloudu nevznikne útokom na server, ale ukradnutým heslom." });
+
+  /* 6.4 Google Disk / iCloud */
+  const ROLE = [["r1", "👩‍🏫 pani učiteľka"], ["r2", "🧑‍🎓 spolužiaci v skupine"], ["r3", "👪 rodičia"]];
+  add("t_triedny", { name: "Triedny priečinok", ic: "📁",
+    intro: "Zakladáš zdieľaný priečinok na skupinový projekt. Nastav každému rolu: <b>čitateľ</b>, <b>komentátor</b>, <b>editor</b>.",
+    c: [{ k: "m", t: "each", l: "Kto → rola:", i: ROLE, o: [["cit", "👁️ čitateľ"], ["kom", "💬 komentátor"], ["edi", "✏️ editor"]] }],
+    f(s) { const A = { r1: "kom", r2: "edi", r3: "cit" }, n = ROLE.filter(([k]) => s.m[k] === A[k]).length; return { html: cards(ROLE.map(([k, l]) => ({ e: { cit: "👁️", kom: "💬", edi: "✏️" }[s.m[k]] || "⬜", t: l }))) + meter("Vhodné nastavenie", n / 3 * 100), v: { n, r2: s.m.r2 } }; },
+    d: s => `vhodne ${s.n} z 3`,
+    g: [G("Nastav role: spolužiaci <b>upravujú</b>, pani učiteľka <b>komentuje</b>, rodičia len <b>čítajú</b>.", s => s.n === 3, "skupina editor, učiteľka komentátor, rodičia čitateľ"),
+        Q("Čo smie <b>komentátor</b>?", ["Pridávať komentáre, ale nemeniť obsah", "Všetko meniť", "Len sťahovať", "Mazať priečinok"], "komentovať"),
+        Q("Kde nájdeš staršiu verziu dokumentu, ktorý niekto pokazil?", ["v histórii verzií", "v koši", "v ponuke Štart", "nikde"], "História verzií")],
+    memo: ["Role: <b>čitateľ</b>, <b>komentátor</b>, <b>editor</b> (vlastník môže všetko)."], vedel: "V Google Dokumentoch vidno kurzory spolužiakov, ktorí práve píšu." });
+
+  add("t_kos", { name: "Kôš a obnovenie", ic: "🗑️",
+    intro: "Súbor z cloudu sa omylom zmazal. Nastav, koľko dní ubehlo a čo sa stalo, a zisti, či sa dá obnoviť.",
+    c: [{ k: "d", t: "num", l: "Dní od zmazania:", min: 1, max: 60, s: 5, def: 6, u: "dní" }, { k: "kos", t: "one", l: "Kôš:", o: [["nie", "nevyprázdnený"], ["ano", "vyprázdnil som ho"]] }, { k: "co", t: "one", l: "Čo sa stalo:", o: [["zmaz", "súbor je zmazaný"], ["prep", "súbor je prepísaný zlou verziou"]] }],
+    f(s) { let r; if (s.co === "prep") r = ["ok", "✅ Obnovíš staršiu verziu z histórie verzií."]; else if (s.kos === "ano") r = ["bad", "❌ Kôš je vyprázdnený – súbor je preč."]; else if (s.d <= 30) r = ["ok", `✅ Súbor je v koši ešte ${30 - s.d} dní.`]; else r = ["bad", "❌ Po 30 dňoch sa kôš vyprázdni sám."];
+      return { out: r, v: { ok: r[0] === "ok", d: s.d, co: s.co } }; },
+    d: s => `${s.co}, ${s.d} dní → ${s.ok ? "obnoviteľný" : "stratený"}`,
+    g: [G("Nastav situáciu, keď zmazaný súbor (nevyprázdnený kôš) <b>už nejde</b> obnoviť kvôli času.", s => s.co === "zmaz" && !s.ok && s.d > 30, "viac ako 30 dní"),
+        G("Súbor niekto prepísal zlou verziou pred 46 dňami – dá sa zachrániť?", s => s.co === "prep" && s.d === 46 && s.ok, "áno – história verzií"),
+        Q("Ako dlho zvyčajne ostáva súbor v koši cloudu?", ["30 dní", "1 deň", "navždy", "1 rok"], "30 dní")],
+    memo: ["Zmazané súbory sú v <b>koši</b> 30 dní, zmeny vráti <b>história verzií</b>."], vedel: "Aj vyprázdnený kôš vie niekedy obnoviť podpora firmy – ale nie je to isté." });
+
+  /* 6.5 Lokálne a sieťové súbory */
+  add("t_cesty", { name: "Poskladaj cestu", ic: "🛤️",
+    intro: "Súbor môže byť <b>lokálne</b> (na tvojom disku, napr. <b>C:\\</b>) alebo na <b>sieti</b> (na serveri, napr. <b>\\\\server\\zdielane\\</b>). Poskladaj cestu a zisti, či ju otvorí aj spolužiak na inom počítači.",
+    c: [{ k: "z", t: "one", l: "Začiatok:", o: [["C:\\Users\\Jana\\", "C:\\Users\\Jana\\"], ["\\\\server\\triedy\\", "\\\\server\\triedy\\"], ["Z:\\", "Z:\\ (namapovaný \\\\server\\triedy)"]] }, { k: "p", t: "one", l: "Priečinok:", o: [["Projekt\\", "Projekt\\"], ["Tercia2\\Projekt\\", "Tercia2\\Projekt\\"]] }, { k: "f", t: "one", l: "Súbor:", o: [["web.html", "web.html"]] }],
+    f(s) { const net = s.z !== "C:\\Users\\Jana\\", path = s.z.split(" ")[0] + s.p + s.f; const ok = net && s.p === "Tercia2\\Projekt\\";
+      return { html: `<div class="sx-addr">${esc(path)}</div>`, out: !net ? ["warn", "💻 Lokálna cesta – spolužiak ju na svojom PC neotvorí."] : ok ? ["ok", "🌐 Sieťová cesta – otvorí ju každý v triede s oprávnením."] : ["bad", "❌ Taký priečinok na serveri nie je."], v: { net, ok, z: s.z } }; },
+    d: s => `${s.net ? "sieťová" : "lokálna"}${s.ok ? ", platná" : ""}`,
+    g: [G("Poskladaj <b>sieťovú cestu UNC</b> (začína \\\\) k súboru web.html, ktorú otvorí aj spolužiak.", s => s.ok && s.z.startsWith("\\\\"), "\\\\server\\triedy\\Tercia2\\Projekt\\web.html"),
+        G("Použi <b>namapovaný sieťový disk</b>.", s => s.ok && s.z.startsWith("Z:"), "Z:\\Tercia2\\Projekt\\web.html"),
+        Q("Čo je <b>namapovaný disk</b>?", ["Sieťový priečinok, ktorý sa tvári ako písmeno disku", "Druhý pevný disk", "USB kľúč", "Kôš"], "skratka na sieťový priečinok")],
+    memo: ["Lokálna cesta: <b>C:\\…</b>, sieťová (UNC): <b>\\\\server\\priečinok\\…</b>."], vedel: "Namapovať disk vieš v Prieskumníkovi: Tento počítač → Pripojiť sieťovú jednotku." });
+
+  const PERM = [["ziak", "🧑‍🎓 žiaci"], ["ucit", "👩‍🏫 učitelia"], ["host", "👤 hosť"]];
+  add("t_prava", { name: "Oprávnenia na serveri", ic: "🛂",
+    intro: "Na školskom serveri je priečinok <b>Odovzdané úlohy</b>. Nastav každej skupine oprávnenie. Žiaci majú úlohy odovzdať, ale nesmú vidieť cudzie, učitelia ich čítajú aj hodnotia.",
+    c: [{ k: "m", t: "each", l: "Skupina → oprávnenie:", i: PERM, o: [["nic", "⛔ žiadne"], ["cit", "👁️ čítanie"], ["zap", "📥 len zápis"], ["uplne", "✏️ úplné"]] }],
+    f(s) { const A = { ziak: "zap", ucit: "uplne", host: "nic" }, n = PERM.filter(([k]) => s.m[k] === A[k]).length; const leak = s.m.ziak === "cit" || s.m.ziak === "uplne" || (s.m.host && s.m.host !== "nic");
+      return { html: meter("Správne nastavené", n / 3 * 100), out: leak ? ["bad", "⚠️ Niekto vidí cudzie úlohy."] : null, v: { n } }; },
+    d: s => `správne ${s.n} z 3`,
+    g: [G("Nastav oprávnenia správne pre <b>všetky 3</b> skupiny.", s => s.n === 3, "žiaci len zápis, učitelia úplné, hosť žiadne"),
+        Q("Prečo nedať všetkým <b>úplné</b> oprávnenia?", ["Ktokoľvek by mohol cudzie súbory zmazať alebo zmeniť", "Bolo by to pomalé", "Nedá sa to", "Nevadí to"], "ochrana údajov"),
+        Q("Čo je výhoda súborov na <b>sieti</b>?", ["Sú dostupné z viacerých počítačov a server ich zálohuje", "Sú rýchlejšie ako SSD", "Nepotrebujú sieť", "Sú vždy zadarmo"], "zdieľanie a záloha")],
+    memo: ["Oprávnenia: <b>čítanie, zápis, úplné</b> – každému len toľko, koľko potrebuje."], vedel: "Princíp najmenších oprávnení je základné pravidlo bezpečnosti." });
+
+  /* 7.1 Základy HTML */
+  const TAGS = [["h1", "&lt;h1&gt;Môj web&lt;/h1&gt;"], ["p", "&lt;p&gt;Ahoj, som Jana.&lt;/p&gt;"], ["b", "&lt;b&gt;Dôležité&lt;/b&gt;"], ["bad", "&lt;h2&gt;Bez konca"], ["img", "&lt;img src=\"pes.jpg\" alt=\"Pes\"&gt;"]];
+  add("t_znacky", { name: "Prehliadač HTML naživo", ic: "🏷️",
+    intro: "Prehliadač číta <b>značky</b> a podľa nich zobrazí stránku. Párová značka má začiatok <b>&lt;p&gt;</b> a koniec <b>&lt;/p&gt;</b>. Vyber riadky kódu a sleduj, čo prehliadač zobrazí.",
+    c: [{ k: "t", t: "seq", l: "Kód stránky:", o: TAGS.map(([k, l]) => [k, l]) }],
+    f(s) { const R = { h1: "<h1 style='margin:4px 0'>Môj web</h1>", p: "<p style='margin:4px 0'>Ahoj, som Jana.</p>", b: "<b>Dôležité</b>", img: "<div style='font-size:40px'>🐶</div>" }; let open = false, out = "";
+      s.t.forEach(k => { if (k === "bad") { open = true; out += "<h2 style='margin:4px 0'>Bez konca"; } else out += R[k]; }); if (open) out += "</h2>";
+      return { html: `<div class="sx-code">${s.t.map(k => TAGS.find(x => x[0] === k)[1]).join("<br>") || "<i>prázdne</i>"}</div><div class="sx-browser">${out || "<i>prázdna stránka</i>"}</div>`, out: open ? ["bad", "⚠️ Značka &lt;h2&gt; nie je ukončená – všetko za ňou je obrovské."] : null, v: { t: s.t.join(","), open } }; },
+    d: s => s.t || "prázdne",
+    g: [G("Poskladaj stránku: <b>nadpis</b>, <b>odsek</b> a <b>obrázok</b> (v tomto poradí, bez chyby).", s => s.t === "h1,p,img", "&lt;h1&gt; → &lt;p&gt; → &lt;img&gt;"),
+        G("Ukáž chybu: <b>neukončenú</b> značku, za ktorou je ďalší text.", s => s.open && s.t.indexOf("bad") < s.t.split(",").length - 1 && s.t.split(",").length > 1 && s.t.split(",").pop() !== "bad", "&lt;h2&gt;Bez konca a za ním napr. odsek"),
+        Q("Ktorá značka je <b>nepárová</b>?", ["&lt;img&gt;", "&lt;p&gt;", "&lt;h1&gt;", "&lt;b&gt;"], "img nemá koncovú značku")],
+    memo: ["Párové značky: <b>&lt;p&gt;…&lt;/p&gt;</b>. Nepárové: <b>&lt;img&gt;</b>, <b>&lt;br&gt;</b>."], vedel: "Prvú webovú stránku zverejnil Tim Berners-Lee v roku 1991 – funguje dodnes." });
+
+  add("t_kostra", { name: "Kostra HTML dokumentu", ic: "🦴",
+    intro: "HTML dokument má <b>&lt;head&gt;</b> (informácie o stránke, ktoré nevidno) a <b>&lt;body&gt;</b> (obsah, ktorý vidno). Každý prvok vlož na správne miesto.",
+    c: [{ k: "m", t: "each", l: "Prvok → kam:", i: [["e1", "&lt;title&gt;Môj web&lt;/title&gt;"], ["e2", "&lt;h1&gt;Vitaj&lt;/h1&gt;"], ["e3", "&lt;meta charset=\"utf-8\"&gt;"], ["e4", "&lt;p&gt;Text&lt;/p&gt;"], ["e5", "&lt;img src=\"logo.png\"&gt;"]], o: [["head", "do &lt;head&gt;"], ["body", "do &lt;body&gt;"]] }],
+    f(s) { const A = { e1: "head", e2: "body", e3: "head", e4: "body", e5: "body" }, n = Object.keys(A).filter(k => s.m[k] === A[k]).length; return { html: meter("Správna kostra", n / 5 * 100), v: { n } }; },
+    d: s => `správne ${s.n} z 5`,
+    g: [G("Vlož <b>všetkých 5</b> prvkov správne.", s => s.n === 5, "title a meta do head, ostatné do body"),
+        Q("Kde sa zobrazí obsah značky <b>&lt;title&gt;</b>?", ["na karte prehliadača", "v strede stránky", "nikde", "v adrese"], "názov karty"),
+        Q("Na čo je <b>&lt;meta charset=\"utf-8\"&gt;</b>?", ["Aby sa správne zobrazovali znaky ako č, š, ž", "Aby bola stránka rýchlejšia", "Na farbu pozadia", "Na obrázky"], "kódovanie znakov")],
+    memo: ["<b>&lt;head&gt;</b>: title, meta. <b>&lt;body&gt;</b>: všetko, čo vidno."], vedel: "Stránku bez &lt;meta charset&gt; niekedy uvidíš so znakmi ako Ä namiesto č." });
+  /* 7.2 HTML dokument */
+  add("t_stavebnica", { name: "Stavebnica webovej stránky", ic: "🧱",
+    intro: "Vyber prvky stránky o tvojom obľúbenom zvierati. Vľavo vidíš <b>kód</b>, vpravo, ako stránku zobrazí prehliadač.",
+    c: [{ k: "nad", t: "one", l: "Nadpis:", o: [["h1", "&lt;h1&gt;"], ["h3", "&lt;h3&gt;"], ["p", "&lt;p&gt; (obyčajný text)"]] }, { k: "zoz", t: "one", l: "Zoznam vlastností:", o: [["ul", "&lt;ul&gt; s odrážkami"], ["ol", "&lt;ol&gt; číslovaný"], ["nie", "žiadny"]] }, { k: "a", t: "one", l: "Odkaz na Wikipédiu:", o: [["ok", "&lt;a href=\"https://sk.wikipedia.org\"&gt;"], ["zly", "&lt;a&gt; bez href"], ["nie", "žiadny"]] }, { k: "img", t: "one", l: "Obrázok:", o: [["alt", "&lt;img src=\"macka.jpg\" alt=\"Mačka\"&gt;"], ["noalt", "&lt;img src=\"macka.jpg\"&gt;"], ["zly", "&lt;img src=\"Macka.JPG\"&gt; (súbor je macka.jpg)"]] }],
+    f(s) { const code = [`&lt;${s.nad}&gt;Mačka&lt;/${s.nad}&gt;`, s.zoz !== "nie" ? `&lt;${s.zoz}&gt;&lt;li&gt;mňaučí&lt;/li&gt;&lt;li&gt;pradie&lt;/li&gt;&lt;/${s.zoz}&gt;` : "", s.a === "ok" ? `&lt;a href="https://sk.wikipedia.org"&gt;Viac&lt;/a&gt;` : s.a === "zly" ? `&lt;a&gt;Viac&lt;/a&gt;` : "", { alt: `&lt;img src="macka.jpg" alt="Mačka"&gt;`, noalt: `&lt;img src="macka.jpg"&gt;`, zly: `&lt;img src="Macka.JPG"&gt;` }[s.img]].filter(Boolean);
+      const view = `${s.nad === "p" ? "<p>Mačka</p>" : `<${s.nad} style="margin:4px 0">Mačka</${s.nad}>`}${s.zoz !== "nie" ? `<${s.zoz} style="margin:4px 0"><li>mňaučí</li><li>pradie</li></${s.zoz}>` : ""}${s.a === "ok" ? `<span style="color:#1a0dab;text-decoration:underline">Viac</span><br>` : s.a === "zly" ? "Viac (nedá sa kliknúť)<br>" : ""}${s.img === "zly" ? "🖼️❌" : "🐱"}`;
+      const p = pct((s.nad === "h1" ? 25 : 0) + (s.zoz === "ul" ? 25 : s.zoz === "ol" ? 15 : 0) + (s.a === "ok" ? 25 : 0) + (s.img === "alt" ? 25 : s.img === "noalt" ? 10 : 0));
+      return { html: `<div class="sx-split"><div class="sx-code">${code.join("<br>")}</div><div class="sx-browser">${view}</div></div>` + meter("Kvalita stránky", p), out: s.img === "zly" ? ["bad", "❌ Obrázok sa nenačítal – v názve súboru záleží na veľkosti písmen."] : null, v: { p } }; },
+    d: s => `kvalita ${s.p} %`,
+    g: [G("Poskladaj stránku so <b>100 %</b> kvalitou.", s => s.p === 100, "h1, ul, odkaz s href, obrázok s alt"),
+        Q("Prečo má obrázok mať <b>alt</b>?", ["Nevidiaci a vyhľadávače vedia, čo je na obrázku", "Obrázok bude väčší", "Je to farba", "Netreba"], "alternatívny text"),
+        Q("Čo je v značke &lt;a&gt; povinné, aby odkaz fungoval?", ["href s adresou", "alt", "src", "title"], "href")],
+    memo: ["<b>&lt;h1&gt;</b> nadpis, <b>&lt;ul&gt;/&lt;ol&gt;</b> zoznam, <b>&lt;a href&gt;</b> odkaz, <b>&lt;img src alt&gt;</b> obrázok."], vedel: "Na webovom serveri je macka.jpg iný súbor ako Macka.JPG." });
+
+  add("t_tabhtml", { name: "HTML tabuľka", ic: "▦",
+    intro: "Tabuľka v HTML: <b>&lt;table&gt;</b>, riadky <b>&lt;tr&gt;</b>, bunky <b>&lt;td&gt;</b>, hlavička <b>&lt;th&gt;</b>. Nastav počet riadkov a stĺpcov a sleduj, koľko značiek kód potrebuje.",
+    c: [{ k: "r", t: "num", l: "Riadky:", min: 1, max: 6, def: 2, u: "" }, { k: "c", t: "num", l: "Stĺpce:", min: 1, max: 5, def: 2, u: "" }, { k: "h", t: "one", l: "Prvý riadok:", o: [["td", "obyčajné bunky &lt;td&gt;"], ["th", "hlavička &lt;th&gt;"]] }, { k: "b", t: "one", l: "Orámovanie:", o: [["nie", "bez"], ["ano", "border=\"1\""]] }],
+    f(s) { const cells = s.r * s.c; return { html: `<table class="sx-xl" style="${s.b === "ano" ? "" : "border:0"}">${[...Array(s.r).keys()].map(i => `<tr>${[...Array(s.c).keys()].map(j => i === 0 && s.h === "th" ? `<th>stĺpec ${j + 1}</th>` : `<td style="${s.b === "ano" ? "" : "border:0"}">${i},${j + 1}</td>`).join("")}</tr>`).join("")}</table>`, reads: [["značiek &lt;tr&gt;", s.r], ["buniek", cells, 1]], v: { r: s.r, c: s.c, h: s.h, b: s.b } }; },
+    d: s => `${s.r} × ${s.c}, ${s.h}, rámik ${s.b}`,
+    g: [G("Vytvor rozvrh: <b>6 riadkov</b> (1 hlavička + 5 dní) a <b>5 stĺpcov</b>, s hlavičkou a orámovaním.", s => s.r === 6 && s.c === 5 && s.h === "th" && s.b === "ano", "6 × 5, th, border"),
+        Q("Ktorá značka vytvorí <b>riadok</b> tabuľky?", ["&lt;tr&gt;", "&lt;td&gt;", "&lt;th&gt;", "&lt;table&gt;"], "table row"),
+        Q("Ako sa líši &lt;th&gt; od &lt;td&gt;?", ["th je hlavička – tučná a na stred", "th je väčšia tabuľka", "td je nadpis", "Nelíšia sa"], "hlavičková bunka")],
+    memo: ["Tabuľka: <b>&lt;table&gt; → &lt;tr&gt; → &lt;td&gt;/&lt;th&gt;</b>."], vedel: "Kedysi sa celé stránky skladali z tabuliek, dnes sa rozloženie robí cez CSS." });
+
+  /* 7.3 WYSIWYG */
+  add("t_wysiwyg", { name: "Čo sa skrýva pod tlačidlami", ic: "🪄",
+    intro: "Editor <b>WYSIWYG</b> (čo vidíš, to dostaneš) ti dovolí písať ako vo Worde. Za každým tlačidlom však vznikne <b>HTML kód</b>. Klikaj na tlačidlá a sleduj kód.",
+    c: [{ k: "s", t: "seq", l: "Klikol som:", rep: 1, max: 8, o: [["b", "<b>B</b> tučné"], ["i", "<i>I</i> kurzíva"], ["h1", "Nadpis 1"], ["ul", "• odrážky"], ["a", "🔗 odkaz"], ["img", "🖼️ obrázok"]] }],
+    f(s) { const C = { b: "&lt;b&gt;…&lt;/b&gt;", i: "&lt;i&gt;…&lt;/i&gt;", h1: "&lt;h1&gt;…&lt;/h1&gt;", ul: "&lt;ul&gt;&lt;li&gt;…&lt;/li&gt;&lt;/ul&gt;", a: "&lt;a href=\"…\"&gt;…&lt;/a&gt;", img: "&lt;img src=\"…\"&gt;" };
+      return { html: `<div class="sx-code">${s.s.map(x => C[x]).join("<br>") || "<i>kód je prázdny</i>"}</div>`, v: { s: s.s.join(",") } }; },
+    d: s => s.s || "nič",
+    g: [G("Klikni tak, aby vznikol kód: nadpis, potom zoznam s odrážkami, potom odkaz.", s => s.s === "h1,ul,a", "Nadpis 1 → odrážky → odkaz"),
+        Q("Čo znamená <b>WYSIWYG</b>?", ["What You See Is What You Get – čo vidíš, to dostaneš", "Webová stránka zadarmo", "Druh obrázka", "Programovací jazyk"], "vizuálny editor"),
+        Q("Kedy sa oplatí pozrieť do <b>kódu</b> pod editorom?", ["Keď stránka vyzerá zle a editor nevie chybu opraviť", "Nikdy", "Vždy pred písaním", "Keď chcem zmeniť farbu monitora"], "oprava chýb")],
+    memo: ["<b>WYSIWYG</b> editor tvorí HTML za teba, kód sa dá vždy pozrieť."], vedel: "Google Sites, WordPress aj Wix sú WYSIWYG nástroje." });
+
+  add("t_nastroj", { name: "Vyber nástroj na web", ic: "🧭",
+    intro: "Nastav, čo od webu potrebuješ, a simulátor odporučí nástroj.",
+    c: [{ k: "c", t: "one", l: "Cieľ:", o: [["skola", "školský projekt na pár týždňov"], ["blog", "blog s článkami roky"], ["ucit", "chcem sa naučiť HTML"]] }, { k: "kod", t: "one", l: "Kód:", o: [["nie", "nechcem písať kód"], ["ano", "kód ma baví"]] }],
+    f(s) { const r = s.c === "ucit" || s.kod === "ano" ? "Poznámkový blok / VS Code – píšeš HTML ručne" : s.c === "skola" ? "Google Sites – zadarmo, rýchlo, cez školský účet" : "WordPress – na články a dlhodobý blog";
+      return { html: `<div class="sx-addr big">💡 ${r}</div>`, v: { r } }; },
+    d: s => s.r,
+    g: [G("Nájdi nástroj pre <b>školský projekt</b> bez kódu.", s => /Google Sites/.test(s.r), "Google Sites"),
+        G("Nájdi nástroj, s ktorým sa <b>naučíš HTML</b>.", s => /VS Code/.test(s.r), "Poznámkový blok / VS Code"),
+        Q("Aká je nevýhoda WYSIWYG editora?", ["Menej kontroly nad kódom a niekedy zbytočne zložitý kód", "Je pomalý na písanie", "Nedá sa uložiť", "Nemá obrázky"], "kontrola nad kódom")],
+    memo: ["Bez kódu: <b>Google Sites, WordPress</b>. S kódom: <b>VS Code</b>, Poznámkový blok."], vedel: "Viac ako 40 % webov na svete beží na WordPresse." });
+
+  /* 7.4 Projekt stránky */
+  add("t_kontrolaweb", { name: "Kontrola kvality webu", ic: "✅",
+    intro: "Pred odovzdaním projektu spusti kontroly. Opravuj chyby a sleduj skóre.",
+    c: [{ k: "o", t: "multi", l: "Opravil som:", o: [["link", "🔗 2 nefunkčné odkazy"], ["alt", "🖼️ obrázky bez alt"], ["mob", "📱 stránka na mobile pretekala"], ["prav", "✍️ pravopis"], ["zdr", "📚 chýbali zdroje obrázkov"], ["osob", "🏠 na stránke bola moja adresa"]] }],
+    f(s) { const p = pct(s.o.length / 6 * 100); return { html: cards([["link", "odkazy"], ["alt", "alt texty"], ["mob", "mobil"], ["prav", "pravopis"], ["zdr", "zdroje"], ["osob", "súkromie"]].map(([k, t]) => ({ e: has(s.o, k) ? "✅" : "❌", t, c: has(s.o, k) ? "ok" : "" }))) + meter("Kvalita", p), v: { p, osob: has(s.o, "osob") } }; },
+    d: s => `kvalita ${s.p} %`,
+    g: [G("Oprav <b>všetko</b> pred odovzdaním.", s => s.p === 100, "všetkých 6 bodov"),
+        Q("Prečo nemať na školskom webe <b>adresu bydliska</b>?", ["Web je verejný – osobné údaje môže zneužiť ktokoľvek", "Je to zbytočné písmo", "Web bude pomalý", "Nevadí to"], "súkromie"),
+        Q("Ako otestuješ, ako web vyzerá na mobile, bez mobilu?", ["V prehliadači cez F12 a zobrazenie pre zariadenia", "Nedá sa", "Vytlačím ho", "Zmenším monitor"], "nástroje vývojára")],
+    memo: ["Pred zverejnením skontroluj <b>odkazy, alt, mobil, pravopis, zdroje, súkromie</b>."], vedel: "F12 v prehliadači otvorí nástroje vývojára – vidno v nich celý kód stránky." });
+
+  add("t_menu", { name: "Navigácia webu", ic: "🧭",
+    intro: "Web má 6 stránok. Rozhodni, ktoré dáš do <b>hlavného menu</b>. Menu má byť krátke (najviac 5 položiek), ale nič dôležité nesmie chýbať.",
+    c: [{ k: "m", t: "multi", l: "V hlavnom menu:", o: [["dom", "Domov"], ["o", "O mne"], ["gal", "Galéria"], ["kon", "Kontakt"], ["zdr", "Zdroje"], ["imp", "Tlačidlo „Ďalšia strana“"]] }],
+    f(s) { const need = ["dom", "gal", "kon"], ok = need.every(x => has(s.m, x)) && s.m.length <= 5 && !has(s.m, "imp");
+      return { html: `<div class="sx-site"><div class="nav">${s.m.map(x => `<span>${{ dom: "Domov", o: "O mne", gal: "Galéria", kon: "Kontakt", zdr: "Zdroje", imp: "Ďalšia strana" }[x]}</span>`).join("") || "<span>—</span>"}</div><div class="body">Obsah…</div></div>`, out: ok ? ["ok", "✅ Prehľadné menu."] : ["warn", s.m.length > 5 ? "⚠️ Príliš veľa položiek." : "⚠️ Chýba Domov, Galéria alebo Kontakt – alebo je tam zbytočné tlačidlo."], v: { ok, n: s.m.length } }; },
+    d: s => `${s.n} položiek${s.ok ? ", prehľadné" : ""}`,
+    g: [G("Zostav <b>prehľadné</b> menu, v ktorom nič dôležité nechýba.", s => s.ok, "Domov, (O mne), Galéria, Kontakt, (Zdroje) – bez „Ďalšia strana“"),
+        Q("Kde býva hlavné menu?", ["hore alebo vľavo, na každej stránke rovnako", "na poslednej stránke", "v päte iba na úvode", "nikde"], "konzistentne"),
+        Q("Kam patrí odkaz na <b>zdroje</b>, ak nie je v menu?", ["do päty stránky", "nikam", "do nadpisu", "do obrázka"], "päta")],
+    memo: ["Menu: <b>krátke</b>, na každej stránke <b>rovnaké</b>, s Domovom a Kontaktom."], vedel: "Logo stránky vľavo hore väčšinou funguje ako odkaz na Domov." });
+
+  /* 8.1 Zásady tvorby webu */
+  add("t_citat", { name: "Čitateľnosť webu", ic: "👓",
+    intro: "Nastav vzhľad textu na webe a sleduj, ako sa číta. Dlhé riadky, malé písmo a slabý kontrast unavujú oči.",
+    c: [{ k: "v", t: "one", l: "Písmo:", o: [["12", "12 px"], ["16", "16 px"], ["24", "24 px"]] }, { k: "s", t: "one", l: "Šírka textu:", o: [["cela", "celá obrazovka (200 znakov)"], ["stred", "70 znakov na riadok"]] }, { k: "k", t: "one", l: "Farby:", o: [["siva", "svetlosivé na bielej"], ["tmava", "tmavosivé na bielej"], ["neon", "zelené na ružovej"]] }, { k: "o", t: "one", l: "Odseky:", o: [["blok", "jeden dlhý blok"], ["kratke", "krátke odseky s nadpismi"]] }],
+    f(s) { const p = pct({ 12: 0, 16: 25, 24: 15 }[s.v] + (s.s === "stred" ? 25 : 0) + { siva: 0, tmava: 25, neon: -10 }[s.k] + (s.o === "kratke" ? 25 : 0)); return { html: `<div class="sx-paper" style="font-size:${s.v}px;max-width:${s.s === "stred" ? "420px" : "100%"};color:${{ siva: "#C5CDD9", tmava: "#333", neon: "#2E7D32" }[s.k]};background:${s.k === "neon" ? "#F8BBD0" : "#fff"}">${s.o === "kratke" ? "<b>Netopiere</b><br>Lietajú v noci.<br><b>Potrava</b><br>Jedia hmyz." : "Netopiere lietajú v noci a jedia hmyz, orientujú sa ozvenou a zimu prespia v jaskyniach, kde visia hlavou dole."}</div>` + meter("Čitateľnosť", p), v: { p } }; },
+    d: s => `čitateľnosť ${s.p} %`,
+    g: [G("Nastav text na <b>100 %</b> čitateľnosť.", s => s.p === 100, "16 px, 70 znakov, tmavosivé na bielej, krátke odseky"),
+        Q("Prečo sú dlhé riadky zle čitateľné?", ["Oko sa ťažko vracia na začiatok ďalšieho riadka", "Sú pomalé", "Neukážu sa na mobile", "Nie sú"], "návrat oka"),
+        Q("Ako ľudia čítajú web?", ["Väčšinou ho len prebehnú očami a hľadajú nadpisy", "Slovo po slove od začiatku", "Vôbec", "Odzadu"], "skenovanie")],
+    memo: ["Web: písmo aspoň 16 px, riadok ~70 znakov, dobrý <b>kontrast</b>, krátke odseky s nadpismi."], vedel: "Výskumy ukazujú, že ľudia na webe prečítajú len asi pätinu textu." });
+
+  add("t_rychlost", { name: "Rýchlosť stránky na mobile", ic: "🚀",
+    intro: "Stránka má fotky a skripty. Nastav, aké veľké sú a aké pripojenie má návštevník, a sleduj čas načítania. Keď to trvá viac ako 3 s, polovica ľudí odíde.",
+    c: [{ k: "f", t: "one", l: "10 fotiek po:", o: [["5000", "5 MB (z fotoaparátu)"], ["800", "800 kB"], ["200", "200 kB (zmenšené)"]] }, { k: "sk", t: "num", l: "Skripty a reklamy:", min: 0, max: 10, def: 6, u: "ks" }, { k: "n", t: "one", l: "Pripojenie:", o: [["4g", "4G (20 Mbit/s)"], ["3g", "slabý signál (6 Mbit/s)"]] }],
+    f(s) { const mb = 10 * +s.f / 1000 + s.sk * .4, t = Math.round(mb * 8 / ({ "4g": 20, "3g": 6 }[s.n]) * 10) / 10 + s.sk * .2; return { reads: [["veľkosť stránky", nf(mb, 1) + " MB"], ["načítanie", nf(t, 1) + " s", 1, t > 3]], out: t > 3 ? ["bad", "🐌 Polovica návštevníkov odíde."] : ["ok", "⚡ Rýchla stránka."], v: { t } }; },
+    d: s => `${s.f} kB fotky, ${s.sk} skriptov, ${s.n} → ${nf(s.t, 1)} s`,
+    g: [G("Aj pri <b>slabom signáli</b> sa stránka musí načítať do <b>3 s</b>.", s => s.n === "3g" && s.t <= 3, "fotky 200 kB a žiadne skripty"),
+        Q("Čo najviac zrýchli bežnú stránku?", ["Zmenšiť a skomprimovať obrázky", "Zmeniť farbu pozadia", "Pridať animácie", "Dlhší text"], "obrázky"),
+        Q("Prečo testovať stránku aj na <b>pomalom</b> pripojení?", ["Veľa ľudí ju otvorí v mobile so slabým signálom", "Je to zábava", "Rýchle pripojenie neexistuje", "Netreba"], "reálni používatelia")],
+    memo: ["Rýchly web: <b>malé obrázky</b>, málo skriptov a reklám."], vedel: "Google pri vyhľadávaní uprednostňuje rýchle stránky." });
+
+  /* 8.2 Autorské práva na webe */
+  add("t_smiemweb", { name: "Smiem to dať na web?", ic: "⚖️",
+    intro: "Na svoj web chceš dať obrázok, hudbu alebo text. Vyber zdroj, licenciu a spôsob uvedenia a zisti, či je to v poriadku.",
+    c: [{ k: "co", t: "one", l: "Čo:", o: [["obr", "🖼️ obrázok"], ["hud", "🎵 pieseň do videa"], ["txt", "📄 odsek článku"]] }, { k: "lic", t: "one", l: "Zdroj:", o: [["moj", "vlastné"], ["cc", "Creative Commons BY"], ["google", "Google Obrázky / YouTube – bez licencie"], ["pd", "voľné dielo (public domain)"]] }, { k: "uv", t: "one", l: "Uvediem autora a zdroj:", o: [["ano", "áno"], ["nie", "nie"]] }],
+    f(s) { let ok, w; if (s.lic === "moj" || s.lic === "pd") { ok = true; w = s.lic === "pd" ? "Voľné dielo – smieš (uviesť autora je slušné)." : "Vlastné dielo – v poriadku."; } else if (s.lic === "cc") { ok = s.uv === "ano"; w = ok ? "CC BY dovoľuje použitie s uvedením autora." : "CC BY vyžaduje uviesť autora."; } else if (s.co === "txt" && s.uv === "ano") { ok = true; w = "Krátka citácia s uvedením zdroja je dovolená."; } else { ok = false; w = "Bez licencie to nesmieš – nájdenie na internete nie je povolenie."; }
+      return { out: [ok ? "ok" : "bad", (ok ? "✅ " : "⛔ ") + w], v: { ok, lic: s.lic, co: s.co } }; },
+    d: s => `${s.co}, ${s.lic} → ${s.ok ? "smie" : "nesmie"}`,
+    g: [G("Daj na web <b>pieseň do videa</b> legálne z cudzieho zdroja.", s => s.co === "hud" && s.ok && s.lic !== "moj", "Creative Commons BY s uvedením autora alebo voľné dielo"),
+        G("Ukáž, prečo nestačí obrázok z <b>Google Obrázkov</b>.", s => s.co === "obr" && s.lic === "google" && !s.ok, "bez licencie – nesmieš"),
+        Q("Čo je <b>citácia</b>?", ["Krátka časť cudzieho textu s uvedením autora a zdroja", "Kópia celého článku", "Vlastný text", "Preklad"], "s uvedením zdroja")],
+    memo: ["Nájdené na internete ≠ smiem použiť. Hľadaj <b>licenciu</b> a uvádzaj <b>autora</b>."], vedel: "V Google Obrázkoch vieš filtrovať podľa licencie: Nástroje → Práva na používanie." });
+
+  add("t_citacia", { name: "Generátor zápisu zdroja", ic: "📚",
+    intro: "Poskladaj správny zápis zdroja článku z internetu. Kompletný zápis má: autora, názov, stránku, adresu a dátum citovania.",
+    c: [{ k: "e", t: "multi", l: "Zápis obsahuje:", o: [["aut", "autor (NOVÁK, J.)"], ["naz", "názov článku"], ["web", "názov stránky"], ["url", "adresu https://…"], ["dat", "dátum citovania"]] }],
+    f(s) { const parts = { aut: "NOVÁK, Ján.", naz: "<i>Ako žijú netopiere</i>.", web: "Príroda.sk.", url: "Dostupné na: https://priroda.sk/netopiere", dat: "[cit. 18. 12. 2026]." }; return { html: `<div class="sx-paper">${["aut", "naz", "web", "url", "dat"].filter(k => has(s.e, k)).map(k => parts[k]).join(" ") || "<i>prázdne</i>"}</div>` + meter("Úplnosť", s.e.length / 5 * 100), v: { n: s.e.length } }; },
+    d: s => `${s.n} z 5 údajov`,
+    g: [G("Poskladaj <b>úplný</b> zápis zdroja.", s => s.n === 5, "autor, názov, stránka, adresa, dátum citovania"),
+        Q("Prečo uvádzať <b>dátum citovania</b>?", ["Stránky sa menia – vieš, kedy text vyzeral tak, ako píšeš", "Je to dekorácia", "Kvôli autorovi", "Netreba"], "web sa mení"),
+        Q("Čo je <b>plagiát</b>?", ["Použitie cudzej práce bez uvedenia autora", "Citácia so zdrojom", "Vlastná fotka", "Preklad s odkazom"], "kopírovanie bez zdroja")],
+    memo: ["Zdroj z webu: <b>autor, názov, stránka, adresa, dátum citovania</b>."], vedel: "Citačné generátory (napr. citace.com) vytvoria zápis zdroja automaticky." });
+
+  /* 8.3 Publikovanie */
+  add("t_hosting", { name: "Doména a hosting", ic: "🏠",
+    intro: "Web potrebuje <b>hosting</b> (miesto na serveri) a <b>doménu</b> (adresu). Vyber možnosti a sleduj cenu a výslednú adresu.",
+    c: [{ k: "h", t: "one", l: "Hosting:", o: [["free", "zadarmo (GitHub Pages / Google Sites)"], ["plat", "platený webhosting (30 €/rok)"]] }, { k: "d", t: "one", l: "Doména:", o: [["sub", "subdoména zadarmo"], ["sk", "vlastná .sk (12 €/rok)"]] }],
+    f(s) { const url = s.d === "sk" ? "https://janinweb.sk" : s.h === "free" ? "https://jana.github.io" : "https://jana.webhosting.sk"; const cost = (s.h === "plat" ? 30 : 0) + (s.d === "sk" ? 12 : 0);
+      return { html: `<div class="sx-addr big">🌐 ${url}</div>`, reads: [["cena za rok", cost + " €", 1]], v: { cost, url } }; },
+    d: s => `${s.url}, ${s.cost} €/rok`,
+    g: [G("Zverejni web <b>úplne zadarmo</b>.", s => s.cost === 0, "bezplatný hosting a subdoména"),
+        G("Zverejni web s <b>vlastnou doménou .sk</b> čo najlacnejšie.", s => s.url === "https://janinweb.sk" && s.cost === 12, "bezplatný hosting + doména .sk"),
+        Q("Čo je <b>hosting</b>?", ["Prenájom miesta na serveri, kde sú súbory webu", "Adresa webu", "Program na kreslenie", "Prehliadač"], "server pre web")],
+    memo: ["<b>Hosting</b> = miesto na serveri, <b>doména</b> = adresa webu."], vedel: "Aj gymrs.eu beží na bezplatnom hostingu GitHub Pages s vlastnou doménou." });
+
+  add("t_publikuj", { name: "Postup zverejnenia", ic: "📡",
+    intro: "Zoraď kroky zverejnenia webu s vlastnou doménou.",
+    c: [{ k: "s", t: "seq", l: "Postup:", o: [["hot", "✅ web je hotový a otestovaný"], ["dom", "🌐 registrujem doménu"], ["host", "🏠 zriadim hosting"], ["nahr", "⬆️ nahrám súbory (FTP / GitHub)"], ["dns", "🔗 nastavím DNS domény na hosting"], ["test", "🔍 otestujem web na adrese"]] }],
+    f(s) { const i = x => s.s.indexOf(x); const ok = s.s.length === 6 && i("hot") === 0 && i("test") === 5 && i("nahr") > i("host") && i("dns") > i("dom") && i("dns") > i("host"); return { html: meter("Postup", ok ? 100 : s.s.length / 6 * 60), v: { ok } }; },
+    d: s => s.ok ? "správny postup" : "nesprávny/neúplný",
+    g: [G("Zoraď kroky <b>správne</b>.", s => s.ok, "hotový web → doména a hosting → nahrať → DNS → test"),
+        Q("Na čo slúži nastavenie <b>DNS</b> domény?", ["Aby adresa viedla na správny server", "Na zálohu", "Na šifrovanie", "Na kontrolu pravopisu"], "doména → IP servera"),
+        Q("Ako dlho môže trvať, kým sa zmena DNS prejaví?", ["od pár minút do 48 hodín", "okamžite vždy", "rok", "nikdy"], "šírenie DNS")],
+    memo: ["Zverejnenie: <b>doména + hosting → nahrať súbory → DNS → test</b>."], vedel: "Súbory sa na server kedysi nahrávali najmä cez FTP, dnes často cez Git." });
+
+  /* 9.2 Osobné údaje */
+  add("t_gdpr", { name: "Ktoré údaje formulár naozaj potrebuje?", ic: "🛡️",
+    intro: "Organizuješ školský turnaj vo florbale. Podľa pravidiel ochrany údajov (GDPR) smieš zbierať len údaje, ktoré <b>naozaj potrebuješ</b>. Vyber polia formulára.",
+    c: [{ k: "f", t: "multi", l: "Formulár sa pýta:", o: [["meno", "meno a priezvisko"], ["trieda", "trieda"], ["rc", "rodné číslo"], ["adr", "adresa bydliska"], ["tel", "telefón rodiča (pre úraz)"], ["foto", "fotka tváre"], ["zdrav", "zdravotné obmedzenia (dobrovoľne)"]] }],
+    f(s) { const need = ["meno", "trieda", "tel"], ok = need.every(x => has(s.f, x)), extra = s.f.filter(x => !has(need, x) && x !== "zdrav"), sens = has(s.f, "rc");
+      return { html: meter("Primeranosť", ok ? 100 - extra.length * 25 : 30), out: sens ? ["bad", "⛔ Rodné číslo na turnaj netreba – je to citlivý údaj."] : extra.length ? ["warn", "⚠️ Zbierаš viac, ako potrebuješ."] : ok ? ["ok", "✅ Primerané."] : ["warn", "Chýba niečo potrebné."], v: { ok: ok && !extra.length } }; },
+    d: s => s.ok ? "primerané" : "neprimerané",
+    g: [G("Navrhni formulár, ktorý zbiera len <b>potrebné</b> údaje.", s => s.ok, "meno, trieda, telefón rodiča (zdravotné obmedzenia môžu byť dobrovoľné)"),
+        Q("Čo je <b>citlivý</b> osobný údaj?", ["zdravotný stav", "obľúbená farba", "trieda", "prezývka v hre"], "zdravie, náboženstvo…"),
+        Q("Aké právo ti dáva GDPR?", ["Vedieť, aké údaje o mne firma má, a žiadať ich vymazanie", "Zadarmo internet", "Neplatiť dane", "Nič"], "prístup a výmaz")],
+    memo: ["Zbieraj len <b>potrebné</b> údaje. Máš právo na <b>prístup</b> k svojim údajom a ich <b>vymazanie</b>."], vedel: "GDPR platí v celej EÚ od mája 2018." });
+
+  add("t_cookies", { name: "Cookie lišta", ic: "🍪",
+    intro: "Na stránke vyskočí lišta s cookies. Vyber, čo povolíš, a sleduj, kto o tebe bude zbierať údaje.",
+    c: [{ k: "c", t: "multi", l: "Povolím:", o: [["nut", "nevyhnutné (košík, prihlásenie)"], ["stat", "štatistické"], ["rekl", "reklamné od 120 partnerov"]], def: ["nut"] }, { k: "b", t: "one", l: "Tlačidlo:", o: [["vsetko", "Prijať všetko"], ["vybrane", "Uložiť výber"]] }],
+    f(s) { const C = s.b === "vsetko" ? ["nut", "stat", "rekl"] : s.c; const trk = (has(C, "stat") ? 1 : 0) + (has(C, "rekl") ? 120 : 0);
+      return { html: cards([{ e: has(C, "nut") ? "✅" : "❌", t: "stránka funguje" }, { e: has(C, "rekl") ? "👁️" : "🙈", t: "cielená reklama" }]), reads: [["firiem, ktoré ťa sledujú", trk, 1, trk > 1]], v: { trk, fun: has(C, "nut") } }; },
+    d: s => `sledovanie: ${s.trk} firiem`,
+    g: [G("Nastav to tak, aby stránka <b>fungovala</b>, ale nesledovala ťa žiadna firma.", s => s.fun && s.trk === 0, "len nevyhnutné + Uložiť výber"),
+        Q("Čo je <b>cookie</b>?", ["Malý súbor, ktorý si stránka uloží v prehliadači", "Vírus", "Druh obrázka", "Sušienka v e-shope"], "údaj v prehliadači"),
+        Q("Prečo je tlačidlo „Prijať všetko“ výraznejšie?", ["Stránka chce, aby si povolil čo najviac sledovania", "Je to zákon", "Je to náhoda", "Aby si ho nevidel"], "tmavé vzory")],
+    memo: ["<b>Cookies</b> ukladajú údaje v prehliadači. Reklamné cookies môžeš <b>odmietnuť</b>."], vedel: "Triky, ktoré ťa navádzajú kliknúť „Prijať všetko“, sa volajú dark patterns." });
+
+  /* 10.1 Licencie a upgrade */
+  add("t_licencia", { name: "Druhy licencií", ic: "📜",
+    intro: "Vyber typ licencie programu a čo s ním chceš robiť. Simulátor povie, či je to dovolené.",
+    c: [{ k: "l", t: "one", l: "Licencia:", o: [["free", "freeware"], ["share", "shareware (30 dní na skúšku)"], ["open", "open source"], ["kom", "komerčná (kúpená, 1 PC)"]] }, { k: "a", t: "one", l: "Chcem:", o: [["pouz", "používať doma"], ["den", "používať 60. deň bez zaplatenia"], ["kod", "upraviť zdrojový kód"], ["dva", "nainštalovať na 2 počítače"]] }],
+    f(s) { const T = { free: { pouz: 1, den: 1, kod: 0, dva: 1 }, share: { pouz: 1, den: 0, kod: 0, dva: 0 }, open: { pouz: 1, den: 1, kod: 1, dva: 1 }, kom: { pouz: 1, den: 1, kod: 0, dva: 0 } }; const ok = !!T[s.l][s.a];
+      return { out: [ok ? "ok" : "bad", ok ? "✅ Licencia to dovoľuje." : "⛔ Licencia to nedovoľuje."], v: { ok, l: s.l, a: s.a } }; },
+    d: s => `${s.l}: ${s.a} → ${s.ok ? "smie" : "nesmie"}`,
+    g: [G("Nájdi licenciu, ktorá dovolí <b>upraviť zdrojový kód</b>.", s => s.a === "kod" && s.ok, "open source"),
+        G("Ukáž, čo sa stane pri <b>sharewari</b> po skúšobnej dobe.", s => s.l === "share" && s.a === "den" && !s.ok, "60. deň bez zaplatenia nesmieš"),
+        Q("Čo je <b>freeware</b>?", ["Program zadarmo, ale zdrojový kód nie je voľný", "Program s otvoreným kódom", "Pirátsky program", "Skúšobná verzia"], "bezplatný")],
+    memo: ["<b>Freeware</b> zadarmo, <b>shareware</b> na skúšku, <b>open source</b> s kódom, <b>komerčný</b> platený."], vedel: "Linux, Firefox aj LibreOffice sú open source." });
+
+  add("t_podpora", { name: "Koniec podpory", ic: "📆",
+    intro: "Výrobca opravuje systém len určitý čas – potom končí <b>podpora</b> a nevychádzajú bezpečnostné opravy. Vyber systém a rok a sleduj, či je bezpečný.",
+    c: [{ k: "os", t: "one", l: "Systém:", o: [["xp", "Windows XP (podpora do 2014)"], ["w7", "Windows 7 (do 2020)"], ["w10", "Windows 10 (do 10/2025)"], ["w11", "Windows 11 (podporovaný)"]] }, { k: "r", t: "num", l: "Rok:", min: 2012, max: 2027, def: 2026, u: "" }],
+    f(s) { const end = { xp: 2014, w7: 2020, w10: 2025, w11: 2031 }[s.os], ok = s.r < end || (s.os === "w10" && s.r === 2025); return { out: [ok ? "ok" : "bad", ok ? "✅ Systém dostáva opravy." : `⛔ Podpora skončila v roku ${end} – systém je zraniteľný.`], v: { ok, os: s.os, r: s.r } }; },
+    d: s => `${s.os} v roku ${s.r} → ${s.ok ? "podporovaný" : "bez podpory"}`,
+    g: [G("Nastav <b>tento rok</b> (2026) a systém, ktorý je ešte bezpečný.", s => s.r === 2026 && s.ok, "Windows 11"),
+        G("Ukáž, že Windows 10 v roku 2026 už <b>nie je</b> podporovaný.", s => s.os === "w10" && s.r === 2026 && !s.ok, "podpora skončila v októbri 2025"),
+        Q("Aký je rozdiel medzi <b>update</b> a <b>upgrade</b>?", ["Update opravuje, upgrade prechod na novú verziu", "Žiadny", "Upgrade je oprava chyby", "Update je nový počítač"], "oprava vs. nová verzia")],
+    memo: ["Po skončení <b>podpory</b> nevychádzajú opravy – treba <b>upgrade</b>."], vedel: "Windows 10 bol na trhu od roku 2015 do októbra 2025." });
+
+  /* 10.2 Elektronická dokumentácia */
+  add("t_navod", { name: "Napíš dobrý návod", ic: "📝",
+    intro: "Píšeš návod „Ako pripojiť tlačiareň“. Nastav, ako bude vyzerať, a sleduj, či by podľa neho spolužiak postupoval bez chyby.",
+    c: [{ k: "k", t: "one", l: "Kroky:", o: [["cis", "očíslované, jeden krok = jedna činnosť"], ["blok", "jeden dlhý odsek"]] }, { k: "o", t: "one", l: "Obrázky:", o: [["snimky", "snímky obrazovky s vyznačeným tlačidlom"], ["nie", "žiadne"]] }, { k: "j", t: "one", l: "Jazyk:", o: [["jas", "jasné pokyny: Kliknite na…"], ["slang", "skratky a slang"]] }, { k: "r", t: "one", l: "Riešenie problémov:", o: [["ano", "časť „Keď to nefunguje“"], ["nie", "nie je"]] }],
+    f(s) { const p = pct((s.k === "cis" ? 30 : 0) + (s.o === "snimky" ? 25 : 0) + (s.j === "jas" ? 25 : 0) + (s.r === "ano" ? 20 : 0)); return { html: meter("Úspešnosť podľa návodu", p), v: { p } }; },
+    d: s => `úspešnosť ${s.p} %`,
+    g: [G("Napíš návod so <b>100 %</b> úspešnosťou.", s => s.p === 100, "očíslované kroky, snímky, jasné pokyny, riešenie problémov"),
+        Q("Čo je <b>elektronická dokumentácia</b>?", ["Návody a pomocníci k programom v digitálnej podobe", "Vytlačený zošit", "Faktúra", "Heslo"], "digitálne návody"),
+        Q("Kde nájdeš pomoc priamo v programe?", ["kláves F1 alebo menu Pomocník", "v Koši", "v ponuke Štart → Vypnúť", "nikde"], "F1")],
+    memo: ["Dobrý návod: <b>očíslované kroky</b>, <b>obrázky</b>, jasný jazyk, riešenie problémov."], vedel: "Kláves F1 otvára pomocníka v takmer každom programe vo Windows." });
+
+  add("t_pomoc", { name: "Kde hľadať pomoc?", ic: "🆘",
+    intro: "Word ti zrazu nečísluje strany. Vyber, kde budeš hľadať pomoc, a sleduj, ako rýchlo a spoľahlivo nájdeš riešenie.",
+    c: [{ k: "z", t: "one", l: "Hľadám:", o: [["f1", "pomocník F1 / support.microsoft.com"], ["forum", "diskusné fórum"], ["ai", "AI chatbot"], ["video", "návodové video"]] }, { k: "over", t: "one", l: "Riešenie si overím:", o: [["ano", "áno, vyskúšam a skontrolujem"], ["nie", "nie, urobím, čo píšu"]] }],
+    f(s) { const T = { f1: [80, 95], forum: [60, 70], ai: [95, 75], video: [50, 85] }[s.z]; const sp = T[0], sl = Math.min(100, T[1] + (s.over === "ano" ? 20 : -15));
+      return { html: meter("Rýchlosť", sp) + meter("Spoľahlivosť", sl), v: { sl, z: s.z } }; },
+    d: s => `${s.z}, spoľahlivosť ${s.sl} %`,
+    g: [G("Vyber zdroj s <b>najspoľahlivejším</b> výsledkom.", s => s.sl === 100, "oficiálny pomocník (alebo AI / video) + overiť"),
+        G("Ukáž, prečo treba riešenie od <b>AI</b> overiť (spoľahlivosť pod 70 %).", s => s.z === "ai" && s.sl < 70, "AI bez overenia"),
+        Q("Prečo overovať rady z fóra alebo od AI?", ["Môžu byť nepresné, zastarané alebo pre inú verziu programu", "Sú vždy zlé", "Je to zákon", "Netreba"], "chyby a verzie")],
+    memo: ["Pomoc: <b>F1</b>, oficiálna dokumentácia, fóra, AI – riešenia vždy <b>over</b>."], vedel: "AI chatboty niekedy „vymyslia“ tlačidlo, ktoré v programe neexistuje." });
+
+  /* 11.1 Bankovníctvo */
+  add("t_platba", { name: "Platobný príkaz", ic: "💶",
+    intro: "Platíš za školský výlet 25 €. Vyplň platobný príkaz. <b>IBAN</b> je číslo účtu (na Slovensku začína SK a má 24 znakov), <b>variabilný symbol</b> určí, za koho je platba.",
+    c: [{ k: "i", t: "one", l: "IBAN príjemcu:", o: [["SK3111000000002612345678", "SK31 1100 0000 0026 1234 5678"], ["SK311100000000261234567", "SK31 1100 0000 0026 1234 567"], ["CZ6508000000192000145399", "CZ65 0800 0000 1920 0014 5399"]] }, { k: "s", t: "num", l: "Suma:", min: 0, max: 50, s: 5, def: 20, u: "€" }, { k: "vs", t: "one", l: "Variabilný symbol:", o: [["", "nevyplnený"], ["20261208", "20261208 (z pokynov školy)"]] }],
+    f(s) { const E = []; if (s.i.length !== 24) E.push("IBAN má zlý počet znakov."); if (!s.i.startsWith("SK")) E.push("Účet je v Česku – platba bude zahraničná."); if (s.s !== 25) E.push("Suma nesedí."); if (!s.vs) E.push("Škola nebude vedieť, kto zaplatil.");
+      return { out: [E.length ? "bad" : "ok", E.length ? "❌ " + E.join(" ") : "✅ Platba je správne zadaná."], v: { ok: !E.length } }; },
+    d: s => s.ok ? "správny príkaz" : "chybný príkaz",
+    g: [G("Vyplň platobný príkaz <b>úplne správne</b>.", s => s.ok, "slovenský IBAN s 24 znakmi, 25 €, VS z pokynov"),
+        Q("Koľko znakov má slovenský IBAN?", ["24", "10", "16", "30"], "SK + 22 číslic"),
+        Q("Na čo je <b>variabilný symbol</b>?", ["Príjemca podľa neho spozná, za čo alebo kto platí", "Je to heslo do banky", "Je to suma", "Na nič"], "identifikácia platby")],
+    memo: ["Platobný príkaz: <b>IBAN</b>, suma, <b>variabilný symbol</b>, správa pre príjemcu."], vedel: "QR kód na faktúre (Pay by square) vyplní platbu za teba – len ho odfotíš v aplikácii banky." });
+
+  add("t_bankpodvod", { name: "Podvodná SMS od „banky“", ic: "🎣",
+    intro: "Prišla SMS: „Váš účet bol zablokovaný, overte sa tu: bit.ly/xyz“. Vyber, čo urobíš, a sleduj, koľko peňazí stratíš.",
+    c: [{ k: "a", t: "multi", l: "Urobím:", o: [["klik", "kliknem na odkaz"], ["udaje", "zadám meno, heslo a údaje karty"], ["kod", "prepíšem kód z SMS na stránku"], ["vol", "zavolám na číslo z karty / z oficiálnej stránky banky"], ["zmaz", "SMS zmažem a nahlásim"]] }],
+    f(s) { let lost = 0; if (has(s.a, "klik") && has(s.a, "udaje")) lost = 300; if (lost && has(s.a, "kod")) lost = 2500; if (has(s.a, "vol") && lost) lost = Math.round(lost * .2);
+      return { reads: [["stratené", lost + " €", 1, lost > 0]], out: lost ? ["bad", "💸 Podvodník použil tvoje údaje."] : ["ok", "✅ Peniaze sú v bezpečí."], v: { lost, safe: !lost && (has(s.a, "zmaz") || has(s.a, "vol")) } }; },
+    d: s => `stratené ${s.lost} €`,
+    g: [G("Zachovaj sa <b>správne</b> – nestratíš nič a SMS rieš bezpečne.", s => s.safe, "nekliknúť, zmazať a nahlásiť (alebo zavolať do banky)"),
+        Q("Čo banka <b>nikdy</b> nepýta cez SMS alebo e-mail?", ["heslo, PIN a kódy na potvrdenie platby", "nič", "meno", "dátum"], "citlivé údaje"),
+        Q("Čo je <b>phishing</b>?", ["Podvod, kde sa útočník vydáva za dôveryhodnú firmu", "Rybárčenie", "Druh zálohy", "Typ karty"], "podvodné „lovenie“ údajov")],
+    memo: ["Banka nikdy nepýta <b>heslo ani kódy</b> cez SMS či e-mail. Pri pochybnosti volaj na <b>oficiálne</b> číslo."], vedel: "Podvodné SMS sa volajú smishing (SMS + phishing)." });
+
+  /* 11.2 Automobilový priemysel */
+  add("t_parkovanie", { name: "Parkovací senzor", ic: "🚗",
+    intro: "Auto má <b>ultrazvukové senzory</b> v nárazníku. Vyšlú zvuk a zmerajú, kedy sa odrazí. Meň vzdialenosť od steny a sleduj pípanie.",
+    c: [{ k: "d", t: "num", l: "Vzdialenosť od prekážky:", min: 10, max: 150, s: 10, def: 120, u: "cm" }],
+    f(s) { const t = Math.round(2 * s.d / 34300 * 1e6) / 1000, bp = s.d <= 30 ? "súvislý tón" : s.d <= 60 ? "rýchle pípanie" : s.d <= 100 ? "pomalé pípanie" : "ticho";
+      return { html: `<svg viewBox="0 0 440 80" class="sx-svg"><rect x="10" y="20" width="90" height="40" rx="10" fill="#2F5BEA"/><text x="55" y="46" text-anchor="middle" fill="#fff">🚗</text><rect x="${110 + s.d * 2}" y="10" width="12" height="60" fill="#566381"/><line x1="100" y1="40" x2="${110 + s.d * 2}" y2="40" stroke="#F2A516" stroke-dasharray="4 4"/></svg>`, reads: [["čas ozveny", nf(t, 2) + " ms"], ["auto", bp, 1, s.d <= 30]], v: { d: s.d, bp } }; },
+    d: s => `${s.d} cm → ${s.bp}`,
+    g: [G("Prichádzaj k stene, kým auto nezačne pípať <b>súvislým tónom</b>.", s => s.bp === "súvislý tón", "30 cm a menej"),
+        Q("Ako senzor vypočíta vzdialenosť?", ["Z času, za ktorý sa vráti odrazený zvuk", "Z farby prekážky", "Cez GPS", "Odhadom"], "rýchlosť zvuku × čas ÷ 2"),
+        Q("Ktorý ďalší senzor pomáha udržať auto v jazdnom pruhu?", ["kamera, ktorá rozpozná čiary", "teplomer", "mikrofón", "senzor dažďa"], "kamera")],
+    memo: ["Auto je plné <b>senzorov</b>: ultrazvuk, kamery, radar, a <b>počítačov</b>, ktoré ich vyhodnocujú."], vedel: "Moderné auto má viac ako 100 malých počítačov (riadiacich jednotiek)." });
+
+  add("t_ev", { name: "Dojazd elektromobilu", ic: "🔋",
+    intro: "Elektromobil má batériu <b>60 kWh</b>. Dojazd závisí od rýchlosti, teploty a kúrenia. Nastav podmienky a sleduj dojazd.",
+    c: [{ k: "v", t: "one", l: "Rýchlosť:", o: [["50", "mesto 50 km/h"], ["90", "cesta 90 km/h"], ["130", "diaľnica 130 km/h"]] }, { k: "t", t: "one", l: "Teplota:", o: [["20", "20 °C"], ["0", "0 °C"], ["-10", "−10 °C"]] }, { k: "k", t: "one", l: "Kúrenie:", o: [["vyp", "vypnuté"], ["zap", "zapnuté"]] }],
+    f(s) { let c = { 50: 13, 90: 16, 130: 23 }[s.v]; c *= { 20: 1, 0: 1.15, "-10": 1.3 }[s.t]; if (s.k === "zap") c += +s.t < 10 ? 3 : 0; const km = Math.round(60 / c * 100);
+      return { html: meter("Batéria vydrží (550 km = 100 %)", km / 550 * 100), reads: [["dojazd", km + " km", 1, km < 250], ["spotreba", nf(c, 1) + " kWh/100 km"]], v: { km } }; },
+    d: s => `${s.v} km/h, ${s.t} °C, kúrenie ${s.k} → ${s.km} km`,
+    g: [G("Nastav podmienky s <b>najväčším</b> dojazdom.", s => s.km === 462, "mesto, 20 °C, kúrenie vypnuté"),
+        G("Ukáž zimnú cestu po <b>diaľnici</b> s kúrením – dojazd pod 200 km.", s => s.km < 200, "130 km/h, −10 °C, kúrenie"),
+        Q("Prečo má elektromobil v zime menší dojazd?", ["Batéria je v chlade menej výkonná a energia ide aj na kúrenie", "Sneh je ťažký", "Zimné pneumatiky sú elektrické", "Nemá"], "chlad + kúrenie")],
+    memo: ["Dojazd elektromobilu klesá s <b>rýchlosťou</b>, <b>zimou</b> a <b>kúrením</b>."], vedel: "Elektromobily pri brzdení nabíjajú batériu – rekuperácia." });
+
+  const css = `.sx-xl{border-collapse:collapse;background:#fff;font-size:13px;margin:6px 0}.sx-xl th,.sx-xl td{border:1px solid #C5CDD9;padding:4px 10px;min-width:42px;text-align:center}.sx-xl th{background:#E9EDF3;font-weight:700}.sx-xl td.hi{background:#C8E6C9;outline:2px solid #12805A}
+  .sx-code{background:#1E2A44;color:#D5DFFB;font-family:Consolas,monospace;font-size:12.5px;border-radius:10px;padding:10px 12px;line-height:1.6;min-height:60px}.sx-browser{background:#fff;border:1.6px solid #9AA6B8;border-radius:10px;padding:10px 14px;margin-top:6px;min-height:60px}`;
+  const st = document.createElement("style"); st.textContent = css; (document.head || document.documentElement).appendChild(st);
+})();
+/* ===== SIMULÁTORY – 1. ROČNÍK ===== */
+(function () {
+  "use strict";
+  const { mk, meter, cards, has } = SIMDU.P, { esc, nf } = SIMDU.H, G = SIMDU.G, Q = SIMDU.Q;
+  const add = (k, s) => { SIMDU.SIMS[k] = mk(s); };
+  const pct = x => Math.max(0, Math.min(100, Math.round(x)));
+
+  /* 2.4 Aplikácie na fotky */
+  const PH = [["p1", "🌅 more_1.jpg (ostrá)"], ["p2", "🌅 more_2.jpg (rovnaká ako 1)"], ["p3", "🌫️ more_3.jpg (rozmazaná)"], ["p4", "🏔️ hory.jpg (jediná z hôr)"], ["p5", "📸 snimka_obrazovky.png (stará)"]];
+  add("a_galeria", { name: "Upratovanie galérie", ic: "🧹",
+    intro: "Aplikácia na fotky našla <b>duplikáty</b> a rozmazané zábery. Rozhodni pri každej fotke: <b>ponechať</b> alebo <b>zmazať</b>. Cieľ: uvoľniť miesto a nestratiť nič cenné.",
+    c: [{ k: "m", t: "each", l: "Fotky:", i: PH, o: [["keep", "✅ ponechať"], ["del", "🗑 zmazať"]] }],
+    f(s) { const S = { p1: 4, p2: 4, p3: 4, p4: 5, p5: 1 }, A = { p1: "keep", p2: "del", p3: "del", p4: "keep", p5: "del" }; let free = 0, lost = 0; PH.forEach(([k]) => { if (s.m[k] === "del") { free += S[k]; if (A[k] === "keep") lost++; } });
+      return { reads: [["uvoľnené", free + " MB", 1], ["stratené cenné fotky", lost, 0, lost]], v: { free, lost } }; },
+    d: s => `uvoľnené ${s.free} MB, stratené ${s.lost}`,
+    g: [G("Uvoľni <b>čo najviac</b> miesta bez straty cennej fotky.", s => s.free === 9 && s.lost === 0, "zmazať duplikát, rozmazanú a starú snímku obrazovky"),
+        Q("Ako aplikácia nájde <b>duplikáty</b>?", ["Porovná obsah obrázkov, nie len názvy", "Podľa farby ikony", "Náhodne", "Podľa dátumu stiahnutia"], "porovnanie obsahu"),
+        Q("Čo urob pred hromadným mazaním?", ["Zálohu", "Nič", "Reštart", "Vypnúť Wi-Fi"], "záloha")],
+    memo: ["Galériu upratuj: <b>duplikáty</b>, rozmazané a nepotrebné zábery preč – po <b>zálohe</b>."], vedel: "Google Fotky a iPhone vedia rozpoznať tváre a zoskupiť fotky podľa ľudí." });
+
+  const FILES = [["a.jpg", "2026-07-03", 3.1], ["b.jpg", "2026-06-14", 5.2], ["c.jpg", "2026-08-21", 1.4], ["d.jpg", "2026-07-30", 4.0]];
+  add("a_triedenie", { name: "Triedenie podľa vlastností", ic: "↕️",
+    intro: "Počítač triedi fotky podľa <b>vlastností</b>: názov, dátum, veľkosť. Vyber kľúč a smer a sleduj poradie.",
+    c: [{ k: "k", t: "one", l: "Triediť podľa:", o: [["n", "názvu"], ["d", "dátumu snímania"], ["s", "veľkosti"]] }, { k: "sm", t: "one", l: "Smer:", o: [["up", "vzostupne"], ["down", "zostupne"]] }],
+    f(s) { const i = { n: 0, d: 1, s: 2 }[s.k], L = FILES.slice().sort((a, b) => a[i] < b[i] ? -1 : 1); if (s.sm === "down") L.reverse();
+      return { html: `<ol class="sx-res">${L.map(f => `<li><b>${f[0]}</b> · ${f[1]} · ${nf(f[2], 1)} MB</li>`).join("")}</ol>`, v: { first: L[0][0] } }; },
+    d: s => `prvá: ${s.first}`,
+    g: [G("Zoraď fotky tak, aby bola prvá <b>najnovšia</b>.", s => s.first === "c.jpg" && s.k === "d", "dátum, zostupne"),
+        G("Zoraď fotky tak, aby bola prvá <b>najväčšia</b> (na uvoľnenie miesta).", s => s.first === "b.jpg" && s.k === "s", "veľkosť, zostupne"),
+        Q("Odkiaľ počítač vie <b>dátum snímania</b>?", ["Z metaúdajov EXIF uložených vo fotke", "Z názvu súboru", "Z internetu", "Odhadne ho"], "EXIF")],
+    memo: ["Triedenie: <b>názov, dátum, veľkosť</b>, typ – vzostupne alebo zostupne."], vedel: "Dátum v názve v tvare RRRR-MM-DD zoradí súbory správne aj pri triedení podľa názvu." });
+
+  /* 3.1 Vektorová grafika */
+  add("a_zoom", { name: "Lupa: raster vs. vektor", ic: "🔍",
+    intro: "Zväčšuj ten istý kruh. <b>Rastrový</b> obrázok sa skladá z pixelov – pri zväčšení sa rozkostičkuje. <b>Vektorový</b> je opísaný matematicky – ostane ostrý.",
+    c: [{ k: "t", t: "one", l: "Typ:", o: [["r", "rastrový (PNG 16 × 16 px)"], ["v", "vektorový (SVG)"]] }, { k: "z", t: "one", l: "Zväčšenie:", o: [["1", "1×"], ["4", "4×"], ["16", "16×"]] }],
+    f(s) { const z = +s.z; let inner; if (s.t === "v") inner = `<circle cx="80" cy="80" r="70" fill="#2F5BEA"/>`; else { const n = 16, c = 160 / n; let r = ""; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (Math.hypot(x + .5 - 8, y + .5 - 8) < 7) r += `<rect x="${x * c}" y="${y * c}" width="${c + .3}" height="${c + .3}" fill="#2F5BEA"/>`; inner = r; }
+      return { html: `<svg viewBox="${80 - 80 / z} ${80 - 80 / z} ${160 / z} ${160 / z}" class="sx-svg" style="max-width:220px;border:1px solid #9AA6B8;background:#fff" shape-rendering="${s.t === "r" ? "crispEdges" : "auto"}">${inner}</svg>`, v: { t: s.t, z } }; },
+    d: s => `${s.t === "v" ? "vektor" : "raster"} ${s.z}×`,
+    g: [G("Ukáž, ako sa <b>raster</b> rozkostičkuje pri <b>16×</b> zväčšení.", s => s.t === "r" && s.z === 16, "rastrový, 16×"),
+        G("Ukáž, že <b>vektor</b> je ostrý aj pri 16×.", s => s.t === "v" && s.z === 16, "vektorový, 16×"),
+        Q("Na čo sa hodí <b>vektorová</b> grafika?", ["logá, ikony, plány – treba ich zväčšovať", "fotky z dovolenky", "snímky obrazovky", "videá"], "škálovateľnosť")],
+    memo: ["<b>Raster</b> = pixely, <b>vektor</b> = tvary opísané matematicky (zväčšenie bez straty)."], vedel: "Písma v počítači sú vektorové – preto sú ostré v každej veľkosti." });
+
+  add("a_svg", { name: "Kreslím kódom SVG", ic: "⭕",
+    intro: "Vo vektorovej grafike je kruh opísaný číslami: <b>&lt;circle cx cy r fill&gt;</b>. Nastav čísla tak, aby sa kruh prekryl s čiarkovaným cieľom.",
+    c: [{ k: "cx", t: "num", l: "cx (vodorovne):", min: 0, max: 200, s: 10, def: 50, u: "" }, { k: "cy", t: "num", l: "cy (zvisle):", min: 0, max: 120, s: 10, def: 60, u: "" }, { k: "r", t: "num", l: "r (polomer):", min: 10, max: 60, s: 5, def: 20, u: "" }, { k: "f", t: "one", l: "fill:", o: [["#2F5BEA", "modrá"], ["#F2A516", "žltá"], ["#C0392B", "červená"]] }],
+    f(s) { const ok = s.cx === 140 && s.cy === 50 && s.r === 35 && s.f === "#F2A516";
+      return { html: `<svg viewBox="0 0 200 120" class="sx-svg" style="max-width:340px;background:#fff;border:1px solid #9AA6B8"><circle cx="140" cy="50" r="35" fill="none" stroke="#F2A516" stroke-width="2" stroke-dasharray="5 4"/><circle cx="${s.cx}" cy="${s.cy}" r="${s.r}" fill="${s.f}" opacity=".8"/></svg><div class="sx-code">&lt;circle cx="${s.cx}" cy="${s.cy}" r="${s.r}" fill="${s.f}"/&gt;</div>`, v: { ok } }; },
+    d: s => `cx ${s.cx}, cy ${s.cy}, r ${s.r}`,
+    g: [G("Nastav kruh <b>presne</b> na cieľ (stred 140, 50, polomer 35, žltá).", s => s.ok, "cx 140, cy 50, r 35, žltá"),
+        Q("Kde je bod [0, 0] v SVG?", ["vľavo hore", "v strede", "vľavo dole", "vpravo dole"], "os y ide nadol"),
+        Q("Prečo je vektorový súbor často <b>malý</b>?", ["Ukladá len pár čísel, nie každý pixel", "Je čiernobiely", "Je skomprimovaný ako JPEG", "Nie je"], "popis tvarov")],
+    memo: ["SVG opisuje tvary číslami: <b>cx, cy, r</b>, farba <b>fill</b>; [0, 0] je vľavo hore."], vedel: "SVG je text – dá sa otvoriť aj v Poznámkovom bloku." });
+
+  /* 3.3 Animácia */
+  add("a_flip", { name: "Flipbook – snímky a fps", ic: "🎞️",
+    intro: "Animácia je rýchly sled <b>snímok</b>. Nastav, koľko snímok nakreslíš a koľko ich ukážeš za sekundu (<b>fps</b>). Sleduj dĺžku a plynulosť.",
+    c: [{ k: "n", t: "num", l: "Počet snímok:", min: 6, max: 120, s: 6, def: 12, u: "" }, { k: "fps", t: "one", l: "fps:", o: [["6", "6"], ["12", "12"], ["24", "24"]] }],
+    f(s) { const t = s.n / +s.fps, sm = { 6: 30, 12: 70, 24: 100 }[s.fps]; return { html: meter("Plynulosť", sm), reads: [["dĺžka animácie", nf(t, 1) + " s", 1]], v: { t, fps: +s.fps, n: s.n } }; },
+    d: s => `${s.n} snímok pri ${s.fps} fps = ${nf(s.t, 1)} s`,
+    g: [G("Urob <b>plynulú</b> animáciu (24 fps) dlhú presne <b>3 sekundy</b>.", s => s.fps === 24 && s.t === 3, "72 snímok pri 24 fps"),
+        G("Urob animáciu dlhú <b>2 s</b> s čo najmenej kreslenia, ešte prijateľne plynulú (12 fps).", s => s.fps === 12 && s.t === 2, "24 snímok pri 12 fps"),
+        Q("Čo sú <b>kľúčové snímky</b>?", ["Dôležité polohy, medzi ktoré program dopočíta prechod", "Všetky snímky", "Prvá a posledná fotka", "Titulky"], "medzisnímky dopočíta program")],
+    memo: ["Dĺžka = <b>počet snímok ÷ fps</b>. Film 24 fps, kreslené animácie často 12 fps."], vedel: "Disneyho animátori kreslili „na dvojky“ – každú kresbu ukázali 2-krát, teda 12 kresieb za sekundu." });
+
+  add("a_easing", { name: "Easing – ako sa pohyb zrýchľuje", ic: "📈",
+    intro: "Lopta letí zľava doprava za 1 sekundu. <b>Easing</b> určí, či ide rovnomerne, rozbieha sa alebo brzdí. Sleduj stopy lopty (každá = 1/10 s).",
+    c: [{ k: "e", t: "one", l: "Easing:", o: [["lin", "linear (rovnomerne)"], ["in", "ease-in (rozbieha sa)"], ["out", "ease-out (brzdí)"], ["io", "ease-in-out"]] }],
+    f(s) { const F = { lin: t => t, in: t => t * t, out: t => 1 - (1 - t) * (1 - t), io: t => t < .5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t) }[s.e];
+      return { html: `<svg viewBox="0 0 440 70" class="sx-svg"><line x1="20" y1="50" x2="420" y2="50" stroke="#C5CDD9"/>${[...Array(11).keys()].map(i => `<circle cx="${20 + F(i / 10) * 400}" cy="35" r="9" fill="#2F5BEA" opacity="${.25 + i / 14}"/>`).join("")}</svg>`, v: { e: s.e } }; },
+    d: s => s.e,
+    g: [G("Nastav pohyb auta, ktoré <b>zastavuje</b> na semafore.", s => s.e === "out", "ease-out"),
+        G("Nastav pohyb ako pri <b>kyvadle</b> – rozbeh aj brzdenie.", s => s.e === "io", "ease-in-out"),
+        Q("Prečo animácie používajú easing?", ["Pohyb vyzerá prirodzenejšie", "Je rýchlejšia", "Súbor je menší", "Netreba ho"], "prirodzený pohyb")],
+    memo: ["<b>Easing</b>: linear, ease-in (rozbeh), ease-out (brzdenie), ease-in-out."], vedel: "Aj tlačidlá v mobile sa posúvajú s ease-out – pôsobí to príjemnejšie." });
+
+  /* 3.4 Banner a logo */
+  add("a_banner", { name: "Navrhni reklamný banner", ic: "🪧",
+    intro: "Navrhni banner pre kaviareň. Sleduj odhad, koľko ľudí naň klikne (CTR).",
+    c: [{ k: "t", t: "one", l: "Nadpis:", o: [["kratky", "Káva -20 % len dnes"], ["dlhy", "Naša útulná kaviareň v centre mesta ponúka širokú ponuku nápojov"]] }, { k: "cta", t: "one", l: "Tlačidlo:", o: [["ano", "„Chcem kávu“"], ["nie", "žiadne"]] }, { k: "k", t: "one", l: "Kontrast:", o: [["dobry", "tmavé pozadie, biely text"], ["zly", "béžový text na hnedej"]] }, { k: "f", t: "one", l: "Formát:", o: [["728", "728 × 90"], ["300", "300 × 250"], ["vlastny", "1000 × 37"]] }],
+    f(s) { const ctr = Math.round(((s.t === "kratky" ? .8 : .2) + (s.cta === "ano" ? .7 : 0) + (s.k === "dobry" ? .5 : 0) + (s.f === "vlastny" ? -1 : 0)) * 100) / 100;
+      return { html: `<div class="sx-logo" style="background:${s.k === "dobry" ? "#3E2723" : "#795548"};color:${s.k === "dobry" ? "#fff" : "#BCAAA4"};font-size:${s.t === "kratky" ? 22 : 13}px">☕ ${s.t === "kratky" ? "Káva -20 % len dnes" : "Naša útulná kaviareň v centre mesta ponúka širokú ponuku nápojov"} ${s.cta === "ano" ? "<span style='background:#F2A516;color:#16213A;border-radius:6px;padding:2px 8px;font-size:14px'>Chcem kávu</span>" : ""}</div>`, reads: [["CTR", Math.max(0, ctr) + " %", 1]], out: s.f === "vlastny" ? ["bad", "❌ Neštandardný formát – reklamné siete ho nezobrazia."] : null, v: { ctr } }; },
+    d: s => `CTR ${s.ctr} %`,
+    g: [G("Navrhni banner s CTR <b>2 %</b>.", s => s.ctr === 2, "krátky nadpis, tlačidlo, kontrast, štandardný formát"),
+        Q("Čo je <b>CTR</b>?", ["Percento ľudí, ktorí na reklamu kliknú", "Cena reklamy", "Veľkosť bannera", "Farba"], "kliknutia ÷ zobrazenia"),
+        Q("Prečo na banner krátky text?", ["Ľudia ho vidia len zlomok sekundy", "Dlhý sa nedá napísať", "Je to zákon", "Kvôli farbám"], "rýchle čítanie")],
+    memo: ["Dobrý banner: <b>krátky</b> text, výrazné <b>tlačidlo</b>, <b>kontrast</b>, štandardný formát."], vedel: "Priemerné CTR bannerov je okolo 0,1 – 0,5 %." });
+
+  add("a_abtest", { name: "A/B test dvoch bannerov", ic: "🆎",
+    intro: "Spustíš dve verzie bannera. Nastav, koľkým ľuďom sa zobrazia, a sleduj, ktorá je naozaj lepšia. Pri malom počte zobrazení môže výsledok klamať.",
+    c: [{ k: "n", t: "one", l: "Zobrazení každej verzie:", o: [["20", "20"], ["200", "200"], ["5000", "5 000"]] }, { k: "w", t: "one", l: "Víťaz podľa teba:", o: [["", "—"], ["A", "A"], ["B", "B"]] }],
+    f(s) { const n = +s.n, R = { 20: [2, 1], 200: [6, 10], 5000: [150, 250] }[s.n], ca = R[0] / n * 100, cb = R[1] / n * 100, sure = n >= 5000;
+      return { html: `<div class="sx-two"><div>🅰️ ${R[0]} kliknutí – <b>CTR ${nf(ca, 1)} %</b></div><div>🅱️ ${R[1]} kliknutí – <b>CTR ${nf(cb, 1)} %</b></div></div>`, out: sure ? ["ok", "📊 Dosť údajov – rozdiel je spoľahlivý."] : ["warn", "⚠️ Málo údajov – víťaz môže byť náhoda."], v: { n, w: s.w, sure } }; },
+    d: s => `${s.n} zobrazení, víťaz ${s.w || "—"}`,
+    g: [G("Spusti test s <b>dostatkom údajov</b> a urči správneho víťaza.", s => s.sure && s.w === "B", "5 000 zobrazení → B (5 % vs. 3 %)"),
+        G("Ukáž, ako pri <b>20 zobrazeniach</b> vyzerá lepšie verzia A, hoci je horšia.", s => s.n === 20 && s.w === "A", "20 zobrazení, zvoliť A"),
+        Q("Čo je <b>A/B test</b>?", ["Porovnanie dvoch verzií na rôznych ľuďoch", "Test pravopisu", "Kontrola farieb", "Druh vírusu"], "dve verzie")],
+    memo: ["<b>A/B test</b> porovná dve verzie – potrebuje <b>dosť</b> údajov."], vedel: "Veľké weby spúšťajú tisíce A/B testov ročne – aj farbu tlačidla." });
+
+  /* 4.2 Spracovanie zvuku */
+  add("a_efekty", { name: "Vyčisti nahrávku", ic: "🎛️",
+    intro: "Nahral si rozhovor do školského rádia. Je v ňom šum, je tichý a na začiatku je ticho. Vyber úpravy v zvukovom editore (napr. Audacity).",
+    c: [{ k: "e", t: "multi", l: "Úpravy:", o: [["sum", "🔇 redukcia šumu"], ["norm", "📶 normalizácia hlasitosti"], ["orez", "✂️ orezanie ticha na začiatku"], ["fade", "🌅 stmievanie na konci (fade-out)"], ["echo", "🔁 ozvena na celú nahrávku"], ["rych", "⏩ zrýchlenie 2×"]] }],
+    f(s) { const good = ["sum", "norm", "orez", "fade"]; const p = pct(good.filter(x => has(s.e, x)).length * 25 - (has(s.e, "echo") ? 30 : 0) - (has(s.e, "rych") ? 40 : 0));
+      return { html: meter("Kvalita nahrávky", p), v: { p } }; },
+    d: s => `kvalita ${s.p} %`,
+    g: [G("Uprav nahrávku na <b>100 %</b> kvalitu.", s => s.p === 100, "šum, normalizácia, orezanie, fade-out – bez ozveny a zrýchlenia"),
+        Q("Čo robí <b>normalizácia</b>?", ["Zosilní nahrávku tak, aby najhlasnejšie miesto bolo na maxime", "Odstráni šum", "Zmení výšku hlasu", "Zrýchli nahrávku"], "vyrovná hlasitosť"),
+        Q("Prečo uložiť projekt aj v formáte editora, nie len MP3?", ["Úpravy sa dajú neskôr zmeniť", "MP3 je väčšie", "MP3 nefunguje", "Netreba"], "upraviteľnosť")],
+    memo: ["Úpravy zvuku: <b>redukcia šumu</b>, <b>normalizácia</b>, orezanie, <b>fade</b>."], vedel: "Audacity je bezplatný zvukový editor, ktorý používajú aj profesionálni podcasteri." });
+
+  add("a_podcast", { name: "Export podcastu", ic: "🎙️",
+    intro: "Epizóda podcastu trvá <b>30 minút</b>. Server dovoľuje súbor najviac <b>50 MB</b>. Nastav export a sleduj veľkosť a kvalitu reči.",
+    c: [{ k: "f", t: "one", l: "Formát:", o: [["wav", "WAV"], ["mp3", "MP3"]] }, { k: "k", t: "one", l: "Kanály:", o: [["mono", "mono"], ["stereo", "stereo"]] }, { k: "b", t: "one", l: "Dátový tok MP3:", o: [["64", "64 kbit/s"], ["128", "128 kbit/s"], ["320", "320 kbit/s"]] }],
+    f(s) { const kbps = s.f === "wav" ? (s.k === "mono" ? 705 : 1411) : +s.b, mb = Math.round(kbps * 1800 / 8 / 1024 * 10) / 10, q = s.f === "wav" ? 100 : { 64: s.k === "mono" ? 85 : 65, 128: 95, 320: 100 }[s.b];
+      return { reads: [["veľkosť", nf(mb, 1) + " MB", 1, mb > 50], ["kvalita reči", q + " %"]], v: { mb, q } }; },
+    d: s => `${s.f}, ${s.k}, ${s.b} kbit/s → ${nf(s.mb, 1)} MB`,
+    g: [G("Exportuj podcast <b>do 50 MB</b> s kvalitou reči <b>aspoň 85 %</b>.", s => s.mb <= 50 && s.q >= 85, "MP3, 64 kbit/s, mono (14 MB) alebo 128 kbit/s (28 MB)"),
+        Q("Prečo stačí na podcast <b>mono</b>?", ["Reč nepotrebuje priestorový zvuk a súbor je menší", "Stereo nefunguje", "Mono je lepšie na hudbu", "Je to zákon"], "reč"),
+        Q("Koľko zaberie 1 minúta pri 128 kbit/s?", ["asi 0,9 MB", "asi 128 MB", "asi 10 MB", "asi 1 kB"], "128 × 60 ÷ 8 = 960 kB")],
+    memo: ["Veľkosť = <b>dátový tok × čas ÷ 8</b>. Reč: MP3 64 – 128 kbit/s, mono."], vedel: "Spotify a Apple Podcasts odporúčajú MP3 s 96 – 128 kbit/s." });
+
+  /* 5.2 Strih videa */
+  const CL = [["intro", 5], ["rozhovor", 30], ["zabery", 25], ["outtakes", 20], ["titulky", 5]];
+  add("a_casovaos", { name: "Časová os strihu", ic: "🎬",
+    intro: "Strihaš 60-sekundové video na sociálnu sieť. Poukladaj klipy na <b>časovú os</b> a skráť ich tak, aby video malo <b>presne 60 s</b>.",
+    c: [{ k: "s", t: "seq", l: "Poradie klipov:", o: CL.map(([k, t]) => [k, `${k} (${t} s)`]) }, { k: "skr", t: "num", l: "Skrátiť rozhovor o:", min: 0, max: 20, s: 5, def: 0, u: "s" }],
+    f(s) { const T = Object.fromEntries(CL); let tot = 0; s.s.forEach(k => tot += T[k] - (k === "rozhovor" ? s.skr : 0)); const okOrder = s.s[0] === "intro" && s.s[s.s.length - 1] === "titulky";
+      return { html: `<div class="sx-timeline">${s.s.map(k => `<span style="flex:${T[k] - (k === "rozhovor" ? s.skr : 0)}">${k}</span>`).join("")}</div>`, reads: [["dĺžka", tot + " s", 1, tot !== 60]], v: { tot, okOrder, out: !s.s.includes("outtakes") } }; },
+    d: s => `${s.tot} s${s.okOrder ? ", intro na začiatku, titulky na konci" : ""}`,
+    g: [G("Zostav video <b>presne 60 s</b>: intro na začiatku, titulky na konci, bez nepodarených záberov.", s => s.tot === 60 && s.okOrder && s.out, "intro → rozhovor (skrátiť o 5 s) → zábery → titulky"),
+        Q("Čo je <b>strih</b> (cut)?", ["Rozdelenie klipu a odstránenie časti", "Zmena farby", "Pridanie hudby", "Export"], "rozdelenie klipu"),
+        Q("Prečo strihať, ak sa záber nepodaril?", ["Divák nemá čas na zbytočnosti", "Strih je povinný", "Video bude farebnejšie", "Netreba"], "tempo")],
+    memo: ["Na <b>časovej osi</b> sa klipy radia, strihajú a skracujú."], vedel: "Videá na sociálnych sieťach divák často preskočí už po 3 sekundách – začiatok musí zaujať." });
+
+  add("a_vexport", { name: "Export videa", ic: "📤",
+    intro: "Exportuješ hotové video na rôzne miesta. Vyber nastavenia a sleduj, či ho platforma prijme a aké bude veľké.",
+    c: [{ k: "p", t: "one", l: "Kam:", o: [["tiktok", "krátke video (na výšku)"], ["yt", "YouTube"], ["mail", "e-mailom (max 25 MB)"]] }, { k: "r", t: "one", l: "Rozlíšenie:", o: [["1080x1920", "1080 × 1920 (na výšku)"], ["1920x1080", "1920 × 1080"], ["640x360", "640 × 360"]] }, { k: "f", t: "one", l: "Formát:", o: [["mp4", "MP4 (H.264)"], ["avi", "AVI nekomprimované"]] }],
+    f(s) { const mb = s.f === "avi" ? 2000 : { "1080x1920": 120, "1920x1080": 120, "640x360": 20 }[s.r]; let ok = s.f === "mp4"; if (s.p === "tiktok") ok = ok && s.r === "1080x1920"; if (s.p === "yt") ok = ok && s.r === "1920x1080"; if (s.p === "mail") ok = ok && mb <= 25;
+      return { reads: [["veľkosť 1 min", nf(mb) + " MB", 1, mb > 200]], out: [ok ? "ok" : "bad", ok ? "✅ Vhodné nastavenie." : "❌ Nevhodné: zlý pomer strán, formát alebo veľkosť."], v: { ok, p: s.p } }; },
+    d: s => `${s.p}: ${s.r}, ${s.f} → ${s.ok ? "OK" : "nevhodné"}`,
+    g: [G("Exportuj video pre <b>krátke videá na výšku</b>.", s => s.p === "tiktok" && s.ok, "1080 × 1920, MP4"),
+        G("Exportuj video, ktoré pošleš <b>e-mailom</b>.", s => s.p === "mail" && s.ok, "640 × 360, MP4"),
+        Q("Prečo sa video exportuje do <b>MP4 (H.264)</b>?", ["Je malé a prehrá ho takmer každé zariadenie", "Je bez kompresie", "Je najväčšie", "Iný formát neexistuje"], "kompatibilita + kompresia")],
+    memo: ["Export: <b>pomer strán</b> podľa platformy, formát <b>MP4 (H.264)</b>."], vedel: "Nekomprimované video Full HD má okolo 10 GB za minútu." });
+
+  /* 6.1 Členenie dokumentu */
+  const LN = [["l1", "1 Úvod"], ["l2", "Text úvodu…"], ["l3", "2 Netopiere na Slovensku"], ["l4", "2.1 Druhy"], ["l5", "Text o druhoch…"], ["l6", "3 Záver"]];
+  add("a_styly", { name: "Štýly nadpisov a osnova", ic: "🗂️",
+    intro: "Ku každému riadku referátu priraď <b>štýl</b>. Word potom vytvorí <b>navigačnú tablu</b> a vie vygenerovať obsah.",
+    c: [{ k: "m", t: "each", l: "Riadok → štýl:", i: LN, o: [["h1", "Nadpis 1"], ["h2", "Nadpis 2"], ["n", "Normálny"]] }],
+    f(s) { const A = { l1: "h1", l2: "n", l3: "h1", l4: "h2", l5: "n", l6: "h1" }, n = LN.filter(([k]) => s.m[k] === A[k]).length;
+      return { html: `<div class="sx-tree">📑 Navigačná tabla:${LN.filter(([k]) => s.m[k] === "h1" || s.m[k] === "h2").map(([k, t]) => `<div style="margin-left:${s.m[k] === "h2" ? 18 : 0}px">${t}</div>`).join("") || "<div><i>prázdna – žiadne nadpisy</i></div>"}</div>`, reads: [["správne", n + " / 6", 1]], v: { n } }; },
+    d: s => `správne ${s.n} zo 6`,
+    g: [G("Priraď štýly <b>všetkým 6</b> riadkom správne.", s => s.n === 6, "1, 2, 3 → Nadpis 1; 2.1 → Nadpis 2; texty → Normálny"),
+        Q("Prečo nadpisy robiť <b>štýlom</b>, nie len zväčšením písma?", ["Word ich rozpozná – obsah, navigácia a jednotný vzhľad", "Je to rýchlejšie písať", "Kvôli farbe", "Netreba"], "štruktúra dokumentu"),
+        Q("Kde vidíš osnovu dokumentu?", ["v navigačnej table (Zobraziť → Navigačná tabla)", "v Koši", "v hlavičke", "v stavovom riadku"], "navigačná tabla")],
+    memo: ["Nadpisy cez <b>štýly</b> (Nadpis 1, 2…) → navigácia a automatický <b>obsah</b>."], vedel: "Zmena štýlu Nadpis 1 zmení naraz všetky nadpisy v dokumente." });
+
+  add("a_titulna", { name: "Titulná strana seminárky", ic: "📘",
+    intro: "Navrhni titulnú stranu seminárnej práce. Vyber, čo na ňu patrí.",
+    c: [{ k: "e", t: "multi", l: "Na titulnej strane:", o: [["skola", "názov školy"], ["nazov", "názov práce"], ["druh", "Seminárna práca"], ["autor", "meno autora a trieda"], ["rok", "miesto a rok"], ["obsah", "obsah práce"], ["cislo", "číslo strany 1"]] }],
+    f(s) { const need = ["skola", "nazov", "druh", "autor", "rok"], p = pct(need.filter(x => has(s.e, x)).length * 20 - (has(s.e, "obsah") ? 25 : 0) - (has(s.e, "cislo") ? 25 : 0));
+      return { html: `<div class="sx-pg" style="max-width:180px;margin:0 auto;aspect-ratio:.7;font-size:11px">${has(s.e, "skola") ? "Gymnázium I. Kraska" : ""}<div><b>${has(s.e, "nazov") ? "Netopiere" : ""}</b><br>${has(s.e, "druh") ? "Seminárna práca" : ""}</div><div>${has(s.e, "autor") ? "Jana Nová, I.A" : ""}<br>${has(s.e, "rok") ? "Rimavská Sobota 2026" : ""}${has(s.e, "cislo") ? "<br>1" : ""}</div></div>` + meter("Správnosť", p), v: { p } }; },
+    d: s => `správnosť ${s.p} %`,
+    g: [G("Navrhni titulnú stranu so <b>100 %</b> správnosťou.", s => s.p === 100, "škola, názov, druh práce, autor, miesto a rok – bez obsahu a čísla strany"),
+        Q("Prečo na titulnej strane nie je číslo strany?", ["Počíta sa, ale nezobrazuje – Odlišná prvá strana", "Je to chyba", "Lebo nemá text", "Je tam vždy"], "odlišná prvá strana"),
+        Q("Kam patrí <b>obsah</b>?", ["na samostatnú stranu za titulnou", "na titulnú stranu", "na koniec", "nikam"], "druhá strana")],
+    memo: ["Titulná strana: <b>škola, názov, druh práce, autor, miesto a rok</b>."], vedel: "Word má hotové titulné strany: Vložiť → Titulná strana." });
+
+  /* 6.2 Poznámky, komentáre */
+  const SIT = [["s1", "vysvetlím cudzie slovo dole na strane"], ["s2", "spolužiak navrhne zmenu v mojom texte a ja ju chcem schváliť"], ["s3", "učiteľka napíše otázku k odseku"], ["s4", "všetky vysvetlivky na konci práce"]];
+  add("a_poznamky", { name: "Poznámka, komentár, revízia", ic: "💬",
+    intro: "Word má viac nástrojov na poznámky. Ku každej situácii vyber ten správny.",
+    c: [{ k: "m", t: "each", l: "Situácia → nástroj:", i: SIT, o: [["foot", "poznámka pod čiarou"], ["end", "vysvetlivka na konci"], ["kom", "komentár"], ["rev", "sledovanie zmien"]] }],
+    f(s) { const A = { s1: "foot", s2: "rev", s3: "kom", s4: "end" }, n = SIT.filter(([k]) => s.m[k] === A[k]).length; return { html: meter("Správne", n * 25), v: { n } }; },
+    d: s => `správne ${s.n} zo 4`,
+    g: [G("Priraď nástroj ku <b>všetkým 4</b> situáciám.", s => s.n === 4, "pod čiarou, sledovanie zmien, komentár, vysvetlivka"),
+        Q("Kde nájdeš <b>Vložiť poznámku pod čiarou</b>?", ["Referencie", "Domov", "Návrh", "Zobraziť"], "karta Referencie"),
+        Q("Čo urobí <b>sledovanie zmien</b>?", ["Zaznamená každú úpravu, aby sa dala prijať alebo odmietnuť", "Vymaže komentáre", "Skontroluje pravopis", "Uloží súbor"], "revízia")],
+    memo: ["<b>Pod čiarou</b> dole na strane, <b>vysvetlivky</b> na konci, <b>komentár</b> na okraji, <b>sledovanie zmien</b> pri spolupráci."], vedel: "Číslovanie poznámok pod čiarou sa po vložení novej samo posunie." });
+
+  const BIB = [["b1", "NOVÁK, J. Netopiere. Bratislava: Veda, 2019."], ["b2", "ADAMOVÁ, E. Jaskyne Slovenska. Martin: Osveta, 2021."], ["b3", "KRÁL, P. Echolokácia. In: Príroda.sk [online]. [cit. 18. 12. 2026]."]];
+  add("a_literatura", { name: "Zoznam použitej literatúry", ic: "📚",
+    intro: "Zoraď zdroje v zozname literatúry. Podľa normy sa radia <b>abecedne podľa priezviska autora</b>.",
+    c: [{ k: "s", t: "seq", l: "Poradie:", o: BIB.map(([k, t]) => [k, t.split(".")[0]]) }],
+    f(s) { const ok = s.s.join(",") === "b2,b3,b1"; return { html: `<ol class="sx-res">${s.s.map(k => `<li>${BIB.find(x => x[0] === k)[1]}</li>`).join("")}</ol>`, v: { ok } }; },
+    d: s => s.ok ? "abecedne správne" : "nesprávne poradie",
+    g: [G("Zoraď zdroje <b>abecedne</b>.", s => s.ok, "Adamová, Kráľ, Novák"),
+        Q("Čo sa píše pri internetovom zdroji navyše?", ["[online], adresa a dátum citovania", "počet strán", "cena", "nič"], "online údaje"),
+        Q("Podľa ktorej normy sa na Slovensku citujú zdroje?", ["STN ISO 690", "ISO 9001", "STN 1234", "žiadnej"], "ISO 690")],
+    memo: ["Zoznam literatúry: <b>abecedne</b> podľa priezviska, norma <b>STN ISO 690</b>."], vedel: "Word vie zoznam literatúry vytvoriť sám: Referencie → Citácie a bibliografia." });
+
+  /* 6.3 Vkladanie objektov */
+  add("a_alt", { name: "Dobrý alternatívny text", ic: "🦯",
+    intro: "Alt text opisuje obrázok ľuďom, ktorí ho nevidia (čítačka obrazovky). Poskladaj alt text k fotke <i>pes skáče cez prekážku na súťaži</i>.",
+    c: [{ k: "z", t: "one", l: "Začiatok:", o: [["obr", "Obrázok:"], ["", "(nič)"]] }, { k: "c", t: "one", l: "Opis:", o: [["pes", "Pes skáče cez prekážku na súťaži agility."], ["img", "IMG_2041.jpg"], ["dlho", "Na fotke je pes, ktorý má hnedú srsť a štyri nohy, uši, chvost, tráva je zelená, obloha je modrá, v pozadí sú ľudia…"]] }],
+    f(s) { const p = s.c === "pes" ? (s.z === "obr" ? 80 : 100) : s.c === "dlho" ? 40 : 0; return { html: `<div class="sx-code">alt="${esc((s.z ? s.z + " " : "") + { pes: "Pes skáče cez prekážku na súťaži agility.", img: "IMG_2041.jpg", dlho: "Na fotke je pes, ktorý má hnedú srsť…" }[s.c])}"</div>` + meter("Kvalita alt textu", p), v: { p } }; },
+    d: s => `kvalita ${s.p} %`,
+    g: [G("Napíš alt text so <b>100 %</b> kvalitou.", s => s.p === 100, "bez „Obrázok:“, výstižne: Pes skáče cez prekážku na súťaži agility."),
+        Q("Prečo nepísať „Obrázok:“?", ["Čítačka to oznámi sama", "Je to dlhé", "Je to chyba pravopisu", "Netreba"], "duplicita"),
+        Q("Kde vo Worde pridáš alt text?", ["pravý klik na obrázok → Zobraziť alternatívny text", "Domov → Písmo", "Súbor → Tlač", "nedá sa"], "kontextová ponuka")],
+    memo: ["<b>Alt text</b>: stručne a výstižne, čo je na obrázku dôležité."], vedel: "Word vie alt text navrhnúť sám pomocou AI – treba ho však skontrolovať." });
+
+  add("a_popisy", { name: "Číslované popisy obrázkov", ic: "🔢",
+    intro: "Do článku vkladáš obrázky s <b>popisom</b> (Obrázok 1, 2…) a v texte na ne odkazuješ. Vlož obrázky a potom jeden vlož <b>pred</b> ostatné. Sleduj číslovanie pri automatických a ručných popisoch.",
+    c: [{ k: "t", t: "one", l: "Popisy:", o: [["auto", "Referencie → Vložiť popis (automaticky)"], ["ruc", "ručne napísané „Obrázok 1“"]] }, { k: "n", t: "num", l: "Vložené obrázky:", min: 1, max: 4, def: 3, u: "" }, { k: "pred", t: "one", l: "Nový obrázok na začiatok:", o: [["nie", "nie"], ["ano", "áno"]] }],
+    f(s) { const L = []; for (let i = 1; i <= s.n; i++) L.push(i); let labels; if (s.pred === "ano") labels = s.t === "auto" ? [1].concat(L.map(i => i + 1)) : [1].concat(L); else labels = L.slice();
+      const dup = new Set(labels).size !== labels.length; return { html: `<div class="sx-pgs">${labels.map(l => `<div class="sx-pg">🖼️<small>Obrázok ${l}</small></div>`).join("")}</div>`, out: dup ? ["bad", "❌ Dve čísla sa opakujú – ručné popisy sa neprečíslovali."] : ["ok", "✅ Číslovanie je správne."], v: { dup, t: s.t, pred: s.pred } }; },
+    d: s => `${s.t}, ${s.pred === "ano" ? "s novým na začiatku" : ""} → ${s.dup ? "chybné" : "správne"}`,
+    g: [G("Vlož obrázok na začiatok tak, aby číslovanie <b>ostalo správne</b>.", s => s.pred === "ano" && !s.dup, "automatické popisy"),
+        G("Ukáž problém <b>ručných</b> popisov.", s => s.t === "ruc" && s.dup, "ručné + nový na začiatok"),
+        Q("Ako vložiť odkaz „pozri Obrázok 3“, ktorý sa sám aktualizuje?", ["Referencie → Krížový odkaz", "napísať ručne", "Ctrl + C", "nedá sa"], "krížový odkaz")],
+    memo: ["Popisy cez <b>Vložiť popis</b> sa číslujú samy, odkazy cez <b>krížový odkaz</b>."], vedel: "Klávesa F9 aktualizuje polia – čísla popisov aj obsah." });
+
+  /* 6.4 Generovanie obsahu */
+  add("a_obsah", { name: "Automatický obsah", ic: "📑",
+    intro: "Vložil si automatický obsah. Potom si pridal kapitolu a dopísal text. Obsah sa sám neaktualizuje – treba ho <b>aktualizovať</b>.",
+    c: [{ k: "kap", t: "one", l: "Pridaná kapitola „Potrava“:", o: [["nie", "nie"], ["ano", "áno"]] }, { k: "text", t: "one", l: "Dopísal som 2 strany do úvodu:", o: [["nie", "nie"], ["ano", "áno"]] }, { k: "akt", t: "one", l: "Aktualizovať obsah:", o: [["nic", "neaktualizovaný"], ["cisla", "len čísla strán"], ["cely", "celý obsah"]] }],
+    f(s) { const sh = s.text === "ano" ? 2 : 0; const real = [["1 Úvod", 2], ["2 Druhy", 3 + sh]].concat(s.kap === "ano" ? [["3 Potrava", 5 + sh]] : []).concat([["4 Záver", (s.kap === "ano" ? 6 : 5) + sh]]);
+      const shown = s.akt === "cely" ? real : s.akt === "cisla" ? [["1 Úvod", 2], ["2 Druhy", 3 + sh], ["4 Záver", (s.kap === "ano" ? 6 : 5) + sh]] : [["1 Úvod", 2], ["2 Druhy", 3], ["4 Záver", 5]]; const ok = JSON.stringify(shown) === JSON.stringify(real);
+      return { html: `<div class="sx-paper"><b>Obsah</b>${shown.map(([t, p]) => `<div style="display:flex"><span>${t}</span><span style="flex:1;border-bottom:1px dotted #999;margin:0 4px 4px"></span><span>${p}</span></div>`).join("")}</div>`, out: [ok ? "ok" : "bad", ok ? "✅ Obsah sedí." : "❌ Obsah nesedí so skutočnosťou."], v: { ok, kap: s.kap, text: s.text } }; },
+    d: s => s.ok ? "obsah aktuálny" : "obsah zastaraný",
+    g: [G("Pridaj kapitolu aj text a zabezpeč, aby obsah <b>sedel</b>.", s => s.ok && s.kap === "ano" && s.text === "ano", "aktualizovať celý obsah"),
+        G("Ukáž, prečo „len čísla strán“ nestačí pri <b>novej kapitole</b>.", s => s.kap === "ano" && !s.ok && s.text === "nie", "nová kapitola + len čísla strán"),
+        Q("Ako aktualizuješ obsah?", ["klik do obsahu → Aktualizovať tabuľku (alebo F9)", "napíšem ho znova", "Ctrl + S", "netreba"], "Aktualizovať tabuľku")],
+    memo: ["Automatický obsah vzniká zo <b>štýlov nadpisov</b>; po zmenách ho <b>aktualizuj</b>."], vedel: "Pred tlačou alebo exportom do PDF vždy aktualizuj obsah." });
+
+  add("a_sekcie", { name: "Čísla strán a sekcie", ic: "🔢",
+    intro: "Seminárka: titulná strana (bez čísla), obsah, potom text. Nastav číslovanie a sleduj, aké čísla budú na stranách.",
+    c: [{ k: "tit", t: "one", l: "Titulná strana:", o: [["cislo", "s číslom"], ["bez", "odlišná prvá strana – bez čísla"]] }, { k: "zl", t: "one", l: "Zlom sekcie za obsahom:", o: [["nie", "nie"], ["ano", "áno, text začína od 1"]] }],
+    f(s) { const pages = ["titulná", "obsah", "úvod", "kapitola"]; const nums = pages.map((p, i) => { if (i === 0 && s.tit === "bez") return ""; if (s.zl === "ano") return i < 2 ? (i + 1) + "" : (i - 1) + ""; return (i + 1) + ""; });
+      return { html: `<div class="sx-pgs">${pages.map((p, i) => `<div class="sx-pg"><b>${p}</b><small>${nums[i] || "—"}</small></div>`).join("")}</div>`, v: { nums: nums.join(",") } }; },
+    d: s => `čísla: ${s.nums}`,
+    g: [G("Nastav: titulná bez čísla, <b>úvod začína číslom 1</b>.", s => s.nums === ",2,1,2", "odlišná prvá strana + zlom sekcie"),
+        Q("Na čo je <b>zlom sekcie</b>?", ["Časti dokumentu môžu mať iné číslovanie, hlavičku či orientáciu", "Na novú stranu", "Na koniec dokumentu", "Na obrázky"], "rôzne nastavenia v jednom dokumente"),
+        Q("Čo je <b>zlom strany</b> (Ctrl + Enter)?", ["Ďalší text začne na novej strane", "Vymaže stranu", "Zmení číslovanie", "Vloží obsah"], "nová strana")],
+    memo: ["Odlišná prvá strana = titulná bez čísla. <b>Zlom sekcie</b> = nové číslovanie."], vedel: "Ctrl + Enter je oveľa lepší ako veľa prázdnych riadkov – text sa neposunie." });
+
+  /* 7.1 Excel – údaje */
+  const VAL = [["1,5", "1,5"], ["1.5", "1.5"], ["3. 4.", "3. 4."], ["'0905", "'0905"], ["=2+3", "=2+3"], ["05", "05"]];
+  add("a_typdat", { name: "Čo Excel urobí s údajom", ic: "🔤",
+    intro: "Excel podľa toho, čo napíšeš, rozhodne, či je to <b>číslo</b>, <b>text</b>, <b>dátum</b> alebo <b>vzorec</b>. Čísla zarovná vpravo, text vľavo. Napíš údaj do bunky.",
+    c: [{ k: "v", t: "one", l: "Píšem:", o: VAL }],
+    f(s) { const R = { "1,5": ["číslo", "1,5", "right"], "1.5": ["dátum", "1. máj", "right"], "3. 4.": ["dátum", "3. apr.", "right"], "'0905": ["text", "0905", "left"], "=2+3": ["vzorec", "5", "right"], "05": ["číslo", "5", "right"] }[s.v];
+      return { html: `<table class="sx-xl"><tr><th></th><th>A</th></tr><tr><th>1</th><td style="text-align:${R[2]};min-width:120px">${R[1]}</td></tr></table>`, reads: [["typ", R[0], 1]], v: { v: s.v, typ: R[0] } }; },
+    d: s => `${esc(s.v)} → ${s.typ}`,
+    g: [G("Zapíš <b>telefónne číslo 0905</b> tak, aby sa nestratila nula na začiatku.", s => s.v === "'0905", "apostrof pred číslom → text"),
+        G("Ukáž, ako Excel zmení <b>1.5</b> (s bodkou) na dátum.", s => s.v === "1.5", "v slovenskom Exceli je desatinná čiarka"),
+        Q("Ako spoznáš, že Excel číslo berie ako <b>text</b>?", ["Je zarovnané vľavo", "Je červené", "Je tučné", "Nedá sa"], "zarovnanie")],
+    memo: ["Čísla vpravo, text vľavo. Desatinná <b>čiarka</b>, text vynútiš <b>apostrofom</b>."], vedel: "Vedci premenovali 27 génov, lebo ich Excel stále menil na dátumy (napr. MARCH1)." });
+
+  add("a_vypln", { name: "Úchyt výplne", ic: "↘️",
+    intro: "Napíš začiatok a potiahni <b>úchyt výplne</b> (štvorček vpravo dole). Excel pokračuje v rade. Vyber začiatok a sleduj, čo vyplní.",
+    c: [{ k: "z", t: "one", l: "Začiatok:", o: [["1", "1"], ["1,2", "1 a 2"], ["2,4", "2 a 4"], ["Po", "Po"], ["jan", "január"]] }, { k: "n", t: "num", l: "Potiahnuť o buniek:", min: 1, max: 6, def: 4, u: "" }],
+    f(s) { const D = ["Po", "Ut", "St", "Št", "Pi", "So", "Ne"], M = ["január", "február", "marec", "apríl", "máj", "jún", "júl"]; let L;
+      if (s.z === "1") L = Array(s.n + 1).fill(1); else if (s.z === "1,2") L = [...Array(s.n + 2).keys()].map(i => i + 1); else if (s.z === "2,4") L = [...Array(s.n + 2).keys()].map(i => 2 * i + 2); else if (s.z === "Po") L = D.slice(0, s.n + 1); else L = M.slice(0, s.n + 1);
+      return { html: `<table class="sx-xl"><tr>${L.map(x => `<td>${x}</td>`).join("")}</tr></table>`, v: { L: L.join(",") } }; },
+    d: s => s.L,
+    g: [G("Vyplň rad <b>2, 4, 6, 8, 10, 12</b>.", s => s.L === "2,4,6,8,10,12", "začiatok 2 a 4, potiahnuť o 4"),
+        G("Vyplň dni <b>Po až Pi</b>.", s => s.L === "Po,Ut,St,Št,Pi", "Po, potiahnuť o 4"),
+        Q("Čo vyplní úchyt, keď začneš len jedným číslom 1?", ["samé jednotky (kopíruje)", "1, 2, 3, …", "1, 3, 5, …", "nič"], "jedno číslo sa kopíruje")],
+    memo: ["<b>Úchyt výplne</b> pokračuje v rade (dni, mesiace, čísla podľa kroku)."], vedel: "Dvojklik na úchyt výplne vyplní stĺpec až po koniec susedných údajov." });
+
+  /* 7.2 Odkazy a $ */
+  add("a_harok", { name: "Odkaz na iný hárok a zošit", ic: "📑",
+    intro: "Na hárku <b>Súhrn</b> chceš zobraziť tržbu z hárka <b>Pondelok</b> (bunka B5 = 120 €) a zo zošita <b>Bufet.xlsx</b>. Poskladaj odkaz.",
+    c: [{ k: "z", t: "one", l: "Zošit:", o: [["", "tento zošit"], ["[Bufet.xlsx]", "[Bufet.xlsx]"]] }, { k: "h", t: "one", l: "Hárok:", o: [["Pondelok!", "Pondelok!"], ["Pondelok", "Pondelok (bez výkričníka)"], ["Utorok!", "Utorok!"]] }, { k: "b", t: "one", l: "Bunka:", o: [["B5", "B5"], ["C5", "C5"]] }],
+    f(s) { const f = `=${s.z}${s.h}${s.b}`, err = !s.h.endsWith("!"); const val = err ? "#NÁZOV?" : s.h === "Pondelok!" && s.b === "B5" ? (s.z ? "95 €" : "120 €") : s.h === "Utorok!" ? "80 €" : "0 €";
+      return { html: `<div class="sx-addr">${esc(f)}</div>`, reads: [["výsledok", val, 1, err]], v: { f, val } }; },
+    d: s => `${esc(s.f)} → ${s.val}`,
+    g: [G("Zobraz tržbu z hárka <b>Pondelok</b> v tomto zošite.", s => s.f === "=Pondelok!B5", "=Pondelok!B5"),
+        G("Zobraz tržbu z hárka Pondelok v <b>inom zošite</b> Bufet.xlsx.", s => s.f === "=[Bufet.xlsx]Pondelok!B5", "=[Bufet.xlsx]Pondelok!B5"),
+        Q("Čo oddeľuje názov hárka od bunky?", ["výkričník !", "dvojbodka :", "bodka .", "lomka /"], "Hárok!B5")],
+    memo: ["Iný hárok: <b>=Hárok!B5</b>, iný zošit: <b>=[Zošit.xlsx]Hárok!B5</b>."], vedel: "Ak má hárok v názve medzeru, píše sa v apostrofoch: ='Pondelok ráno'!B5." });
+
+  add("a_dolar", { name: "Absolútna adresa $", ic: "💲",
+    intro: "V C2 je vzorec, ktorý prepočíta cenu v eurách na koruny: cena × kurz (kurz je v bunke F1). Vzorec skopíruješ nadol do C3 a C4. Vyber zápis a sleduj, čo vznikne.",
+    c: [{ k: "f", t: "one", l: "Vzorec v C2:", o: [["=B2*F1", "=B2*F1"], ["=B2*$F$1", "=B2*$F$1"], ["=$B$2*$F$1", "=$B$2*$F$1"], ["=B2*F$1", "=B2*F$1"]] }],
+    f(s) { const B = [10, 20, 30], kurz = 25; const cp = i => { let f = s.f; f = f.replace(/(\$?)B(\$?)2/, (m, a, b) => b ? m : `${a}B${2 + i}`); f = f.replace(/(\$?)F(\$?)1/, (m, a, b) => b ? m : `${a}F${1 + i}`); return f; };
+      const rows = [0, 1, 2].map(i => { const f = cp(i), bRow = +f.match(/B\$?(\d+)/)[1], fRow = +f.match(/F\$?(\d+)/)[1]; const v = (B[bRow - 2] || 0) * (fRow === 1 ? kurz : 0); return [f, v]; });
+      const ok = rows.every((r, i) => r[1] === B[i] * kurz);
+      return { html: `<table class="sx-xl"><tr><th></th><th>B</th><th>C</th></tr>${rows.map((r, i) => `<tr><th>${i + 2}</th><td>${B[i]} €</td><td title="${r[0]}">${r[0]}<br><b>${r[1]}</b></td></tr>`).join("")}</table>`, out: [ok ? "ok" : "bad", ok ? "✅ Všetky riadky sú správne." : "❌ Po skopírovaní sa posunula adresa, ktorá sa posunúť nemala."], v: { ok, f: s.f } }; },
+    d: s => `${s.f} → ${s.ok ? "správne" : "chybne"}`,
+    g: [G("Vyber vzorec, ktorý po skopírovaní funguje <b>v každom riadku</b>.", s => s.ok, "=B2*$F$1 (alebo =B2*F$1)"),
+        G("Ukáž, čo sa stane bez $.", s => s.f === "=B2*F1" && !s.ok, "=B2*F1 – kurz sa posunie na prázdnu F2"),
+        Q("Čo znamená <b>$F$1</b>?", ["Pri kopírovaní sa nemení stĺpec ani riadok", "Bunka je v eurách", "Bunka je zamknutá heslom", "Je to chyba"], "absolútna adresa")],
+    memo: ["<b>$</b> ukotví stĺpec alebo riadok: <b>$F$1</b> sa pri kopírovaní nemení. Kláves <b>F4</b>."], vedel: "F4 pri písaní vzorca prepína A1 → $A$1 → A$1 → $A1." });
+
+  /* 7.3 IF a grafy */
+  const PTS = [["Ema", 42], ["Filip", 25], ["Gréta", 31], ["Hugo", 50], ["Ivan", 29]];
+  add("a_if", { name: "Funkcia IF – prospel?", ic: "❓",
+    intro: "Test mal 50 bodov. Poskladaj funkciu <b>=IF(podmienka; ak áno; ak nie)</b> a sleduj výsledky pre všetkých žiakov. Na úspech treba <b>aspoň 30 bodov</b>.",
+    c: [{ k: "op", t: "one", l: "Podmienka:", o: [[">=", "B2>=30"], [">", "B2>30"], ["<", "B2<30"]] }, { k: "a", t: "one", l: "Ak áno:", o: [["prospel", "\"prospel\""], ["neprospel", "\"neprospel\""]] }, { k: "n", t: "one", l: "Ak nie:", o: [["neprospel", "\"neprospel\""], ["prospel", "\"prospel\""]] }],
+    f(s) { const R = PTS.map(([m, b]) => { const c = s.op === ">=" ? b >= 30 : s.op === ">" ? b > 30 : b < 30; return [m, b, c ? s.a : s.n]; }); const ok = R.every(([m, b, r]) => r === (b >= 30 ? "prospel" : "neprospel"));
+      return { html: `<div class="sx-addr">=IF(B2${s.op}30; "${s.a}"; "${s.n}")</div><table class="sx-xl">${R.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td style="color:${r[2] === "prospel" ? "#12805A" : "#C0392B"}">${r[2]}</td></tr>`).join("")}</table>`, out: [ok ? "ok" : "bad", ok ? "✅ Všetky výsledky sú správne." : "❌ Niekto má zlý výsledok."], v: { ok, op: s.op } }; },
+    d: s => s.ok ? `správne (${s.op})` : "chybné",
+    g: [G("Poskladaj funkciu, ktorá dá <b>všetkým</b> správny výsledok, s podmienkou <b>&gt;=</b>.", s => s.ok && s.op === ">=", "=IF(B2>=30; \"prospel\"; \"neprospel\")"),
+        G("Poskladaj správnu funkciu s podmienkou <b>&lt;</b>.", s => s.ok && s.op === "<", "=IF(B2<30; \"neprospel\"; \"prospel\")"),
+        Q("Kto by dopadol <b>zle</b>, keby si použil podmienku B2&gt;30?", ["žiak s presne 30 bodmi", "žiak s 50 bodmi", "nikto", "všetci"], "&gt; nezahŕňa 30")],
+    memo: ["<b>=IF(podmienka; ak áno; ak nie)</b>, text v úvodzovkách, v SK Exceli bodkočiarka."], vedel: "IF sa dá vnárať: =IF(B2>=45;1;IF(B2>=38;2;…)) vypočíta známku." });
+
+  add("a_grafdata", { name: "Správny výber údajov pre graf", ic: "📊",
+    intro: "Z tabuľky tržieb bufetu vytváraš graf. Vyber oblasť údajov a sleduj, či graf má správne popisy a legendu.",
+    c: [{ k: "o", t: "one", l: "Označená oblasť:", o: [["A1:C6", "A1:C6 (aj hlavička a dni)"], ["B2:C6", "B2:C6 (len čísla)"], ["A1:C7", "A1:C7 (aj riadok Spolu)"]] }, { k: "g", t: "one", l: "Graf:", o: [["stlp", "stĺpcový"], ["kolac", "koláčový"]] }],
+    f(s) { const W = []; if (s.o === "B2:C6") W.push("Os x má čísla 1 – 5 namiesto dní a legenda „Rad 1, Rad 2“."); if (s.o === "A1:C7") W.push("Stĺpec „Spolu“ je obrovský a ostatné sú malé."); if (s.g === "kolac") W.push("Koláčový graf ukáže len jeden rad – bagety a nápoje nepovieš."); const ok = !W.length;
+      return { out: [ok ? "ok" : "bad", ok ? "✅ Graf má dni na osi x a legendu Bagety / Nápoje." : W.join(" ")], v: { ok } }; },
+    d: s => `${s.o}, ${s.g} → ${s.ok ? "správne" : "chyba"}`,
+    g: [G("Vytvor graf so <b>správnymi popismi</b> a legendou.", s => s.ok, "A1:C6, stĺpcový"),
+        Q("Prečo označiť aj <b>hlavičku</b> tabuľky?", ["Z nej vznikne legenda a popisy", "Je to krajšie", "Netreba", "Kvôli farbám"], "názvy radov"),
+        Q("Prečo nedávať do grafu riadok <b>Spolu</b>?", ["Súčet nie je údaj rovnakého druhu a skreslí mierku", "Excel to nedovolí", "Je to zakázané", "Nevadí"], "iný druh údaju")],
+    memo: ["Do grafu označ údaje <b>aj s hlavičkou</b>, bez súčtových riadkov."], vedel: "Alt + F1 vytvorí z označených údajov graf jedným stlačením." });
+
+  /* 7.4 Podmienené formátovanie, triedenie, filter */
+  const ZN = [["Ema", 92], ["Filip", 45], ["Gréta", 67], ["Hugo", 100], ["Ivan", 38], ["Jana", 81]];
+  add("a_podmienene", { name: "Podmienené formátovanie", ic: "🚦",
+    intro: "Výsledky testu v %. Nastav pravidlá farbenia buniek a sleduj, ktoré sa zafarbia.",
+    c: [{ k: "r", t: "one", l: "Červená, ak je hodnota:", o: [["50", "menšia ako 50"], ["60", "menšia ako 60"], ["", "nepoužiť"]] }, { k: "g", t: "one", l: "Zelená, ak je hodnota:", o: [["90", "aspoň 90"], ["80", "aspoň 80"], ["", "nepoužiť"]] }],
+    f(s) { const C = v => s.r && v < +s.r ? "#FBE3E0" : s.g && v >= +s.g ? "#DDF3EA" : "#fff"; const red = ZN.filter(x => s.r && x[1] < +s.r).length, green = ZN.filter(x => s.g && x[1] >= +s.g).length;
+      return { html: `<table class="sx-xl">${ZN.map(([m, v]) => `<tr><td>${m}</td><td style="background:${C(v)}">${v} %</td></tr>`).join("")}</table>`, reads: [["červených", red], ["zelených", green]], v: { red, green } }; },
+    d: s => `červené ${s.red}, zelené ${s.green}`,
+    g: [G("Zafarbi <b>neúspešných</b> (pod 50 %) načerveno a <b>výborných</b> (aspoň 90 %) nazeleno.", s => s.red === 2 && s.green === 2, "menšie ako 50 a aspoň 90"),
+        G("Zafarbi nazeleno <b>3</b> najlepších.", s => s.green === 3, "aspoň 80"),
+        Q("Čo sa stane s farbou, keď sa hodnota v bunke zmení?", ["Farba sa zmení sama podľa pravidla", "Ostane stará", "Zmizne tabuľka", "Excel spadne"], "pravidlo platí stále")],
+    memo: ["<b>Podmienené formátovanie</b> farbí bunky podľa pravidiel automaticky."], vedel: "Farebné škály a dátové pruhy dokážu z tabuľky urobiť graf priamo v bunkách." });
+
+  const TAB = [["Ema", "I.A", 92], ["Filip", "I.B", 45], ["Gréta", "I.A", 67], ["Hugo", "I.B", 100], ["Ivan", "I.A", 38], ["Jana", "I.B", 81]];
+  add("a_filter", { name: "Triedenie a filter", ic: "🔽",
+    intro: "Nastav <b>filter</b> (ktoré riadky ukázať) a <b>triedenie</b> (v akom poradí).",
+    c: [{ k: "tr", t: "one", l: "Filter – trieda:", o: [["", "všetky"], ["I.A", "I.A"], ["I.B", "I.B"]] }, { k: "min", t: "one", l: "Filter – výsledok:", o: [["0", "všetky"], ["50", "aspoň 50 %"]] }, { k: "sort", t: "one", l: "Triediť:", o: [["", "netriediť"], ["desc", "výsledok zostupne"], ["az", "meno A → Z"]] }],
+    f(s) { let L = TAB.filter(r => (!s.tr || r[1] === s.tr) && r[2] >= +s.min); if (s.sort === "desc") L = L.slice().sort((a, b) => b[2] - a[2]); if (s.sort === "az") L = L.slice().sort((a, b) => a[0].localeCompare(b[0], "sk"));
+      return { html: `<table class="sx-xl"><tr><th>Meno ▾</th><th>Trieda ▾</th><th>% ▾</th></tr>${L.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")}</table>`, v: { L: L.map(r => r[0]).join(",") } }; },
+    d: s => s.L || "nič",
+    g: [G("Ukáž len žiakov <b>I.B</b>, ktorí <b>uspeli</b> (aspoň 50 %), od najlepšieho.", s => s.L === "Hugo,Jana", "filter I.B, aspoň 50 %, zostupne"),
+        G("Ukáž všetkých žiakov <b>I.A</b> abecedne.", s => s.L === "Ema,Gréta,Ivan", "filter I.A, A → Z"),
+        Q("Čo sa stane so skrytými riadkami pri filtri?", ["Ostanú v tabuľke, len nie sú vidieť", "Vymažú sa", "Presunú sa na nový hárok", "Zmenia farbu"], "len skrytie")],
+    memo: ["<b>Filter</b> skryje riadky, ktoré nespĺňajú podmienku, <b>triedenie</b> mení poradie."], vedel: "Pri triedení musí byť označená celá tabuľka, inak sa riadky „rozsypú“." });
+
+  /* 8.1 Hromadná korešpondencia */
+  const PR = [["Jana", "Nová", "I.A", "ž"], ["Peter", "Malý", "", "m"], ["Eva", "Kráľová", "I.B", "ž"]];
+  add("a_korespondencia", { name: "Hromadná korešpondencia", ic: "✉️",
+    intro: "Z jednej šablóny a tabuľky príjemcov vzniknú listy pre všetkých. Vlož do šablóny <b>polia</b> a sleduj vygenerované listy.",
+    c: [{ k: "p", t: "multi", l: "Polia v šablóne:", o: [["meno", "«Meno»"], ["priez", "«Priezvisko»"], ["trieda", "«Trieda»"]] }, { k: "osl", t: "one", l: "Oslovenie:", o: [["milí", "„Milý/á“ pre všetkých"], ["pravidlo", "pravidlo: ak Pohlavie = ž → Milá, inak Milý"]] }],
+    f(s) { const L = PR.map(([m, p, t, g]) => `${s.osl === "pravidlo" ? (g === "ž" ? "Milá" : "Milý") : "Milý/á"} ${has(s.p, "meno") ? m : ""} ${has(s.p, "priez") ? p : ""}${has(s.p, "trieda") ? ", " + (t || "<span style='color:#C0392B'>[prázdne]</span>") : ""},<br>pozývame ťa na Deň otvorených dverí.`);
+      return { html: `<div class="sx-pgs">${L.map(x => `<div class="sx-pg" style="aspect-ratio:auto;text-align:left">${x}</div>`).join("")}</div>`, reads: [["vygenerovaných listov", L.length]], v: { p: s.p.slice().sort().join(","), osl: s.osl, tr: has(s.p, "trieda") } }; },
+    d: s => `polia ${s.p || "žiadne"}, ${s.osl}`,
+    g: [G("Vytvor listy s menom aj priezviskom a <b>správnym oslovením</b> podľa pohlavia.", s => s.p === "meno,priez" && s.osl === "pravidlo", "«Meno» «Priezvisko» + pravidlo"),
+        G("Ukáž, čo sa stane, keď v tabuľke <b>chýba</b> údaj (trieda u Petra).", s => s.tr, "vlož pole «Trieda»"),
+        Q("Čo je <b>zdroj údajov</b> hromadnej korešpondencie?", ["tabuľka s príjemcami (Excel, zoznam)", "šablóna listu", "tlačiareň", "e-mail"], "zoznam príjemcov")],
+    memo: ["Hromadná korešpondencia = <b>šablóna</b> s poliami + <b>zdroj údajov</b> → veľa listov."], vedel: "Rovnako sa vyrábajú diplomy, menovky aj obálky." });
+
+  add("a_diplomy", { name: "Diplomy pre víťazov", ic: "🏆",
+    intro: "Z tabuľky súťažiacich generuješ diplomy. Nastav filter príjemcov a typ výstupu.",
+    c: [{ k: "f", t: "one", l: "Príjemcovia:", o: [["vsetci", "všetci (40)"], ["top3", "len miesta 1 – 3"]] }, { k: "out", t: "one", l: "Výstup:", o: [["tlac", "priamo na tlačiareň"], ["doc", "nový dokument (najprv skontrolujem)"], ["mail", "e-mailom"]] }],
+    f(s) { const n = s.f === "top3" ? 3 : 40; return { reads: [["diplomov", n, 1]], out: s.out === "tlac" ? ["warn", "⚠️ Bez kontroly – ak je chyba, vytlačíš ju " + n + "-krát."] : s.out === "mail" ? ["warn", "Diplom sa hodí skôr vytlačiť a podpísať."] : ["ok", "✅ Najprv kontrola, potom tlač."], v: { n, out: s.out } }; },
+    d: s => `${s.n} diplomov, ${s.out}`,
+    g: [G("Priprav diplomy len pre <b>prvých troch</b> a najprv ich <b>skontroluj</b>.", s => s.n === 3 && s.out === "doc", "filter top 3 + nový dokument"),
+        Q("Prečo výstup najprv do nového dokumentu?", ["Skontrolujem chyby pred tlačou", "Je to rýchlejšie", "Šetrí to atrament", "Netreba"], "kontrola"),
+        Q("Kde sa filtruje zoznam príjemcov?", ["Korešpondencia → Upraviť zoznam príjemcov", "Domov → Písmo", "Súbor → Uložiť", "Zobraziť → Lupa"], "zoznam príjemcov")],
+    memo: ["Príjemcov môžeš <b>filtrovať</b>, výstup najprv do <b>nového dokumentu</b>."], vedel: "Hromadná korešpondencia existuje vo Worde už od 80. rokov." });
+
+  /* 9.1 Kriminalita, malvér */
+  const SY = [["y1", "súbory majú príponu .locked a objavila sa výzva na zaplatenie"], ["y2", "prehliadač ukazuje reklamy aj tam, kde predtým neboli"], ["y3", "kamarátom odchádzajú z tvojho účtu správy, ktoré si nepísal"], ["y4", "program „zadarmo“ potajomky odosiela, čo píšeš na klávesnici"]];
+  add("a_malver", { name: "Diagnóza: aký je to malvér?", ic: "🦠",
+    intro: "Podľa príznakov urči druh škodlivého softvéru.",
+    c: [{ k: "m", t: "each", l: "Príznak → malvér:", i: SY, o: [["ransom", "ransomvér"], ["adware", "adware"], ["cerv", "červ / ukradnutý účet"], ["spy", "spyware / keylogger"]] }],
+    f(s) { const A = { y1: "ransom", y2: "adware", y3: "cerv", y4: "spy" }, n = SY.filter(([k]) => s.m[k] === A[k]).length; return { html: meter("Správne diagnózy", n * 25), v: { n } }; },
+    d: s => `správne ${s.n} zo 4`,
+    g: [G("Urči <b>všetky 4</b> druhy malvéru.", s => s.n === 4, "ransomvér, adware, červ, spyware"),
+        Q("Čo je <b>trójsky kôň</b>?", ["Škodlivý program, ktorý sa tvári ako užitočný", "Vírus v hre", "Hardvérová chyba", "Antivírus"], "maskovaný malvér"),
+        Q("Je šírenie malvéru trestný čin?", ["Áno, Trestný zákon ho postihuje", "Nie", "Len v USA", "Len ak je drahý"], "počítačová kriminalita")],
+    memo: ["Malvér: <b>vírus, červ, trójsky kôň, ransomvér, spyware, adware</b>."], vedel: "Ransomvér WannaCry v roku 2017 napadol 200 000 počítačov v 150 krajinách." });
+
+  add("a_ransom", { name: "Útok ransomvéru na školu", ic: "🔒",
+    intro: "Ransomvér zašifroval školský server. Útočník chce výkupné. Rozhodni, ako je škola pripravená a čo urobí.",
+    c: [{ k: "z", t: "one", l: "Záloha:", o: [["ziadna", "žiadna"], ["sieť", "na disku v tej istej sieti"], ["offline", "offline / mimo siete"]] }, { k: "r", t: "one", l: "Rozhodnutie:", o: [["platit", "zaplatiť výkupné"], ["nahlasit", "odpojiť, nahlásiť polícii, obnoviť zo zálohy"]] }],
+    f(s) { let r; if (s.r === "platit") r = ["bad", "💸 Zaplatené – ale niet záruky, že útočník súbory odšifruje. Peniaze financujú ďalšie útoky."]; else if (s.z === "offline") r = ["ok", "✅ Server je obnovený zo zálohy, útok je nahlásený."]; else if (s.z === "sieť") r = ["bad", "❌ Záloha v sieti je tiež zašifrovaná."]; else r = ["bad", "❌ Bez zálohy sú údaje stratené."];
+      return { out: r, v: { ok: r[0] === "ok" } }; },
+    d: s => s.ok ? "obnovené zo zálohy" : "údaje stratené / výkupné",
+    g: [G("Priprav školu tak, aby útok prežila <b>bez zaplatenia</b>.", s => s.ok, "offline záloha + nahlásiť a obnoviť"),
+        Q("Prečo nemá byť záloha stále pripojená v sieti?", ["Ransomvér by zašifroval aj ju", "Je pomalá", "Zaberá miesto", "Nevadí to"], "izolácia zálohy"),
+        Q("Odporúča polícia platiť výkupné?", ["Nie", "Áno", "Len malé sumy", "Len firmám"], "nie")],
+    memo: ["Proti ransomvéru: <b>offline záloha</b>, aktualizácie, opatrnosť. <b>Neplatiť</b>, nahlásiť."], vedel: "Na Slovensku hlási kybernetické incidenty Národný bezpečnostný úrad (NBÚ, SK-CERT)." });
+
+  /* 9.2 Ochrana IKT */
+  add("a_vrstvy", { name: "Vrstvy ochrany", ic: "🧅",
+    intro: "Žiadna ochrana nie je dokonalá, preto sa kombinujú <b>vrstvy</b>. Zapni ochrany a sleduj, proti koľkým útokom si chránený.",
+    c: [{ k: "p", t: "multi", l: "Ochrany:", o: [["fw", "🧱 firewall"], ["av", "🛡️ antivírus"], ["upd", "🔄 aktualizácie"], ["fa", "📱 2FA"], ["bak", "💾 záloha"], ["skol", "🧠 opatrnosť (školenie)"]] }],
+    f(s) { const AT = [["phishing", ["fa", "skol"]], ["vírus v prílohe", ["av", "skol"]], ["útok cez sieť", ["fw", "upd"]], ["zero-day chyba", ["upd", "bak"]], ["ransomvér", ["bak", "av"]]]; const R = AT.map(([t, need]) => [t, need.some(x => has(s.p, x)), need.every(x => has(s.p, x))]);
+      const full = R.filter(r => r[2]).length; return { html: cards(R.map(([t, a, b]) => ({ e: b ? "🛡️" : a ? "⚠️" : "❌", t, s: b ? "dvojitá ochrana" : a ? "jedna vrstva" : "bez ochrany", c: b ? "ok" : "" }))), reads: [["útokov s dvojitou ochranou", full + " / 5", 1]], v: { full, n: s.p.length } }; },
+    d: s => `${s.n} vrstiev, dvojitá ochrana ${s.full}/5`,
+    g: [G("Dosiahni <b>dvojitú ochranu</b> proti všetkým 5 útokom.", s => s.full === 5, "všetkých 6 vrstiev"),
+        G("S <b>najviac 3</b> ochranami dosiahni dvojitú ochranu aspoň proti <b>2</b> útokom.", s => s.n <= 3 && s.full >= 2, "aktualizácie, záloha a antivírus (zero-day aj ransomvér)"),
+        Q("Prečo kombinovať viac vrstiev?", ["Keď jedna zlyhá, zachytí útok ďalšia", "Je to lacnejšie", "Počítač je rýchlejší", "Netreba"], "obrana do hĺbky")],
+    memo: ["Bezpečnosť = <b>vrstvy</b>: technika (firewall, AV, aktualizácie, 2FA, záloha) + <b>človek</b>."], vedel: "Model sa volá švajčiarsky syr: každý plátok má diery, ale cez viac plátkov neprejde nič." });
+
+  add("a_wifi", { name: "Verejná Wi-Fi", ic: "📶",
+    intro: "Si v kaviarni na otvorenej Wi-Fi bez hesla. Nastav, čo robíš a ako sa chrániš, a sleduj, čo môže vidieť útočník v tej istej sieti.",
+    c: [{ k: "w", t: "one", l: "Sieť:", o: [["kavia", "„Kaviaren_Free“ (bez hesla)"], ["falosna", "„Kaviaren_Free_5G“ (neznáma)"], ["mobil", "mobilné dáta"]] }, { k: "c", t: "one", l: "Robím:", o: [["banka", "prihlasujem sa do banky"], ["video", "pozerám video"]] }, { k: "p", t: "multi", l: "Ochrana:", o: [["https", "len stránky s 🔒 https"], ["vpn", "VPN"], ["zdiel", "vypnuté zdieľanie súborov"]] }],
+    f(s) { let r = s.w === "mobil" ? 5 : s.w === "falosna" ? 80 : 50; if (s.c === "banka") r += 20; if (has(s.p, "https")) r -= 25; if (has(s.p, "vpn")) r -= 30; if (has(s.p, "zdiel")) r -= 10; r = pct(r);
+      return { html: meter("Riziko", r, 1), v: { r, w: s.w, c: s.c } }; },
+    d: s => `${s.w}, ${s.c}, riziko ${s.r} %`,
+    g: [G("Prihlás sa do banky na <b>kaviarenskej</b> Wi-Fi s rizikom <b>do 10 %</b>.", s => s.w === "kavia" && s.c === "banka" && s.r <= 10, "https + VPN + vypnuté zdieľanie"),
+        Q("Prečo je nebezpečná sieť „Kaviaren_Free_5G“?", ["Útočník môže vytvoriť falošnú sieť s podobným menom", "Je pomalá", "5G je škodlivé", "Nie je"], "falošný prístupový bod"),
+        Q("Čo robí <b>VPN</b>?", ["Šifruje celé spojenie, takže ho v sieti nikto neprečíta", "Zrýchli Wi-Fi", "Je antivírus", "Vypne internet"], "šifrovaný tunel")],
+    memo: ["Na verejnej Wi-Fi: len <b>https</b>, ideálne <b>VPN</b>, citlivé veci radšej cez <b>mobilné dáta</b>."], vedel: "Útok, keď útočník odpočúva komunikáciu medzi tebou a stránkou, sa volá man-in-the-middle." });
+
+  /* 9.3 Licencie, open source */
+  add("a_opensrc", { name: "Smiem použiť open-source kód?", ic: "🧩",
+    intro: "Programuješ aplikáciu a chceš použiť knižnicu z internetu. Nastav licenciu knižnice a čo urobíš so svojím programom.",
+    c: [{ k: "l", t: "one", l: "Licencia knižnice:", o: [["mit", "MIT"], ["gpl", "GPL"], ["none", "žiadna licencia uvedená"]] }, { k: "app", t: "one", l: "Moja aplikácia:", o: [["closed", "predávam ju, kód nezverejním"], ["open", "zverejním aj svoj kód"]] }, { k: "uv", t: "one", l: "Uvediem licenciu a autora:", o: [["ano", "áno"], ["nie", "nie"]] }],
+    f(s) { let ok, w; if (s.l === "none") { ok = false; w = "Bez licencie platí plné autorské právo – použiť nesmieš."; } else if (s.uv === "nie") { ok = false; w = "Aj MIT aj GPL vyžadujú zachovať informáciu o licencii a autorovi."; } else if (s.l === "gpl" && s.app === "closed") { ok = false; w = "GPL vyžaduje, aby aj tvoj program bol pod GPL so zverejneným kódom."; } else { ok = true; w = "Licencia to dovoľuje."; }
+      return { out: [ok ? "ok" : "bad", (ok ? "✅ " : "⛔ ") + w], v: { ok, l: s.l, app: s.app } }; },
+    d: s => `${s.l}, ${s.app} → ${s.ok ? "smie" : "nesmie"}`,
+    g: [G("Použi knižnicu v <b>predávanej</b> aplikácii so zatvoreným kódom legálne.", s => s.ok && s.app === "closed", "MIT + uviesť licenciu"),
+        G("Ukáž, prečo <b>GPL</b> nejde do zatvorenej aplikácie.", s => s.l === "gpl" && s.app === "closed" && !s.ok, "GPL + zatvorený kód"),
+        Q("Čo znamená <b>open source</b>?", ["Zdrojový kód je verejný a licencia dovoľuje ho používať a upravovať", "Program je vždy zadarmo bez pravidiel", "Program je pirátsky", "Program nemá autora"], "otvorený kód s licenciou")],
+    memo: ["<b>MIT</b> – voľná, stačí uviesť licenciu; <b>GPL</b> – odvodené dielo musí byť tiež GPL."], vedel: "Linux je pod licenciou GPL, React pod MIT." });
+
+  add("a_cenasw", { name: "Koľko stojí softvér pre triedu", ic: "💰",
+    intro: "Trieda má <b>20 počítačov</b>. Porovnaj cenu softvéru na <b>4 roky</b>.",
+    c: [{ k: "t", t: "one", l: "Model:", o: [["predpl", "predplatné 7 €/PC mesačne"], ["jedno", "jednorazová licencia 250 €/PC"], ["edu", "školská licencia 1 €/PC mesačne"], ["open", "open source alternatíva (0 €)"]] }, { k: "r", t: "num", l: "Roky:", min: 1, max: 6, def: 4, u: "" }],
+    f(s) { const c = { predpl: 7 * 12 * s.r, jedno: 250, edu: 12 * s.r, open: 0 }[s.t] * 20; return { reads: [["cena spolu", nf(c) + " €", 1]], v: { c, t: s.t, r: s.r } }; },
+    d: s => `${s.t} na ${s.r} r. → ${nf(s.c)} €`,
+    g: [G("Nájdi, kedy je <b>jednorazová</b> licencia lacnejšia ako bežné predplatné – nastav <b>3 roky</b> a predplatné.", s => s.t === "predpl" && s.r === 3, "predplatné 3 roky = 5 040 € > 5 000 € jednorazovo"),
+        Q("Aká je nevýhoda jednorazovej licencie?", ["Po čase nedostane nové verzie a skončí jej podpora", "Je drahšia každý mesiac", "Nedá sa nainštalovať", "Žiadna"], "zastaranie"),
+        Q("Čo je <b>pirátstvo</b>?", ["Používanie alebo šírenie softvéru bez platnej licencie", "Open source", "Predplatné", "Školská licencia"], "nelegálne kópie")],
+    memo: ["Modely: <b>predplatné</b>, <b>jednorazová</b> licencia, <b>školská</b>, <b>open source</b>."], vedel: "Školy na Slovensku majú vďaka licencii ministerstva Microsoft 365 pre žiakov zdarma." });
+
+  const css = `.sx-timeline{display:flex;height:40px;border-radius:8px;overflow:hidden;background:#E3E8F0;margin:6px 0}.sx-timeline span{display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;background:#2F5BEA;border-right:2px solid #fff;overflow:hidden;white-space:nowrap}.sx-timeline span:nth-child(2n){background:#6A3FD0}`;
+  const st = document.createElement("style"); st.textContent = css; (document.head || document.documentElement).appendChild(st);
+})();
+/* ===== SIMULÁTORY – 2. ROČNÍK ===== */
+(function () {
+  "use strict";
+  const { mk, meter, cards, has } = SIMDU.P, { esc, nf } = SIMDU.H, G = SIMDU.G, Q = SIMDU.Q;
+  const add = (k, s) => { SIMDU.SIMS[k] = mk(s); };
+  const pct = x => Math.max(0, Math.min(100, Math.round(x)));
+
+  /* 1.3 Základná doska, BIOS/UEFI */
+  add("b_uefi", { name: "Nastavenia UEFI", ic: "🧾",
+    intro: "Chceš spustiť počítač z <b>USB kľúča s Linuxom</b>. V UEFI (BIOS-e) nastav poradie zavádzania a ďalšie voľby a sleduj, čo sa stane po reštarte.",
+    c: [{ k: "boot", t: "one", l: "1. zavádzacie zariadenie:", o: [["ssd", "SSD s Windows"], ["usb", "USB kľúč"], ["net", "sieť (PXE)"]] }, { k: "sb", t: "one", l: "Secure Boot:", o: [["zap", "zapnutý"], ["vyp", "vypnutý"]] }, { k: "usb", t: "one", l: "USB kľúč s Linuxom:", o: [["podp", "podpísaný (Ubuntu)"], ["nepodp", "nepodpísaný (domáca zostava)"]] }, { k: "pw", t: "one", l: "Heslo do UEFI:", o: [["nie", "nie"], ["ano", "áno"]] }],
+    f(s) { let r; if (s.boot === "ssd") r = ["warn", "Spustil sa Windows – USB sa ani neskúsilo."]; else if (s.boot === "net") r = ["warn", "Počítač hľadá systém v sieti a nenašiel ho."]; else if (s.sb === "zap" && s.usb === "nepodp") r = ["bad", "⛔ Secure Boot zablokoval nepodpísaný zavádzač."]; else r = ["ok", "🐧 Spustil sa Linux z USB."];
+      return { out: r, reads: [["zmeniť UEFI môže", s.pw === "ano" ? "len ten, kto pozná heslo" : "ktokoľvek pri počítači"]], v: { ok: r[0] === "ok", sb: s.sb, pw: s.pw } }; },
+    d: s => `${s.ok ? "Linux z USB beží" : "nespustilo sa z USB"}, Secure Boot ${s.sb}`,
+    g: [G("Spusti <b>Ubuntu</b> z USB a nechaj <b>Secure Boot zapnutý</b>.", s => s.ok && s.sb === "zap", "USB prvé, Secure Boot zapnutý, podpísaný Ubuntu"),
+        G("Ochráň školský počítač tak, aby žiaci nemohli zmeniť nastavenia UEFI.", s => s.pw === "ano", "heslo do UEFI"),
+        Q("Čo robí <b>Secure Boot</b>?", ["Dovolí spustiť len zavádzače s dôveryhodným podpisom", "Zrýchli štart", "Šifruje disk", "Zapne antivírus"], "ochrana pred bootkitmi")],
+    memo: ["<b>UEFI</b> (nástupca BIOS-u): poradie zavádzania, <b>Secure Boot</b>, heslo."], vedel: "Do UEFI sa dostaneš pri štarte klávesom F2, Del alebo F10 – podľa výrobcu." });
+
+  add("b_kompat", { name: "Pasujú súčiastky k doske?", ic: "🧩",
+    intro: "Skladáš počítač. Doska má <b>pätica AM5</b> a sloty pre <b>DDR5</b>. Vyber súčiastky a sleduj kompatibilitu.",
+    c: [{ k: "cpu", t: "one", l: "Procesor:", o: [["am5", "AMD Ryzen 7 (AM5)"], ["lga", "Intel Core i5 (LGA1700)"]] }, { k: "ram", t: "one", l: "RAM:", o: [["ddr5", "DDR5 2 × 16 GB"], ["ddr4", "DDR4 2 × 16 GB"]] }, { k: "zdroj", t: "one", l: "Zdroj:", o: [["300", "300 W"], ["750", "750 W"]] }, { k: "gpu", t: "one", l: "Grafika:", o: [["rtx", "výkonná karta (300 W)"], ["int", "bez grafiky – integrovaná"]] }],
+    f(s) { const E = []; if (s.cpu !== "am5") E.push("Procesor nepasuje do pätice AM5."); if (s.ram !== "ddr5") E.push("DDR4 sa do slotu DDR5 nedá zasunúť (iný výrez)."); const need = 120 + (s.gpu === "rtx" ? 300 : 0) + 80; if (+s.zdroj < need) E.push(`Zdroj nestačí – treba aspoň ${need} W.`);
+      return { html: cards([{ e: s.cpu === "am5" ? "✅" : "❌", t: "procesor" }, { e: s.ram === "ddr5" ? "✅" : "❌", t: "RAM" }, { e: +s.zdroj >= need ? "✅" : "❌", t: "zdroj", s: "spotreba ~" + need + " W" }]), out: E.length ? ["bad", E.join(" ")] : ["ok", "✅ Všetko je kompatibilné."], v: { ok: !E.length, gpu: s.gpu, z: s.zdroj } }; },
+    d: s => s.ok ? `kompatibilné (${s.gpu}, ${s.z} W)` : "nekompatibilné",
+    g: [G("Zostav kompatibilný počítač s <b>výkonnou grafickou kartou</b>.", s => s.ok && s.gpu === "rtx", "AM5, DDR5, 750 W"),
+        G("Zostav kompatibilný kancelársky počítač s <b>najslabším</b> zdrojom.", s => s.ok && s.z === "300", "AM5, DDR5, integrovaná grafika, 300 W"),
+        Q("Čo je <b>pätica</b> (socket)?", ["Miesto na doske, kam sa vkladá procesor", "Slot na RAM", "Konektor zdroja", "Port USB"], "lôžko procesora")],
+    memo: ["Kompatibilita: <b>pätica</b> procesora, typ <b>RAM</b> (DDR4/DDR5), výkon <b>zdroja</b>."], vedel: "Pätica AM4 od AMD vydržala na trhu rekordných 6 rokov." });
+
+  /* 1.4 Pamäte a procesor */
+  const MEM = [["reg", "registre", .3, "0,001 kB"], ["l1", "cache L1", 1, "64 kB"], ["l3", "cache L3", 10, "32 MB"], ["ram", "RAM", 100, "16 GB"], ["ssd", "SSD", 100000, "1 TB"], ["hdd", "HDD", 10000000, "4 TB"]];
+  add("b_hierarchia", { name: "Hierarchia pamätí", ic: "🏔️",
+    intro: "Čím je pamäť <b>bližšie k procesoru</b>, tým je rýchlejšia, ale menšia a drahšia. Vyber, kde procesor našiel údaje, a sleduj čas prístupu prepočítaný na „ľudský“ čas (1 ns = 1 s).",
+    c: [{ k: "m", t: "one", l: "Údaj sa našiel v:", o: MEM.map(x => [x[0], x[1]]) }],
+    f(s) { const m = MEM.find(x => x[0] === s.m), ns = m[2]; const hum = ns < 60 ? nf(ns, ns < 1 ? 1 : 0) + " s" : ns < 3600 ? nf(ns / 60) + " min" : ns < 86400 ? nf(ns / 3600) + " h" : ns < 31536000 ? nf(ns / 86400) + " dní" : nf(ns / 31536000, 1) + " roka";
+      return { html: `<div class="sx-pyr">${MEM.map(x => `<div class="${x[0] === s.m ? "on" : ""}" style="width:${30 + MEM.indexOf(x) * 13}%">${x[1]} · ${x[3]}</div>`).join("")}</div>`, reads: [["prístup", nf(ns, ns < 1 ? 1 : 0) + " ns", 1], ["„ľudsky“", hum]], v: { m: s.m } }; },
+    d: s => s.m,
+    g: [G("Nájdi pamäť, ktorá by v „ľudskom“ čase trvala <b>asi 1 minútu a 40 sekúnd</b>.", s => s.m === "ram", "RAM – 100 ns"),
+        G("Nájdi pamäť, pri ktorej by sa na údaj čakalo <b>vyše 3 mesiacov</b>.", s => s.m === "hdd", "HDD – 10 ms"),
+        Q("Na čo je <b>cache</b>?", ["Uchováva často používané údaje blízko procesora", "Zálohuje disk", "Je to druh RAM disku na fotky", "Chladí procesor"], "rýchla vyrovnávacia pamäť")],
+    memo: ["Hierarchia: <b>registre → cache → RAM → SSD → HDD</b> (rýchlejšie a menšie hore)."], vedel: "Kým HDD nájde jeden údaj, procesor stihne desiatky miliónov operácií." });
+
+  add("b_hrdlo", { name: "Úzke hrdlo počítača", ic: "🍾",
+    intro: "Výkon určuje <b>najslabší článok</b>. Nastav procesor, grafiku a RAM a hru. Sleduj, čo brzdí FPS.",
+    c: [{ k: "cpu", t: "one", l: "Procesor:", o: [["1", "slabý"], ["2", "stredný"], ["3", "silný"]] }, { k: "gpu", t: "one", l: "Grafika:", o: [["1", "slabá"], ["2", "stredná"], ["3", "silná"]] }, { k: "ram", t: "one", l: "RAM:", o: [["8", "8 GB"], ["16", "16 GB"], ["32", "32 GB"]] }],
+    f(s) { const c = { 1: 60, 2: 120, 3: 200 }[s.cpu], g = { 1: 45, 2: 110, 3: 240 }[s.gpu], r = { 8: 70, 16: 220, 32: 230 }[s.ram]; const fps = Math.min(c, g, r), lim = fps === c ? "procesor" : fps === g ? "grafika" : "RAM";
+      return { html: meter("procesor", c / 2.4) + meter("grafika", g / 2.4) + meter("RAM", r / 2.4), reads: [["FPS", fps, 1], ["brzdí", lim]], v: { fps, lim, sc: +s.cpu + +s.gpu + (s.ram === "32" ? 3 : s.ram === "16" ? 2 : 1) } }; },
+    d: s => `${s.fps} FPS, brzdí ${s.lim}`,
+    g: [G("Dosiahni <b>aspoň 200 FPS</b>.", s => s.fps >= 200, "silný procesor, silná grafika, 16 alebo 32 GB"),
+        G("Silná grafika, 16 GB RAM, ale FPS brzdí <b>procesor</b> – ukáž to.", s => s.lim === "procesor" && s.fps <= 120, "slabý alebo stredný procesor"),
+        Q("Čo je <b>úzke hrdlo</b>?", ["Súčiastka, ktorá obmedzuje výkon celého počítača", "Kábel", "Chladič", "Zdroj"], "najslabší článok")],
+    memo: ["Výkon určuje <b>úzke hrdlo</b> – najslabšia súčiastka pre danú úlohu."], vedel: "Pri hrách v 4K je úzkym hrdlom takmer vždy grafika, pri nízkom rozlíšení procesor." });
+
+  /* 1.5 Disk, karty */
+  add("b_fragment", { name: "Fragmentácia disku", ic: "🧱",
+    intro: "Na HDD sa súbor môže rozdeliť na kúsky rozhádzané po platni – <b>fragmentácia</b>. Hlavička musí skákať a čítanie je pomalé. Vyber disk a akciu.",
+    c: [{ k: "d", t: "one", l: "Disk:", o: [["hdd", "HDD"], ["ssd", "SSD"]] }, { k: "fr", t: "num", l: "Kúskov súboru:", min: 1, max: 20, def: 12, u: "" }, { k: "a", t: "one", l: "Akcia:", o: [["nic", "nič"], ["defrag", "defragmentácia"], ["trim", "optimalizácia TRIM"]] }],
+    f(s) { let fr = s.fr; if (s.d === "hdd" && s.a === "defrag") fr = 1; const t = s.d === "hdd" ? 80 + fr * 12 : 8; const wear = s.d === "ssd" && s.a === "defrag";
+      return { html: `<div class="sx-lab-grid">${[...Array(24).keys()].map(i => `<span style="font-size:18px">${i % Math.max(1, Math.floor(24 / fr)) === 0 && i / Math.max(1, Math.floor(24 / fr)) < fr ? "🟦" : "⬜"}</span>`).join("")}</div>`, reads: [["čítanie súboru", t + " ms", 1]], out: wear ? ["bad", "⚠️ SSD sa defragmentovať nemá – zbytočne sa opotrebúva."] : s.d === "ssd" && s.a === "trim" ? ["ok", "✅ TRIM je pre SSD správna údržba."] : null, v: { t, wear, d: s.d, a: s.a } }; },
+    d: s => `${s.d}, ${s.a} → ${s.t} ms`,
+    g: [G("Zrýchli čítanie rozkúskovaného súboru na <b>HDD</b> na minimum.", s => s.d === "hdd" && s.a === "defrag", "defragmentácia"),
+        G("Nastav správnu údržbu pre <b>SSD</b>.", s => s.d === "ssd" && s.a === "trim", "TRIM, nie defragmentácia"),
+        Q("Prečo fragmentácia nevadí SSD?", ["Nemá pohyblivú hlavičku – každé miesto číta rovnako rýchlo", "SSD sa nefragmentuje", "SSD je väčšie", "Vadí"], "náhodný prístup")],
+    memo: ["<b>HDD</b>: defragmentácia pomáha. <b>SSD</b>: nedefragmentovať, stačí TRIM."], vedel: "Windows to robí sám: Optimalizovať jednotky pozná, či je disk HDD alebo SSD." });
+
+  add("b_karta", { name: "Pamäťová karta do kamery", ic: "💳",
+    intro: "Akčná kamera nahráva <b>4K video rýchlosťou 100 Mbit/s</b>. Vyber kartu podľa <b>triedy rýchlosti</b> a kapacity.",
+    c: [{ k: "tr", t: "one", l: "Trieda:", o: [["c10", "Class 10 (10 MB/s)"], ["u3", "U3 / V30 (30 MB/s)"], ["v60", "V60 (60 MB/s)"]] }, { k: "kap", t: "one", l: "Kapacita:", o: [["32", "32 GB"], ["128", "128 GB"]] }],
+    f(s) { const need = 100 / 8, sp = { c10: 10, u3: 30, v60: 60 }[s.tr], ok = sp >= need, min = Math.round(+s.kap * 1024 * 8 / 100 / 60);
+      return { reads: [["potrebná rýchlosť", nf(need, 1) + " MB/s"], ["záznam sa zmestí", min + " min", 1]], out: ok ? ["ok", "✅ Kamera nahráva bez výpadkov."] : ["bad", "❌ Karta je pomalá – nahrávanie sa zastaví."], v: { ok, min, tr: s.tr } }; },
+    d: s => `${s.tr}, ${s.min} min → ${s.ok ? "OK" : "pomalá"}`,
+    g: [G("Vyber <b>najlacnejšiu dostatočne rýchlu</b> kartu na aspoň <b>2 hodiny</b> záznamu.", s => s.ok && s.tr === "u3" && s.min >= 120, "U3/V30, 128 GB"),
+        Q("Čo znamená <b>V30</b>?", ["Zaručená rýchlosť zápisu videa aspoň 30 MB/s", "Kapacita 30 GB", "30 rokov záruky", "Verzia 30"], "minimálny zápis"),
+        Q("Koľko MB/s je 100 Mbit/s?", ["12,5", "100", "800", "1"], "÷ 8")],
+    memo: ["Pri kartách sleduj <b>triedu rýchlosti</b> (U3, V30) aj kapacitu."], vedel: "Mbit/s (megabity) a MB/s (megabajty) sa líšia 8-krát." });
+
+  /* 1.6 Periférie */
+  add("b_monitor", { name: "Výber monitora", ic: "🖥️",
+    intro: "Nastav parametre monitora a vyber, pre koho je. Sleduj, ako dobre mu vyhovuje.",
+    c: [{ k: "kto", t: "one", l: "Pre:", o: [["hrac", "🎮 hráča"], ["graf", "🎨 grafika"], ["kanc", "📊 kanceláriu"]] }, { k: "hz", t: "one", l: "Obnovovacia frekvencia:", o: [["60", "60 Hz"], ["144", "144 Hz"]] }, { k: "p", t: "one", l: "Panel:", o: [["tn", "TN (rýchly, horšie farby)"], ["ips", "IPS (verné farby)"]] }, { k: "r", t: "one", l: "Rozlíšenie:", o: [["fhd", "Full HD"], ["4k", "4K"]] }],
+    f(s) { const W = { hrac: { hz: "144", p: "tn", r: "fhd" }, graf: { hz: "60", p: "ips", r: "4k" }, kanc: { hz: "60", p: "ips", r: "fhd" } }[s.kto]; let p = 0; ["hz", "p", "r"].forEach(k => { if (s[k] === W[k]) p += 33; }); if (s.kto === "hrac" && s.p === "ips") p += 25; p = pct(p + 1);
+      const cena = 120 + (s.hz === "144" ? 60 : 0) + (s.p === "ips" ? 40 : 0) + (s.r === "4k" ? 200 : 0);
+      return { html: meter("Vhodnosť", p), reads: [["cena", cena + " €"]], v: { p, cena, kto: s.kto } }; },
+    d: s => `${s.kto}: vhodnosť ${s.p} %, ${s.cena} €`,
+    g: [G("Vyber monitor pre <b>grafika</b> so 100 % vhodnosťou.", s => s.kto === "graf" && s.p === 100, "60 Hz, IPS, 4K"),
+        G("Vyber monitor do <b>kancelárie</b> so 100 % vhodnosťou a najnižšou cenou.", s => s.kto === "kanc" && s.p === 100 && s.cena === 160, "60 Hz, IPS, Full HD"),
+        Q("Čo znamená <b>144 Hz</b>?", ["Monitor zobrazí až 144 snímok za sekundu", "144 farieb", "uhlopriečka 144 cm", "spotreba 144 W"], "obnovovacia frekvencia")],
+    memo: ["Monitor: <b>rozlíšenie</b>, <b>obnovovacia frekvencia</b> (Hz), typ <b>panela</b>."], vedel: "Ľudské oko vníma rozdiel medzi 60 a 144 Hz najmä pri rýchlom pohybe v hrách." });
+
+  add("b_kabel", { name: "Ktorý kábel?", ic: "🔌",
+    intro: "Pripájaš notebook. Vyber kábel a sleduj, či zvládne požadované rozlíšenie a funkcie.",
+    c: [{ k: "u", t: "one", l: "Potrebujem:", o: [["4k60", "monitor 4K 60 Hz"], ["4k144", "herný monitor 4K 144 Hz"], ["dock", "jedným káblom monitor + nabíjanie + USB"]] }, { k: "k", t: "one", l: "Kábel:", o: [["hdmi14", "HDMI 1.4"], ["hdmi21", "HDMI 2.1"], ["dp14", "DisplayPort 1.4"], ["usbc", "USB-C / Thunderbolt"]] }],
+    f(s) { const T = { hdmi14: { "4k60": 0, "4k144": 0, dock: 0 }, hdmi21: { "4k60": 1, "4k144": 1, dock: 0 }, dp14: { "4k60": 1, "4k144": 1, dock: 0 }, usbc: { "4k60": 1, "4k144": 0, dock: 1 } }; const ok = !!T[s.k][s.u];
+      return { out: [ok ? "ok" : "bad", ok ? "✅ Funguje." : "❌ Kábel to nezvládne (max. 4K 30 Hz pri HDMI 1.4, USB-C bez Thunderbolt 4 nezvládne 4K 144 Hz)."], v: { ok, u: s.u, k: s.k } }; },
+    d: s => `${s.u} cez ${s.k} → ${s.ok ? "funguje" : "nie"}`,
+    g: [G("Pripoj monitor, nabíjanie aj USB <b>jedným káblom</b>.", s => s.u === "dock" && s.ok, "USB-C / Thunderbolt"),
+        G("Pripoj <b>herný 4K 144 Hz</b> monitor.", s => s.u === "4k144" && s.ok, "HDMI 2.1 alebo DisplayPort 1.4"),
+        Q("Čo prenáša <b>HDMI</b>?", ["obraz aj zvuk", "len obraz", "len zvuk", "len internet"], "audio + video")],
+    memo: ["<b>HDMI 2.1</b>, <b>DisplayPort</b> – vysoké rozlíšenie a Hz; <b>USB-C/Thunderbolt</b> – všetko jedným káblom."], vedel: "Ten istý konektor USB-C môže mať úplne iné schopnosti podľa toho, čo podporuje kábel aj zariadenie." });
+
+  /* 2.1 Súbor, typy, ZIP */
+  add("b_pripony", { name: "Skryté prípony", ic: "🕵️",
+    intro: "Windows predvolene <b>skrýva známe prípony</b>. Zapni ich zobrazenie a odhaľ podvodnú prílohu.",
+    c: [{ k: "zob", t: "one", l: "Prípony názvov súborov:", o: [["skryt", "skryté"], ["zobraz", "zobrazené"]] }, { k: "otv", t: "one", l: "Otvorím:", o: [["", "nič"], ["fakt", "faktura.pdf"], ["foto", "foto.jpg"]] }],
+    f(s) { const F = [["faktura.pdf.exe", "faktura.pdf", "⚙️"], ["foto.jpg", "foto", "🖼️"], ["ulohy.docx", "ulohy", "📝"]]; const show = s.zob === "zobraz";
+      return { html: `<div class="sx-tab-mini">${F.map(f => `<div>${f[2]} ${show ? f[0] : f[1]}</div>`).join("")}</div>`, out: s.otv === "fakt" ? ["bad", "💥 Spustil sa program – nebol to PDF."] : null, v: { show, otv: s.otv } }; },
+    d: s => `prípony ${s.show ? "zobrazené" : "skryté"}${s.otv ? ", otvoril som " + s.otv : ""}`,
+    g: [G("Zapni zobrazenie prípon a <b>neotvoruj</b> podvodnú prílohu.", s => s.show && s.otv !== "fakt", "Zobraziť → Prípony názvov súborov"),
+        Q("Aká je skutočná prípona súboru <b>faktura.pdf.exe</b>?", [".exe", ".pdf", ".pdf.exe", "žiadna"], "posledná prípona"),
+        Q("Ktoré prípony sú nebezpečné v prílohách?", [".exe, .bat, .js, .scr", ".jpg, .png", ".txt", ".mp3"], "spustiteľné")],
+    memo: ["Zapni <b>zobrazovanie prípon</b>. Pozor na <b>dvojité prípony</b> a .exe v prílohách."], vedel: "Ikona súboru sa dá ľubovoľne zmeniť – program sa môže tváriť ako dokument." });
+
+  const ZF = [["txt", "📝 texty (20 MB)", 20, .3], ["jpg", "🖼️ fotky JPG (200 MB)", 200, .98], ["bmp", "🖼️ obrázky BMP (100 MB)", 100, .2], ["mp4", "🎬 videá MP4 (500 MB)", 500, .99]];
+  add("b_zip", { name: "Balíme do ZIP", ic: "🗜️",
+    intro: "Vyber súbory do archívu ZIP a sleduj, ako sa zmenší. Niektoré typy sú už skomprimované a ZIP ich takmer nezmenší.",
+    c: [{ k: "f", t: "multi", l: "Do archívu:", o: ZF.map(x => [x[0], x[1]]) }, { k: "h", t: "one", l: "Heslo na archív:", o: [["nie", "nie"], ["ano", "áno (AES-256)"]] }],
+    f(s) { const o = s.f.reduce((a, k) => a + ZF.find(x => x[0] === k)[2], 0), z = s.f.reduce((a, k) => { const f = ZF.find(x => x[0] === k); return a + f[2] * f[3]; }, 0);
+      return { reads: [["pôvodne", nf(o) + " MB"], ["ZIP", nf(z) + " MB", 1], ["ušetrené", o ? Math.round((1 - z / o) * 100) + " %" : "—"]], v: { o, z, save: o ? Math.round((1 - z / o) * 100) : 0, h: s.h, f: s.f.slice() } }; },
+    d: s => `${nf(s.o)} → ${nf(s.z)} MB (−${s.save} %)`,
+    g: [G("Vyber súbory, ktoré ZIP zmenší <b>aspoň o 70 %</b>.", s => s.o > 0 && s.save >= 70, "texty a BMP"),
+        G("Zabaľ <b>fotky aj videá</b> a pozri, že ZIP takmer nepomôže.", s => has(s.f, "jpg") && has(s.f, "mp4") && s.save <= 2, "JPG + MP4 – sú už skomprimované"),
+        Q("Na čo ešte je ZIP okrem zmenšenia?", ["Spojí veľa súborov do jedného a môže ich zaheslovať", "Zrýchli počítač", "Opraví poškodené súbory", "Na nič"], "balenie + heslo")],
+    memo: ["ZIP zmenší najmä <b>texty</b> a nekomprimované obrázky; <b>JPG, MP4</b> takmer nie."], vedel: "Formát ZIP vymyslel Phil Katz v roku 1989." });
+
+  /* 2.2 OS – vlastnosti */
+  add("b_planovac", { name: "Plánovač procesov", ic: "⏳",
+    intro: "OS strieda procesy na procesore po krátkych <b>časových kvantách</b> – vyzerá to, že bežia naraz (<b>multitasking</b>). Nastav priority a sleduj, ako reaguje hra a hudba.",
+    c: [{ k: "q", t: "one", l: "Časové kvantum:", o: [["2", "2 ms"], ["20", "20 ms"], ["500", "500 ms"]] }, { k: "ph", t: "one", l: "Priorita hry:", o: [["n", "normálna"], ["v", "vysoká"]] }, { k: "av", t: "one", l: "Antivírusová kontrola:", o: [["n", "normálna priorita"], ["l", "nízka priorita"]] }],
+    f(s) { const lag = +s.q * (s.ph === "v" ? .5 : 1) * (s.av === "l" ? .6 : 1) * 3; const music = +s.q <= 20;
+      return { html: meter("Plynulosť hry", 100 - lag / 3) + meter("Hudba bez sekania", music ? 100 : 20), reads: [["odozva", Math.round(lag) + " ms", 1, lag > 100]], v: { lag: Math.round(lag), music } }; },
+    d: s => `odozva ${s.lag} ms${s.music ? ", hudba OK" : ", hudba sa seká"}`,
+    g: [G("Nastav systém tak, aby odozva hry bola <b>pod 10 ms</b> a hudba nesekala.", s => s.lag < 10 && s.music, "kvantum 2 ms, hra vysoká, antivírus nízka"),
+        G("Ukáž, čo spraví <b>príliš dlhé</b> časové kvantum.", s => !s.music, "500 ms"),
+        Q("Čo je <b>multitasking</b>?", ["OS rýchlo strieda procesy, takže zdanlivo bežia naraz", "Viac procesorov v počítači", "Viac používateľov", "Viac monitorov"], "striedanie procesov")],
+    memo: ["OS <b>plánuje procesy</b> – strieda ich po kvantách podľa <b>priority</b>."], vedel: "Prioritu procesu zmeníš v Správcovi úloh → Podrobnosti → pravý klik." });
+
+  add("b_fs", { name: "Súborový systém USB kľúča", ic: "💾",
+    intro: "Formátuješ USB kľúč. Chceš naň dať <b>film s veľkosťou 6 GB</b> a pustiť ho na televízore aj na Macu. Vyber súborový systém.",
+    c: [{ k: "fs", t: "one", l: "Súborový systém:", o: [["fat32", "FAT32"], ["ntfs", "NTFS"], ["exfat", "exFAT"]] }],
+    f(s) { const T = { fat32: [false, true, true], ntfs: [true, false, "len čítanie"], exfat: [true, true, true] }[s.fs];
+      return { html: cards([{ e: T[0] ? "✅" : "❌", t: "súbor 6 GB", s: s.fs === "fat32" ? "max 4 GB na súbor" : "" }, { e: T[1] ? "✅" : "❌", t: "televízor" }, { e: T[2] === true ? "✅" : "⚠️", t: "Mac", s: T[2] === true ? "" : "len čítanie" }]), v: { ok: T[0] && T[1] && T[2] === true, fs: s.fs } }; },
+    d: s => `${s.fs} → ${s.ok ? "všetko funguje" : "niečo nefunguje"}`,
+    g: [G("Vyber súborový systém, s ktorým funguje <b>všetko</b>.", s => s.ok, "exFAT"),
+        G("Ukáž obmedzenie <b>FAT32</b>.", s => s.fs === "fat32", "FAT32 – súbor nad 4 GB sa nezmestí"),
+        Q("Aký súborový systém používa Windows na systémovom disku?", ["NTFS", "FAT32", "ext4", "APFS"], "NTFS")],
+    memo: ["<b>FAT32</b> max 4 GB na súbor, <b>NTFS</b> Windows, <b>exFAT</b> – USB pre všetky zariadenia."], vedel: "Linux používa ext4, macOS APFS." });
+
+  /* 2.3 Windows – prostredie */
+  const SK = [["k1", "prepnúť medzi oknami"], ["k2", "zamknúť počítač"], ["k3", "otvoriť Prieskumník"], ["k4", "snímka časti obrazovky"], ["k5", "zobraziť plochu"]];
+  add("b_skratky", { name: "Klávesové skratky Windows", ic: "⌨️",
+    intro: "Ku každej činnosti priraď klávesovú skratku.",
+    c: [{ k: "m", t: "each", l: "Činnosť → skratka:", i: SK, o: [["alttab", "Alt + Tab"], ["winl", "Win + L"], ["wine", "Win + E"], ["winss", "Win + Shift + S"], ["wind", "Win + D"]] }],
+    f(s) { const A = { k1: "alttab", k2: "winl", k3: "wine", k4: "winss", k5: "wind" }, n = SK.filter(([k]) => s.m[k] === A[k]).length; return { html: meter("Ovládaš skratky", n * 20), v: { n } }; },
+    d: s => `správne ${s.n} z 5`,
+    g: [G("Priraď <b>všetky 5</b> skratiek.", s => s.n === 5, "Alt+Tab, Win+L, Win+E, Win+Shift+S, Win+D"),
+        Q("Prečo zamykať počítač (Win + L), keď odchádzaš?", ["Nikto nemôže pracovať pod tvojím účtom", "Šetrí to energiu", "Uloží to súbory", "Netreba"], "bezpečnosť"),
+        Q("Čo urobí <b>Win + V</b>?", ["Ukáže históriu schránky", "Vloží text", "Vypne počítač", "Otvorí video"], "história schránky")],
+    memo: ["Skratky: <b>Alt+Tab, Win+L, Win+E, Win+Shift+S, Win+D</b>."], vedel: "Ctrl + Shift + Esc otvorí Správcu úloh priamo." });
+
+  add("b_snap", { name: "Prichytenie okien", ic: "🪟",
+    intro: "Funkcia <b>prichytenia (Snap)</b> rozdelí obrazovku medzi okná. Vyber rozloženie a priraď okná.",
+    c: [{ k: "r", t: "one", l: "Rozloženie:", o: [["2", "polovica + polovica"], ["3", "polovica + 2 štvrtiny"], ["4", "4 štvrtiny"]] }, { k: "o", t: "multi", l: "Otvorené okná:", o: [["word", "📝 Word"], ["web", "🌐 prehliadač"], ["kalk", "🧮 kalkulačka"], ["hud", "🎵 hudba"]] }],
+    f(s) { const n = +s.r, ok = s.o.length === n; return { html: `<div class="sx-snap n${n}">${s.o.slice(0, n).map(x => `<div>${{ word: "📝 Word", web: "🌐 prehliadač", kalk: "🧮 kalkulačka", hud: "🎵 hudba" }[x]}</div>`).join("")}</div>`, out: ok ? ["ok", "✅ Okná vyplnili obrazovku."] : ["warn", "Počet okien nesedí s rozložením."], v: { ok, n, o: s.o.slice().sort().join(",") } }; },
+    d: s => `${s.n} okná: ${s.o}`,
+    g: [G("Rozdeľ obrazovku na <b>Word a prehliadač</b> vedľa seba.", s => s.ok && s.n === 2 && s.o === "web,word", "polovica + polovica, Word a prehliadač"),
+        G("Rozdeľ obrazovku na <b>4 štvrtiny</b> so všetkými oknami.", s => s.ok && s.n === 4, "4 štvrtiny"),
+        Q("Ktorá skratka prichytí okno k ľavej polovici?", ["Win + ←", "Alt + ←", "Ctrl + ←", "Shift + ←"], "Win + šípka")],
+    memo: ["<b>Win + šípky</b> prichytia okná, <b>Win + Tab</b> ukáže virtuálne plochy."], vedel: "Ak prejdeš myšou nad tlačidlo maximalizovať, Windows 11 ponúkne rozloženia okien." });
+
+  /* 2.4 Systémové nástroje */
+  const PROC = [["p1", "🌐 prehliadač (40 kariet)", 35, 3.2], ["p2", "🎮 hra (zamrznutá)", 50, 2.5], ["p3", "🛡️ Windows Defender", 3, .2], ["p4", "🎵 Spotify", 2, .3], ["p5", "⚙️ System", 2, .1]];
+  add("b_spravca", { name: "Správca úloh", ic: "📊",
+    intro: "Počítač je pomalý. V <b>Správcovi úloh</b> vidíš, koľko procesora a pamäte berú procesy. Ukonči tie, ktoré treba – ale nie systémové.",
+    c: [{ k: "end", t: "multi", l: "Ukončiť úlohu:", o: PROC.map(x => [x[0], x[1]]) }],
+    f(s) { const run = PROC.filter(x => !has(s.end, x[0])), cpu = run.reduce((a, x) => a + x[2], 0), ram = run.reduce((a, x) => a + x[3], 0) + 1.5; const crash = has(s.end, "p5") || has(s.end, "p3");
+      return { html: `<table class="sx-tab"><thead><tr><th>Proces</th><th>CPU</th><th>RAM</th></tr></thead><tbody>${run.map(x => `<tr><td>${x[1]}</td><td>${x[2]} %</td><td>${nf(x[3], 1)} GB</td></tr>`).join("")}</tbody></table>` + meter("Procesor", cpu, 1), reads: [["RAM", nf(ram, 1) + " / 8 GB"]], out: crash ? ["bad", has(s.end, "p5") ? "💥 Ukončil si systémový proces – Windows spadol." : "⚠️ Vypol si ochranu pred vírusmi."] : cpu < 20 ? ["ok", "🚀 Počítač je zas rýchly."] : null, v: { cpu, crash } }; },
+    d: s => `CPU ${s.cpu} %${s.crash ? ", chyba" : ""}`,
+    g: [G("Zrýchli počítač (CPU pod 20 %) bez ukončenia systémových a ochranných procesov.", s => s.cpu < 20 && !s.crash, "ukončiť zamrznutú hru a prehliadač"),
+        Q("Ako otvoríš Správcu úloh?", ["Ctrl + Shift + Esc", "Ctrl + C", "Alt + F4", "Win + D"], "Ctrl+Shift+Esc"),
+        Q("Kde vypneš programy, ktoré sa spúšťajú pri štarte?", ["Správca úloh → Spúšťacie aplikácie", "Kôš", "Ovládací panel → Myš", "Prieskumník"], "spúšťanie")],
+    memo: ["<b>Správca úloh</b>: procesy, výkon, spúšťacie aplikácie. Systémové procesy neukončuj."], vedel: "Zamrznutý program Windows označí v Správcovi úloh ako „Neodpovedá“." });
+
+  const CLN = [["tmp", "dočasné súbory (6 GB)", 6], ["kos", "kôš (3 GB)", 3], ["upd", "staré aktualizácie (8 GB)", 8], ["stiah", "priečinok Stiahnuté (12 GB, sú tam doklady)", 12], ["foto", "Obrázky (40 GB)", 40]];
+  add("b_cistenie", { name: "Čistenie disku", ic: "🧽",
+    intro: "Na disku chýba miesto. Vyber, čo vyčistíš. Uvoľni miesto, ale nevymaž dôležité súbory.",
+    c: [{ k: "c", t: "multi", l: "Vyčistiť:", o: CLN.map(x => [x[0], x[1]]) }],
+    f(s) { const free = s.c.reduce((a, k) => a + CLN.find(x => x[0] === k)[2], 0), lost = s.c.filter(k => k === "stiah" || k === "foto").length;
+      return { reads: [["uvoľnené", free + " GB", 1], ["stratené dôležité", lost, 0, lost]], v: { free, lost } }; },
+    d: s => `${s.free} GB, stratené dôležité ${s.lost}`,
+    g: [G("Uvoľni <b>čo najviac</b> miesta bez straty dôležitých súborov.", s => s.free === 17 && s.lost === 0, "dočasné, kôš, staré aktualizácie (17 GB)"),
+        Q("Čo sú <b>dočasné súbory</b>?", ["Súbory, ktoré programy potrebovali len chvíľu", "Zálohy", "Dokumenty", "Fotky"], "temp"),
+        Q("Kde zistíš, čo zaberá najviac miesta?", ["Nastavenia → Systém → Úložisko", "v Koši", "v Prieskumníkovi → Rýchly prístup", "nikde"], "Úložisko")],
+    memo: ["Bezpečne zmazateľné: <b>dočasné súbory, kôš, staré aktualizácie</b>."], vedel: "Funkcia Senzor úložiska vo Windows vie dočasné súbory mazať automaticky." });
+
+  /* 2.5 Linux */
+  const FS = { "/": ["home", "etc", "bin"], "/home": ["jana"], "/home/jana": ["Dokumenty", "Obrazky"], "/home/jana/Dokumenty": [], "/home/jana/Obrazky": [], "/etc": [], "/bin": [] };
+  add("b_terminal", { name: "Terminál – navigácia", ic: "🐧",
+    intro: "Ovládaj Linux príkazmi. <b>pwd</b> ukáže, kde si, <b>ls</b> vypíše obsah, <b>cd priečinok</b> vojde dnu, <b>cd ..</b> o úroveň vyššie, <b>mkdir</b> vytvorí priečinok. Začínaš v /home/jana.",
+    c: [{ k: "s", t: "seq", l: "Príkazy:", rep: 1, max: 10, o: [["pwd", "pwd"], ["ls", "ls"], ["cd ..", "cd .."], ["cd Dokumenty", "cd Dokumenty"], ["cd home", "cd home"], ["cd jana", "cd jana"], ["cd /", "cd /"], ["mkdir projekt", "mkdir projekt"]] }],
+    f(s) { let cwd = "/home/jana", out = [], mk = []; const fs = JSON.parse(JSON.stringify(FS));
+      s.s.forEach(c => { if (c === "pwd") out.push(cwd); else if (c === "ls") out.push((fs[cwd] || []).join("  ") || "(prázdne)"); else if (c === "cd ..") cwd = cwd === "/" ? "/" : cwd.split("/").slice(0, -1).join("/") || "/"; else if (c === "cd /") cwd = "/"; else if (c.startsWith("cd ")) { const d = c.slice(3), p = (cwd === "/" ? "" : cwd) + "/" + d; if (fs[p]) cwd = p; else out.push(`bash: cd: ${d}: Adresár neexistuje`); } else if (c === "mkdir projekt") { const p = (cwd === "/" ? "" : cwd) + "/projekt"; if (!fs[p]) { fs[p] = []; fs[cwd].push("projekt"); mk.push(p); } } });
+      return { html: `<div class="sx-code">${s.s.map(c => `jana@ubuntu:${cwd.replace("/home/jana", "~")}$ ${c}`).slice(-1)[0] || "jana@ubuntu:~$"}<br>${out.slice(-3).join("<br>")}</div>`, reads: [["aktuálny adresár", cwd, 1]], v: { cwd, mk: mk.join(",") } }; },
+    d: s => `${s.cwd}${s.mk ? ", vytvorené " + s.mk : ""}`,
+    g: [G("Vytvor priečinok <b>projekt</b> v adresári <b>Dokumenty</b>.", s => s.mk === "/home/jana/Dokumenty/projekt", "cd Dokumenty, mkdir projekt"),
+        G("Dostaň sa do <b>koreňového</b> adresára /.", s => s.cwd === "/", "cd / alebo 2× cd .."),
+        Q("Ako sa v Linuxe volá domovský adresár používateľa jana?", ["/home/jana", "C:\\Users\\jana", "/root", "/jana"], "/home/jana")],
+    memo: ["<b>pwd, ls, cd, cd .., mkdir</b> – základná práca v termináli. Koreň je <b>/</b>."], vedel: "Kláves Tab v termináli doplní názov priečinka za teba." });
+
+  add("b_sudo", { name: "Práva a sudo", ic: "🔑",
+    intro: "Bežný používateľ nesmie meniť systém. Príkazy s <b>sudo</b> sa vykonajú ako správca (root) – po zadaní hesla. Vyber príkaz a sleduj, čo sa stane.",
+    c: [{ k: "c", t: "one", l: "Príkaz:", o: [["apt", "apt install gimp"], ["sapt", "sudo apt install gimp"], ["rmh", "rm subor.txt (vo svojom priečinku)"], ["srm", "sudo rm -rf /"], ["upd", "sudo apt update"]] }],
+    f(s) { const R = { apt: ["bad", "⛔ Nedostatočné oprávnenia – inštalácia potrebuje sudo."], sapt: ["ok", "✅ Po zadaní hesla sa GIMP nainštaloval."], rmh: ["ok", "✅ Vlastný súbor môžeš zmazať aj bez sudo."], srm: ["bad", "☠️ Toto by zmazalo celý systém! Nikdy nespúšťaj príkazy, ktorým nerozumieš."], upd: ["ok", "✅ Zoznam balíkov je aktualizovaný."] }[s.c]; return { html: `<div class="sx-code">jana@ubuntu:~$ ${s.c === "rmh" ? "rm subor.txt" : { apt: "apt install gimp", sapt: "sudo apt install gimp", srm: "sudo rm -rf /", upd: "sudo apt update" }[s.c]}</div>`, out: R, v: { c: s.c, ok: R[0] === "ok" } }; },
+    d: s => `${s.c} → ${s.ok ? "OK" : "nie"}`,
+    g: [G("Nainštaluj program <b>GIMP</b> správne.", s => s.c === "sapt", "sudo apt install gimp"),
+        G("Zmaž súbor, na ktorý <b>netreba</b> sudo.", s => s.c === "rmh", "rm subor.txt vo svojom priečinku"),
+        Q("Prečo nepracovať stále ako <b>root</b>?", ["Jedna chyba alebo vírus môže zničiť celý systém", "Je to pomalšie", "Root nemá internet", "Netreba heslo"], "princíp najmenších práv")],
+    memo: ["<b>sudo</b> = príkaz ako správca. Inštalácia: <b>sudo apt install</b>. Nespúšťaj, čomu nerozumieš."], vedel: "Príkaz sudo rm -rf / sa niekedy objavuje ako „vtip“ na internete – je to sabotáž." });
+
+  /* 2.6 Android a iOS */
+  add("b_povolenia", { name: "Povolenia aplikácie", ic: "📲",
+    intro: "Inštaluješ aplikáciu <b>Baterka</b>. Pýta si povolenia. Povoľ len tie, ktoré naozaj potrebuje.",
+    c: [{ k: "p", t: "multi", l: "Povolím:", o: [["kam", "📷 fotoaparát (blesk)"], ["kont", "👥 kontakty"], ["pol", "📍 poloha"], ["mik", "🎤 mikrofón"], ["sms", "💬 SMS"]] }],
+    f(s) { const ok = s.p.length === 1 && has(s.p, "kam"), extra = s.p.filter(x => x !== "kam").length; return { html: meter("Riziko pre súkromie", extra * 25, 1), out: ok ? ["ok", "✅ Baterka svieti a nič navyše nevie."] : !has(s.p, "kam") ? ["warn", "Bez fotoaparátu blesk nezasvieti."] : ["bad", "⚠️ Aplikácia má prístup k údajom, ktoré na svietenie netreba."], v: { ok, extra } }; },
+    d: s => s.ok ? "len potrebné" : `navyše ${s.extra}`,
+    g: [G("Povoľ <b>len</b> to, čo baterka potrebuje.", s => s.ok, "iba fotoaparát (blesk)"),
+        Q("Čo urobíš, keď kalkulačka pýta prístup k <b>SMS</b>?", ["Odmietnem a zvážim, či ju nezmazať", "Povolím", "Povolím aj kontakty", "Nič"], "podozrivé"),
+        Q("Kde skontroluješ povolenia aplikácií v Androide?", ["Nastavenia → Aplikácie → Povolenia", "v Obchode Play", "v Galérii", "nikde"], "nastavenia")],
+    memo: ["Aplikácii povoľ <b>len potrebné</b> povolenia, nepoužívané odober."], vedel: "Android aj iOS vedia povoliť polohu len „počas používania aplikácie“." });
+
+  add("b_bateria", { name: "Výdrž batérie mobilu", ic: "🔋",
+    intro: "Ideš na celodenný výlet. Nastav mobil a sleduj, koľko hodín vydrží batéria.",
+    c: [{ k: "jas", t: "one", l: "Jas:", o: [["max", "maximálny"], ["auto", "automatický"]] }, { k: "gps", t: "one", l: "Poloha:", o: [["stale", "stále zapnutá"], ["iba", "len pri mapách"]] }, { k: "siet", t: "one", l: "Sieť:", o: [["5g", "5G"], ["4g", "4G"]] }, { k: "bg", t: "one", l: "Aplikácie na pozadí:", o: [["vsetky", "všetky smú"], ["obm", "obmedzené"]] }, { k: "us", t: "one", l: "Úsporný režim:", o: [["vyp", "vypnutý"], ["zap", "zapnutý"]] }],
+    f(s) { let h = 6; if (s.jas === "auto") h += 2; if (s.gps === "iba") h += 2; if (s.siet === "4g") h += 1; if (s.bg === "obm") h += 2; if (s.us === "zap") h += 3; return { html: meter("Batéria na deň (16 h = 100 %)", h / 16 * 100), reads: [["výdrž", h + " h", 1, h < 12]], v: { h } }; },
+    d: s => `výdrž ${s.h} h`,
+    g: [G("Nastav mobil, aby vydržal <b>aspoň 14 hodín</b>.", s => s.h >= 14, "auto jas, poloha len pri mapách, obmedziť pozadie, úsporný režim"),
+        Q("Čo najviac vybíja batériu?", ["displej s vysokým jasom", "hodiny", "budík", "tapeta"], "displej"),
+        Q("Prečo nenechávať mobil dlho na 100 % pri nabíjačke?", ["Batéria rýchlejšie starne", "Vybuchne", "Spomalí sa internet", "Nevadí"], "opotrebenie Li-ion")],
+    memo: ["Batériu šetrí <b>jas</b>, obmedzenie <b>polohy</b> a <b>aplikácií na pozadí</b>, úsporný režim."], vedel: "Batérie Li-ion vydržia dlhšie, keď sa držia medzi 20 a 80 %." });
+
+  /* 3.1 PowerPoint */
+  add("b_predloha", { name: "Predloha snímok", ic: "🖼️",
+    intro: "Prezentácia má 20 snímok. Chceš zmeniť písmo nadpisov a pridať logo školy na všetky snímky. Vyber, kde zmenu urobíš.",
+    c: [{ k: "kde", t: "one", l: "Zmenu robím:", o: [["kazda", "na každej snímke ručne"], ["predl", "v predlohe snímok (Zobraziť → Predloha)"], ["jedna", "len na prvej snímke"]] }],
+    f(s) { const n = { kazda: 20, predl: 20, jedna: 1 }[s.kde], cas = { kazda: 20, predl: 1, jedna: 1 }[s.kde] * 30;
+      return { reads: [["zmenených snímok", n + " / 20", 1, n < 20], ["čas práce", cas >= 60 ? cas / 60 + " min" : cas + " s"]], v: { n, cas } }; },
+    d: s => `${s.n} snímok za ${s.cas} s`,
+    g: [G("Zmeň <b>všetkých 20</b> snímok čo <b>najrýchlejšie</b>.", s => s.n === 20 && s.cas === 30, "predloha snímok"),
+        Q("Čo je <b>predloha snímok</b>?", ["Vzor, podľa ktorého vyzerajú všetky snímky", "Prvá snímka", "Tlačová verzia", "Šablóna Wordu"], "master"),
+        Q("Čo je <b>rozloženie</b> snímky?", ["Usporiadanie zástupných symbolov (nadpis, obsah, obrázok)", "Farba pozadia", "Prechod", "Poradie snímok"], "layout")],
+    memo: ["Spoločný vzhľad meň v <b>predlohe snímok</b>, nie na každej snímke."], vedel: "Firmy majú vlastné šablóny s predlohou – všetky prezentácie potom vyzerajú jednotne." });
+
+  add("b_rozlozenie", { name: "Rozloženie snímky", ic: "🧩",
+    intro: "Ku každému obsahu vyber vhodné rozloženie snímky.",
+    c: [{ k: "m", t: "each", l: "Obsah → rozloženie:", i: [["c1", "úvod: názov a autor"], ["c2", "porovnanie: Android vs. iOS"], ["c3", "jeden veľký obrázok s nadpisom"], ["c4", "body a obrázok vedľa seba"]], o: [["tit", "Titulná snímka"], ["por", "Porovnanie"], ["obr", "Obrázok s popisom"], ["dva", "Dva obsahy"]] }],
+    f(s) { const A = { c1: "tit", c2: "por", c3: "obr", c4: "dva" }, n = Object.keys(A).filter(k => s.m[k] === A[k]).length; return { html: meter("Vhodné", n * 25), v: { n } }; },
+    d: s => `správne ${s.n} zo 4`,
+    g: [G("Priraď rozloženie ku <b>všetkým 4</b> obsahom.", s => s.n === 4, "titulná, porovnanie, obrázok s popisom, dva obsahy"),
+        Q("Prečo používať rozloženia namiesto voľných textových polí?", ["Text sa zobrazí v osnove a zmeny z predlohy platia všade", "Sú farebnejšie", "Je to rýchlejšie pre počítač", "Netreba"], "štruktúra"),
+        Q("Kde zmeníš rozloženie snímky?", ["Domov → Rozloženie", "Vložiť → Obrázok", "Prechody", "Súbor → Uložiť"], "Domov")],
+    memo: ["<b>Rozloženie</b> snímky podľa obsahu: titulná, dva obsahy, porovnanie, obrázok."], vedel: "Funkcia Návrhár v PowerPointe navrhne rozloženie sama podľa obsahu." });
+
+  /* 3.2 Animácie a odkazy */
+  add("b_spustanie", { name: "Spúšťanie animácií", ic: "▶️",
+    intro: "Na snímke sú 3 body. Nastav, kedy sa každý objaví: <b>Pri kliknutí</b>, <b>S predchádzajúcim</b>, <b>Po predchádzajúcom</b>. Sleduj časovú os.",
+    c: [{ k: "b1", t: "one", l: "Bod 1:", o: [["klik", "pri kliknutí"], ["s", "s predchádzajúcim"], ["po", "po predchádzajúcom"]] }, { k: "b2", t: "one", l: "Bod 2:", o: [["klik", "pri kliknutí"], ["s", "s predchádzajúcim"], ["po", "po predchádzajúcom"]] }, { k: "b3", t: "one", l: "Bod 3:", o: [["klik", "pri kliknutí"], ["s", "s predchádzajúcim"], ["po", "po predchádzajúcom"]] }],
+    f(s) { let clicks = 0, t = 0; const L = [s.b1, s.b2, s.b3].map(m => { if (m === "klik") { clicks++; t = 0; } else if (m === "po") t += 1; return [clicks, t]; });
+      return { html: `<div class="sx-tab-mini">${L.map(([c, t], i) => `<div>Bod ${i + 1}: ${c ? c + ". klik" : "hneď po zobrazení snímky"}${t ? " + " + t + " s" : ""}</div>`).join("")}</div>`, reads: [["počet klikov", clicks, 1]], v: { clicks, sig: [s.b1, s.b2, s.b3].join(",") } }; },
+    d: s => `${s.sig} (${s.clicks} kliky)`,
+    g: [G("Body sa majú objaviť <b>jeden po druhom</b>, každý až na kliknutie.", s => s.sig === "klik,klik,klik", "všetky pri kliknutí"),
+        G("Na <b>jedno kliknutie</b> sa objavia všetky tri postupne za sebou.", s => s.sig === "klik,po,po", "1. pri kliknutí, 2. a 3. po predchádzajúcom"),
+        Q("Kde vidíš poradie všetkých animácií?", ["Animácie → Tabla animácií", "Prechody", "Súbor", "Zobraziť → Pravítko"], "tabla animácií")],
+    memo: ["Spúšťanie: <b>pri kliknutí</b>, <b>s predchádzajúcim</b>, <b>po predchádzajúcom</b>."], vedel: "Animáciu „Cesta pohybu“ môžeš nakresliť vlastnou čiarou." });
+
+  add("b_kviz", { name: "Interaktívny kvíz v prezentácii", ic: "❓",
+    intro: "Robíš kvíz: snímka 2 je otázka, odpoveď A je správna. Nastav <b>hypertextové odkazy</b> tlačidiel a sleduj, kam sa hráč dostane.",
+    c: [{ k: "a", t: "one", l: "Tlačidlo A (správne) →", o: [["3", "snímka 3 „Správne!“"], ["4", "snímka 4 „Skús znova“"], ["web", "webová stránka"]] }, { k: "b", t: "one", l: "Tlačidlo B (zlé) →", o: [["3", "snímka 3 „Správne!“"], ["4", "snímka 4 „Skús znova“"]] }, { k: "spat", t: "one", l: "Na snímke 4 tlačidlo:", o: [["2", "späť na otázku (snímka 2)"], ["nic", "žiadne"]] }],
+    f(s) { const ok = s.a === "3" && s.b === "4" && s.spat === "2"; return { html: `<div class="sx-chain"><span>2 ❓</span><span class="sx-arr">→A→</span><span>${s.a === "web" ? "🌐" : s.a}</span><span>· B→</span><span>${s.b}</span>${s.spat === "2" ? "<span>· 4 → 2 ↩</span>" : ""}</div>`, out: [ok ? "ok" : "warn", ok ? "✅ Kvíz funguje." : "⚠️ Kvíz niekde nefunguje – hráč skončí na zlej snímke alebo uviazne."], v: { ok } }; },
+    d: s => s.ok ? "kvíz funguje" : "chyba v odkazoch",
+    g: [G("Nastav odkazy tak, aby kvíz <b>fungoval</b>.", s => s.ok, "A → 3, B → 4, na snímke 4 späť na 2"),
+        Q("Kde nastavíš, kam tlačidlo vedie?", ["Vložiť → Prepojenie (alebo Akcia) → Miesto v dokumente", "Domov → Písmo", "Animácie", "Revízia"], "hypertextový odkaz"),
+        Q("Prečo pri kvíze vypnúť posun snímok kliknutím?", ["Aby hráč nemohol preskočiť otázku kliknutím kamkoľvek", "Aby bol rýchlejší", "Je to povinné", "Netreba"], "len tlačidlá")],
+    memo: ["<b>Hypertextové odkazy</b> a <b>akcie</b> robia z prezentácie interaktívny kvíz."], vedel: "Prezentácia s odkazmi môže fungovať ako jednoduchá hra – „vyber si dobrodružstvo“." });
+
+  /* 3.3 Tvorba prezentácie */
+  add("b_102030", { name: "Pravidlo 10 – 20 – 30", ic: "📏",
+    intro: "Guy Kawasaki odporúča: najviac <b>10 snímok</b>, najviac <b>20 minút</b>, písmo najmenej <b>30 bodov</b>. Nastav svoju prezentáciu.",
+    c: [{ k: "s", t: "num", l: "Snímok:", min: 4, max: 30, s: 2, def: 18, u: "" }, { k: "m", t: "num", l: "Minút:", min: 5, max: 40, s: 5, def: 25, u: "" }, { k: "p", t: "one", l: "Písmo:", o: [["18", "18 b"], ["24", "24 b"], ["32", "32 b"]] }],
+    f(s) { const ok = [s.s <= 10, s.m <= 20, +s.p >= 30]; return { html: cards([{ e: ok[0] ? "✅" : "❌", t: s.s + " snímok" }, { e: ok[1] ? "✅" : "❌", t: s.m + " min" }, { e: ok[2] ? "✅" : "❌", t: s.p + " b" }]), v: { ok: ok.every(Boolean), sec: s.m * 60 / s.s } }; },
+    d: s => s.ok ? "spĺňa 10-20-30" : "nespĺňa",
+    g: [G("Nastav prezentáciu podľa pravidla <b>10 – 20 – 30</b>.", s => s.ok, "≤ 10 snímok, ≤ 20 min, 32 b"),
+        Q("Prečo veľké písmo?", ["Prinúti písať len kľúčové slová a je čitateľné z diaľky", "Je krajšie", "Šetrí atrament", "Netreba"], "menej textu"),
+        Q("Pre koho je pravidlo 10-20-30 pôvodne?", ["pre podnikateľov, ktorí predstavujú nápad investorom", "pre učiteľov matematiky", "pre programátorov", "pre deti"], "pitch")],
+    memo: ["Pravidlo <b>10 – 20 – 30</b>: 10 snímok, 20 minút, 30-bodové písmo."], vedel: "Guy Kawasaki pracoval v Apple pri uvedení počítača Macintosh." });
+
+  add("b_publikum", { name: "Prezentácia pre publikum", ic: "👥",
+    intro: "Tú istú tému (umelá inteligencia) prezentuješ rôznemu publiku. Nastav štýl a sleduj, ako ťa pochopia.",
+    c: [{ k: "pub", t: "one", l: "Publikum:", o: [["deti", "žiaci 5. ročníka"], ["odb", "informatici"], ["rod", "rodičia na triednych"]] }, { k: "j", t: "one", l: "Jazyk:", o: [["odb", "odborné pojmy"], ["jed", "jednoduchý jazyk a príklady"]] }, { k: "h", t: "one", l: "Hĺbka:", o: [["zakl", "základy, prečo je to dôležité"], ["det", "technické detaily"]] }],
+    f(s) { const B = { deti: ["jed", "zakl"], odb: ["odb", "det"], rod: ["jed", "zakl"] }[s.pub]; const p = (s.j === B[0] ? 50 : 10) + (s.h === B[1] ? 50 : 10); return { html: meter("Porozumenie", p), v: { p, pub: s.pub } }; },
+    d: s => `${s.pub}: porozumenie ${s.p} %`,
+    g: [G("Prispôsob prezentáciu <b>informatikom</b> (100 %).", s => s.pub === "odb" && s.p === 100, "odborné pojmy, technické detaily"),
+        G("Prispôsob prezentáciu <b>rodičom</b> (100 %).", s => s.pub === "rod" && s.p === 100, "jednoduchý jazyk, základy"),
+        Q("Čo zistiť ako prvé pri príprave prezentácie?", ["kto bude publikum a čo už vie", "aké farby použiť", "koľko je animácií", "aký je projektor"], "publikum")],
+    memo: ["Prezentáciu prispôsob <b>publiku</b>: jazyk, hĺbka, príklady."], vedel: "Dobrí rečníci si vopred predstavia jedného konkrétneho poslucháča a hovoria k nemu." });
+
+  /* 5.2 Káble UTP */
+  add("b_utp", { name: "Kábel a rýchlosť siete", ic: "🔌",
+    intro: "Vyber kategóriu kábla <b>UTP</b> a dĺžku. Sleduj, akú rýchlosť zvládne. Ethernet funguje spoľahlivo do <b>100 m</b>.",
+    c: [{ k: "cat", t: "one", l: "Kategória:", o: [["5e", "Cat 5e"], ["6", "Cat 6"], ["6a", "Cat 6a"]] }, { k: "l", t: "num", l: "Dĺžka:", min: 10, max: 150, s: 10, def: 60, u: "m" }],
+    f(s) { let sp = { "5e": 1, 6: s.l <= 55 ? 10 : 1, "6a": 10 }[s.cat]; if (s.l > 100) sp = 0; return { reads: [["rýchlosť", sp ? sp + " Gbit/s" : "nefunguje spoľahlivo", 1, !sp]], v: { sp, cat: s.cat, l: s.l } }; },
+    d: s => `Cat ${s.cat}, ${s.l} m → ${s.sp ? s.sp + " Gbit/s" : "nefunguje"}`,
+    g: [G("Vedieš kábel <b>80 m</b> a chceš <b>10 Gbit/s</b>.", s => s.l === 80 && s.sp === 10, "Cat 6a"),
+        G("Ukáž, čo sa stane pri <b>120 m</b>.", s => s.l === 120 && !s.sp, "nad 100 m – treba prepínač alebo optiku"),
+        Q("Čo znamená <b>UTP</b>?", ["netienená krútená dvojlinka", "optický kábel", "koaxiálny kábel", "Wi-Fi"], "Unshielded Twisted Pair")],
+    memo: ["UTP Cat 5e: 1 Gbit/s, Cat 6a: 10 Gbit/s; dĺžka segmentu max <b>100 m</b>."], vedel: "Páry v kábli sú skrútené, aby sa navzájom nerušili." });
+
+  const T568B = ["oranžovobiely", "oranžový", "zelenobiely", "modrý", "modrobiely", "zelený", "hnedobiely", "hnedý"];
+  add("b_krimp", { name: "Krimpovanie RJ-45 (T568B)", ic: "🔧",
+    intro: "Zoraď 8 vodičov do konektora RJ-45 podľa normy <b>T568B</b> (zľava, pri pohľade na konektor zhora, západka dole). Potom tester ukáže, či kábel funguje.",
+    c: [{ k: "s", t: "seq", l: "Poradie vodičov 1 – 8:", o: T568B.map(x => [x, x]) }],
+    f(s) { const n = s.s.filter((x, i) => T568B[i] === x).length; return { html: `<div class="sx-wires">${s.s.map(x => `<span class="w-${x}"></span>`).join("")}</div><div class="sx-tester">${[1, 2, 3, 4, 5, 6, 7, 8].map(i => `<span class="${s.s[i - 1] === T568B[i - 1] ? "ok" : ""}">${i}</span>`).join("")}</div>`, reads: [["správne piny", n + " / 8", 1, n < 8]], v: { n } }; },
+    d: s => `správne ${s.n} z 8`,
+    g: [G("Zakrimpuj kábel <b>správne</b> – všetkých 8 pinov.", s => s.n === 8, "oranžovobiely, oranžový, zelenobiely, modrý, modrobiely, zelený, hnedobiely, hnedý"),
+        Q("Aký kábel vznikne, keď sú oba konce T568B?", ["priamy (patch) kábel", "krížený kábel", "optický kábel", "telefónny kábel"], "straight-through"),
+        Q("Ktorý nástroj sa používa na nalisovanie konektora?", ["krimpovacie kliešte", "spájkovačka", "nožnice", "skrutkovač"], "krimpovačka")],
+    memo: ["T568B: <b>oranžovobiely, oranžový, zelenobiely, modrý, modrobiely, zelený, hnedobiely, hnedý</b>."], vedel: "Gigabitový Ethernet používa všetky 4 páry, starší 100 Mbit/s len 2." });
+
+  /* 5.6 Realizácia siete */
+  add("b_adresy", { name: "Adresný plán siete", ic: "🗺️",
+    intro: "Navrhuješ sieť pre učebňu <b>192.168.10.0/24</b>. Smerovač má .1, DHCP rozdáva adresy <b>.100 – .200</b>. Pridel pevné adresy tlačiarni a serveru tak, aby nevznikol konflikt.",
+    c: [{ k: "tl", t: "num", l: "Tlačiareň 192.168.10.", min: 1, max: 254, s: 10, def: 101, u: "" }, { k: "srv", t: "num", l: "Server 192.168.10.", min: 1, max: 254, s: 10, def: 1, u: "" }, { k: "gw", t: "one", l: "Brána pre počítače:", o: [["1", "192.168.10.1"], ["254", "192.168.10.254"]] }],
+    f(s) { const E = []; [["tlačiareň", s.tl], ["server", s.srv]].forEach(([n, a]) => { if (a === 1) E.push(`${n} má adresu smerovača`); else if (a >= 100 && a <= 200) E.push(`${n} je v rozsahu DHCP – hrozí konflikt`); }); if (s.tl === s.srv) E.push("tlačiareň a server majú rovnakú adresu"); if (s.gw !== "1") E.push("brána nie je adresa smerovača");
+      return { out: [E.length ? "bad" : "ok", E.length ? "❌ " + E.join(", ") + "." : "✅ Adresný plán je bez konfliktov."], v: { ok: !E.length } }; },
+    d: s => s.ok ? "bez konfliktov" : "konflikt",
+    g: [G("Navrhni adresný plán <b>bez konfliktov</b>.", s => s.ok, "napr. tlačiareň .11, server .21 (mimo .1 a .100 – .200), brána .1"),
+        Q("Prečo tlačiareň dostáva <b>pevnú</b> IP adresu?", ["Počítače ju vždy nájdu na tej istej adrese", "Je rýchlejšia", "DHCP tlačiarne nepozná", "Netreba"], "stála adresa"),
+        Q("Čo robí <b>DHCP</b>?", ["Automaticky prideľuje IP adresy zariadeniam", "Prekladá domény", "Šifruje sieť", "Blokuje vírusy"], "automatické adresy")],
+    memo: ["Pevné adresy (server, tlačiareň) mimo rozsahu <b>DHCP</b>, brána = adresa smerovača."], vedel: "Konflikt IP adries spôsobí, že jedno alebo obe zariadenia stratia spojenie." });
+
+  add("b_topologia", { name: "Topológia a výpadok", ic: "🕸️",
+    intro: "Vyber topológiu siete a pokaz jeden prvok. Sleduj, koľko počítačov stratí spojenie.",
+    c: [{ k: "t", t: "one", l: "Topológia:", o: [["hviezda", "hviezda (prepínač v strede)"], ["zbernica", "zbernica (jeden kábel)"], ["kruh", "kruh"]] }, { k: "p", t: "one", l: "Pokazí sa:", o: [["kabel", "kábel k 1 počítaču / 1 úsek"], ["stred", "centrálny prvok (prepínač / hlavný kábel)"]] }],
+    f(s) { const n = s.t === "hviezda" ? (s.p === "kabel" ? 1 : 8) : s.t === "zbernica" ? 8 : (s.p === "kabel" ? 0 : 8);
+      return { html: `<div class="sx-lab-grid">${[...Array(8).keys()].map(i => `<span>${i < n ? "❌" : "💻"}</span>`).join("")}</div>`, reads: [["bez spojenia", n + " / 8", 1, n > 1]], v: { n, t: s.t, p: s.p } }; },
+    d: s => `${s.t}, ${s.p} → výpadok ${s.n}`,
+    g: [G("Ukáž, prečo je <b>hviezda</b> odolná: pokazí sa jeden kábel a vypadne len 1 počítač.", s => s.t === "hviezda" && s.p === "kabel", "hviezda + kábel"),
+        G("Ukáž slabinu <b>zbernice</b>.", s => s.t === "zbernica", "jeden poškodený kábel vyradí všetkých"),
+        Q("Akú topológiu má väčšina dnešných sietí LAN?", ["hviezda", "zbernica", "kruh", "žiadnu"], "hviezda s prepínačom")],
+    memo: ["<b>Hviezda</b>: výpadok kábla vyradí 1 PC, výpadok prepínača všetkých."], vedel: "Kruhová topológia Token Ring sa používala v 80. a 90. rokoch." });
+
+  /* 6.1 E-mail */
+  add("b_hlavicka", { name: "Detektív hlavičky e-mailu", ic: "🔍",
+    intro: "Prišiel e-mail „od banky“. Pozri sa na technické údaje v <b>hlavičke</b> a vyhodnoť, či je pravý.",
+    c: [{ k: "od", t: "one", l: "Zobrazený odosielateľ:", o: [["banka", "Slovenská Banka &lt;info@slovenskabanka.sk&gt;"], ["podv", "Slovenská Banka &lt;security@slovenskabanka-overenie.top&gt;"]] }, { k: "spf", t: "one", l: "SPF/DKIM:", o: [["pass", "pass"], ["fail", "fail"]] }, { k: "rt", t: "one", l: "Reply-To:", o: [["rovnaky", "rovnaký ako odosielateľ"], ["iny", "anonym123@gmail.com"]] }],
+    f(s) { const p = pct((s.od === "podv" ? 45 : 0) + (s.spf === "fail" ? 35 : 0) + (s.rt === "iny" ? 25 : 0)); return { html: meter("Podozrenie na podvod", p, 1), v: { p } }; },
+    d: s => `podozrenie ${s.p} %`,
+    g: [G("Nastav hlavičku <b>pravého</b> e-mailu banky (0 %).", s => s.p === 0, "skutočná doména, pass, rovnaký Reply-To"),
+        G("Nastav hlavičku <b>typického phishingu</b> (100 %).", s => s.p === 100, "podivná doména, fail, iný Reply-To"),
+        Q("Čo overuje <b>SPF</b>?", ["či server smie posielať poštu za danú doménu", "obsah prílohy", "heslo", "pravopis"], "oprávnený odosielajúci server")],
+    memo: ["V hlavičke sleduj <b>skutočnú doménu</b>, výsledok <b>SPF/DKIM</b> a <b>Reply-To</b>."], vedel: "Zobrazené meno odosielateľa si môže podvodník napísať ľubovoľné." });
+
+  add("b_priloha", { name: "Veľká príloha", ic: "📎",
+    intro: "Posielaš spolužiakovi video k projektu. Väčšina poštových serverov prijme prílohu do <b>25 MB</b>. Vyber spôsob.",
+    c: [{ k: "v", t: "one", l: "Súbor:", o: [["10", "prezentácia 10 MB"], ["300", "video 300 MB"]] }, { k: "sp", t: "one", l: "Pošlem:", o: [["pril", "ako prílohu"], ["zip", "zabalené v ZIP"], ["cloud", "odkaz na cloud (OneDrive)"]] }],
+    f(s) { const mb = s.sp === "zip" ? +s.v * (s.v === "300" ? .98 : .9) : s.sp === "cloud" ? .01 : +s.v; const ok = mb <= 25; return { reads: [["veľkosť správy", nf(mb, 1) + " MB", 1, !ok]], out: [ok ? "ok" : "bad", ok ? "✅ Doručené." : "❌ Server správu odmietol – príloha je príliš veľká."], v: { ok, v: s.v, sp: s.sp } }; },
+    d: s => `${s.v} MB, ${s.sp} → ${s.ok ? "doručené" : "odmietnuté"}`,
+    g: [G("Pošli <b>video 300 MB</b> tak, aby prišlo.", s => s.v === "300" && s.ok, "odkaz na cloud"),
+        G("Ukáž, že <b>ZIP</b> video nezmenší natoľko, aby prešlo.", s => s.v === "300" && s.sp === "zip", "video je už skomprimované"),
+        Q("Prečo je odkaz na cloud často lepší ako príloha?", ["Správa je malá a súbor sa dá aktualizovať", "Je bezpečnejší vždy", "Príloha sa nedá otvoriť", "Netreba"], "veľkosť + aktuálnosť")],
+    memo: ["Prílohy do ~<b>25 MB</b>, väčšie súbory cez <b>odkaz na cloud</b>."], vedel: "Príloha sa pri odoslaní zväčší asi o tretinu – kóduje sa do textu (Base64)." });
+
+  /* 6.2 VoIP a TV */
+  add("b_voip", { name: "Kvalita internetového hovoru", ic: "📞",
+    intro: "Hovor cez internet (VoIP) potrebuje malé <b>oneskorenie</b> (latencia), stabilitu (<b>jitter</b>) a málo <b>stratených paketov</b>. Nastav linku a sleduj kvalitu (MOS 1 – 5).",
+    c: [{ k: "lat", t: "one", l: "Latencia:", o: [["20", "20 ms"], ["150", "150 ms"], ["400", "400 ms"]] }, { k: "jit", t: "one", l: "Jitter:", o: [["5", "5 ms"], ["50", "50 ms"]] }, { k: "loss", t: "one", l: "Strata paketov:", o: [["0", "0 %"], ["3", "3 %"], ["10", "10 %"]] }],
+    f(s) { let m = 4.4 - (+s.lat > 150 ? 1.4 : +s.lat > 50 ? .3 : 0) - (+s.jit > 30 ? .7 : 0) - (+s.loss * .18); m = Math.max(1, Math.round(m * 10) / 10);
+      return { html: meter("Kvalita (MOS 5 = 100 %)", m / 5 * 100), reads: [["MOS", nf(m, 1), 1, m < 3.5]], out: m >= 4 ? ["ok", "😊 Hovor je čistý."] : m >= 3 ? ["warn", "😐 Občas sa ozvena a výpadky."] : ["bad", "😣 Ľudia si skáču do reči, slová sa strácajú."], v: { m } }; },
+    d: s => `MOS ${nf(s.m, 1)}`,
+    g: [G("Nastav linku s kvalitou <b>MOS aspoň 4,2</b>.", s => s.m >= 4.2, "20 ms, 5 ms, 0 %"),
+        G("Ukáž linku, kde si ľudia <b>skáču do reči</b> (MOS pod 3).", s => s.m < 3, "vysoká latencia a strata"),
+        Q("Čo je <b>latencia</b>?", ["čas, kým paket dorazí k príjemcovi", "rýchlosť sťahovania", "počet paketov", "hlasitosť"], "oneskorenie")],
+    memo: ["Kvalitu hovoru určuje <b>latencia</b>, <b>jitter</b> a <b>strata paketov</b>, nie len rýchlosť."], vedel: "Pre hovor stačí asi 100 kbit/s, ale oneskorenie nad 150 ms už ruší." });
+
+  add("b_iptv", { name: "IPTV a šírka pásma", ic: "📺",
+    intro: "Doma je pripojenie a viac ľudí pozerá televíziu cez internet naraz. Nastav pripojenie a počet streamov.",
+    c: [{ k: "net", t: "one", l: "Pripojenie:", o: [["20", "20 Mbit/s"], ["50", "50 Mbit/s"], ["300", "300 Mbit/s"]] }, { k: "hd", t: "num", l: "Streamy HD (8 Mbit/s):", min: 0, max: 4, def: 2, u: "" }, { k: "k4", t: "num", l: "Streamy 4K (25 Mbit/s):", min: 0, max: 3, def: 1, u: "" }],
+    f(s) { const need = s.hd * 8 + s.k4 * 25; return { html: meter("Využitie linky", need / +s.net * 100, 1), reads: [["potrebné", need + " Mbit/s", 1, need > +s.net]], out: need > +s.net ? ["bad", "❌ Obraz sa seká."] : ["ok", "✅ Všetko plynulé."], v: { need, net: +s.net } }; },
+    d: s => `${s.need} z ${s.net} Mbit/s`,
+    g: [G("Pri <b>50 Mbit/s</b> pusti <b>4K stream</b> a čo najviac HD streamov bez sekania.", s => s.net === 50 && s.need <= 50 && s.need >= 49, "1× 4K + 3× HD = 49 Mbit/s"),
+        Q("Čo je <b>IPTV</b>?", ["televízia prenášaná cez internetový protokol", "anténa", "satelit", "rádio"], "TV cez IP"),
+        Q("Prečo 4K stream potrebuje viac ako HD?", ["Obraz má 4-krát viac pixelov", "Má viac zvukových stôp", "Je dlhší", "Nepotrebuje"], "viac údajov")],
+    memo: ["Súčet streamov nesmie prekročiť <b>šírku pásma</b> pripojenia."], vedel: "Netflix odporúča pre 4K aspoň 15 – 25 Mbit/s na jeden stream." });
+
+  /* 7.1 Komunikácia */
+  add("b_formal", { name: "Formálny e-mail", ic: "📧",
+    intro: "Píšeš e-mail pani riaditeľke so žiadosťou o uvoľnenie z vyučovania. Poskladaj ho.",
+    c: [{ k: "pr", t: "one", l: "Predmet:", o: [["ziad", "Žiadosť o uvoľnenie – Jana Nová, II.A"], ["nic", "(bez predmetu)"], ["ahoj", "ahoj"]] }, { k: "osl", t: "one", l: "Oslovenie:", o: [["vaz", "Vážená pani riaditeľka,"], ["cau", "Čaute,"]] }, { k: "t", t: "one", l: "Text:", o: [["jasny", "dôvod, dátum a ospravedlnenie"], ["kratky", "„potrebujem voľno“"]] }, { k: "pod", t: "one", l: "Podpis:", o: [["cely", "S pozdravom Jana Nová, II.A"], ["nic", "(nič)"]] }],
+    f(s) { const p = pct((s.pr === "ziad" ? 25 : 0) + (s.osl === "vaz" ? 25 : 0) + (s.t === "jasny" ? 25 : 0) + (s.pod === "cely" ? 25 : 0)); return { html: `<div class="sx-paper" style="font-size:13px"><b>Predmet:</b> ${{ ziad: "Žiadosť o uvoľnenie – Jana Nová, II.A", nic: "", ahoj: "ahoj" }[s.pr]}<hr>${s.osl === "vaz" ? "Vážená pani riaditeľka," : "Čaute,"}<br>${s.t === "jasny" ? "dovoľujem si Vás požiadať o uvoľnenie z vyučovania dňa 15. 1. 2027 z dôvodu súťaže. Ďakujem za pochopenie." : "potrebujem voľno"}<br>${s.pod === "cely" ? "S pozdravom<br>Jana Nová, II.A" : ""}</div>` + meter("Vhodnosť", p), v: { p } }; },
+    d: s => `vhodnosť ${s.p} %`,
+    g: [G("Napíš <b>úplne vhodný</b> formálny e-mail.", s => s.p === 100, "výstižný predmet, Vážená…, jasný text, podpis"),
+        Q("Prečo písať výstižný <b>predmet</b>?", ["Adresát hneď vie, o čo ide, a nájde správu", "Je povinný zákonom", "Zrýchli odoslanie", "Netreba"], "orientácia"),
+        Q("Akú adresu použiť na formálny e-mail?", ["školskú alebo s menom a priezviskom", "kocurik2009@…", "akúkoľvek", "bez adresy"], "seriózna adresa")],
+    memo: ["Formálny e-mail: <b>predmet, oslovenie, jasný text, podpis</b>."], vedel: "Oslovenie „Vážená pani riaditeľka“ sa píše s čiarkou a text pokračuje malým písmenom." });
+
+  add("b_stopa", { name: "Digitálna stopa", ic: "👣",
+    intro: "O 5 rokov si ťa pred pohovorom vyhľadá zamestnávateľ. Vyber, čo si dnes zverejníš, a sleduj, čo nájde.",
+    c: [{ k: "p", t: "multi", l: "Zverejním:", o: [["sutaz", "🏆 diplom zo súťaže"], ["party", "🍻 fotky z večierka"], ["nadavky", "🤬 nadávky v komentároch"], ["projekt", "💻 vlastný projekt na GitHube"], ["dobro", "🤝 dobrovoľníctvo"], ["klebety", "🗣️ ohováranie učiteľa"]] }],
+    f(s) { const plus = ["sutaz", "projekt", "dobro"].filter(x => has(s.p, x)).length, minus = ["party", "nadavky", "klebety"].filter(x => has(s.p, x)).length; return { html: meter("Dojem zamestnávateľa", 50 + plus * 17 - minus * 25), v: { plus, minus } }; },
+    d: s => `pozitívne ${s.plus}, negatívne ${s.minus}`,
+    g: [G("Vytvor digitálnu stopu s <b>najlepším</b> dojmom.", s => s.plus === 3 && s.minus === 0, "súťaž, projekt, dobrovoľníctvo"),
+        Q("Čo je <b>digitálna stopa</b>?", ["Všetko, čo o mne na internete zostane", "História prehliadača", "Heslo", "IP adresa"], "stopa na internete"),
+        Q("Dá sa zmazaný príspevok úplne odstrániť z internetu?", ["Nie vždy – mohol ho niekto uložiť", "Áno, vždy", "Áno, po roku", "Nie je to treba"], "kópie")],
+    memo: ["Digitálna stopa môže pomôcť (projekty, úspechy) aj uškodiť (nadávky, ohováranie)."], vedel: "Archív webu (web.archive.org) uchováva staré verzie stránok už od roku 1996." });
+
+  /* 8.1 HTML a CSS */
+  add("b_css", { name: "CSS naživo", ic: "🎨",
+    intro: "HTML určuje <b>čo</b> je na stránke, <b>CSS</b> ako to vyzerá. Nastav vlastnosti nadpisu a sleduj kód aj výsledok.",
+    c: [{ k: "c", t: "one", l: "color:", o: [["#16213A", "tmavá"], ["#2F5BEA", "modrá"], ["#C0392B", "červená"]] }, { k: "fs", t: "one", l: "font-size:", o: [["16px", "16px"], ["32px", "32px"], ["48px", "48px"]] }, { k: "ta", t: "one", l: "text-align:", o: [["left", "left"], ["center", "center"]] }, { k: "bg", t: "one", l: "background:", o: [["none", "nič"], ["#FFE082", "žltá"]] }],
+    f(s) { return { html: `<div class="sx-split"><div class="sx-code">h1 {<br>&nbsp; color: ${s.c};<br>&nbsp; font-size: ${s.fs};<br>&nbsp; text-align: ${s.ta};${s.bg !== "none" ? `<br>&nbsp; background: ${s.bg};` : ""}<br>}</div><div class="sx-browser"><div style="color:${s.c};font-size:${s.fs};text-align:${s.ta};background:${s.bg === "none" ? "transparent" : s.bg};font-weight:700">Môj web</div></div></div>`, v: { c: s.c, fs: s.fs, ta: s.ta, bg: s.bg } }; },
+    d: s => `color ${s.c}, ${s.fs}, ${s.ta}, bg ${s.bg}`,
+    g: [G("Nastav <b>modrý</b> nadpis veľkosti <b>32px</b> na <b>stred</b>.", s => s.c === "#2F5BEA" && s.fs === "32px" && s.ta === "center", "color modrá, 32px, center"),
+        Q("Kde sa najčastejšie píše CSS?", ["do samostatného súboru .css prepojeného cez &lt;link&gt;", "do obrázka", "do URL", "do názvu súboru"], "externý štýl"),
+        Q("Čo znamená skratka <b>CSS</b>?", ["Cascading Style Sheets", "Computer Style System", "Color Size Shape", "Code Site Server"], "kaskádové štýly")],
+    memo: ["<b>HTML</b> = štruktúra, <b>CSS</b> = vzhľad (farby, veľkosti, rozloženie)."], vedel: "Aj gymrs.eu má vzhľad hodín v jednom súbore sablona.css – zmena platí pre všetky hodiny." });
+
+  add("b_https", { name: "Zámok HTTPS", ic: "🔒",
+    intro: "Nastav, ako je stránka zabezpečená, a sleduj, čo ukáže prehliadač v adresnom riadku.",
+    c: [{ k: "p", t: "one", l: "Protokol:", o: [["http", "http"], ["https", "https"]] }, { k: "cert", t: "one", l: "Certifikát:", o: [["ok", "platný"], ["exp", "vypršaný"], ["cudzi", "pre inú doménu"]] }, { k: "mix", t: "one", l: "Obrázky na stránke:", o: [["https", "cez https"], ["http", "cez http (zmiešaný obsah)"]] }],
+    f(s) { let r; if (s.p === "http") r = ["bad", "⚠️ Nezabezpečené – heslá idú nešifrovane."]; else if (s.cert !== "ok") r = ["bad", "⛔ Prehliadač varuje: Pripojenie nie je súkromné."]; else if (s.mix === "http") r = ["warn", "🔓 Zámok je prečiarknutý – časť obsahu nie je šifrovaná."]; else r = ["ok", "🔒 Pripojenie je zabezpečené."];
+      return { html: `<div class="sx-addr">${r[0] === "ok" ? "🔒" : "⚠️"} ${s.p}://skola.sk/prihlasenie</div>`, out: r, v: { ok: r[0] === "ok" } }; },
+    d: s => s.ok ? "zabezpečené" : "nezabezpečené",
+    g: [G("Nastav stránku, pri ktorej prehliadač ukáže <b>zámok bez varovania</b>.", s => s.ok, "https, platný certifikát, obrázky cez https"),
+        Q("Čo zaručuje zámok 🔒?", ["Spojenie je šifrované a stránka má platný certifikát pre doménu", "Stránka je poctivá a nie je podvod", "Stránka nemá vírusy", "Nič"], "šifrovanie, nie poctivosť"),
+        Q("Môže mať aj podvodná stránka zámok?", ["Áno, certifikát si môže vybaviť ktokoľvek", "Nie, nikdy", "Len v USA", "Len cez http"], "áno")],
+    memo: ["<b>HTTPS</b> šifruje spojenie; zámok nehovorí nič o poctivosti stránky."], vedel: "Certifikát zadarmo vydáva napríklad Let's Encrypt – preto má dnes zámok skoro každá stránka." });
+
+  /* 8.2 WYSIWYG */
+  add("b_bloky", { name: "Blokový editor", ic: "🧱",
+    intro: "Moderné WYSIWYG editory (WordPress, Google Sites) skladajú stránku z <b>blokov</b>. Poskladaj stránku o školskom výlete.",
+    c: [{ k: "s", t: "seq", l: "Bloky:", o: [["nad", "Nadpis"], ["odst", "Odsek"], ["gal", "Galéria"], ["tl", "Tlačidlo „Prihláška“"], ["map", "Mapa"], ["vid", "Video"]] }],
+    f(s) { const ok = s.s[0] === "nad" && s.s.includes("odst") && s.s.includes("tl") && s.s.length >= 4; const I = { nad: "<h3 style='margin:2px 0'>Výlet do Tatier</h3>", odst: "<p style='margin:2px 0'>Ideme 5. júna…</p>", gal: "🖼️🖼️🖼️", tl: "<span style='background:#2F5BEA;color:#fff;border-radius:6px;padding:2px 10px'>Prihláška</span>", map: "🗺️", vid: "▶️ video" };
+      return { html: `<div class="sx-browser">${s.s.map(x => `<div>${I[x]}</div>`).join("") || "<i>prázdna stránka</i>"}</div>`, v: { ok, n: s.s.length } }; },
+    d: s => `${s.n} blokov${s.ok ? ", dobrá štruktúra" : ""}`,
+    g: [G("Poskladaj stránku: <b>nadpis</b> na začiatku, <b>odsek</b>, <b>tlačidlo</b> a aspoň 4 bloky.", s => s.ok, "Nadpis → Odsek → Galéria → Tlačidlo"),
+        Q("Čo vytvorí blok „Nadpis“ v kóde?", ["značku &lt;h2&gt; (alebo inú hX)", "&lt;img&gt;", "&lt;table&gt;", "nič"], "hX"),
+        Q("Aká je výhoda blokov?", ["Prvky sa ľahko presúvajú a vyzerajú jednotne", "Stránka je väčšia", "Netreba internet", "Je to rýchlejšie pre server"], "jednoduchosť")],
+    memo: ["Blokový editor skladá stránku z <b>blokov</b>; za každým je HTML."], vedel: "Editor Gutenberg vo WordPresse je pomenovaný po vynálezcovi kníhtlače." });
+
+  add("b_seo", { name: "Ako stránka vyzerá vo vyhľadávači", ic: "🔎",
+    intro: "Vo vyhľadávaní sa zobrazí <b>titulok</b> (title) a <b>popis</b> (meta description). Nastav ich a sleduj náhľad.",
+    c: [{ k: "t", t: "one", l: "Title:", o: [["dobry", "Výlet do Tatier 2027 – Gymnázium I. Kraska"], ["kratky", "Domov"], ["dlhy", "Výlet do Tatier 2027 pre všetkých žiakov nášho gymnázia v Rimavskej Sobote s programom a cenou"]] }, { k: "d", t: "one", l: "Description:", o: [["dobry", "Program, cena a prihláška na školský výlet do Vysokých Tatier 5. – 7. júna."], ["ziadny", "(žiadny)"]] }],
+    f(s) { const T = { dobry: "Výlet do Tatier 2027 – Gymnázium I. Kraska", kratky: "Domov", dlhy: "Výlet do Tatier 2027 pre všetkých žiakov nášho gymnázia v Rimavskej …" }[s.t], D = s.d === "dobry" ? "Program, cena a prihláška na školský výlet do Vysokých Tatier 5. – 7. júna." : "Ideme 5. júna… Menu Domov O škole Kontakt…";
+      const p = (s.t === "dobry" ? 60 : 15) + (s.d === "dobry" ? 40 : 0);
+      return { html: `<div class="sx-browser"><div style="color:#1a0dab;font-size:17px">${T}</div><div style="color:#006621;font-size:12px">gymrs.sk › vylet</div><div style="font-size:13px;color:#545454">${D}</div></div>` + meter("Šanca na kliknutie", p), v: { p } }; },
+    d: s => `šanca ${s.p} %`,
+    g: [G("Nastav titulok aj popis tak, aby bol výsledok <b>najlákavejší</b>.", s => s.p === 100, "výstižný title do ~60 znakov a popis"),
+        Q("Prečo nedať do title len „Domov“?", ["Vo výsledkoch nikto nespozná, o čom stránka je", "Je to zakázané", "Domov je dlhé", "Nevadí"], "výstižnosť"),
+        Q("Kde v HTML je značka &lt;title&gt;?", ["v &lt;head&gt;", "v &lt;body&gt;", "v &lt;footer&gt;", "v CSS"], "head")],
+    memo: ["<b>title</b> a <b>meta description</b> určujú, ako stránka vyzerá vo vyhľadávači."], vedel: "Dlhý titulok vyhľadávač skráti trojbodkou – zmestí sa asi 60 znakov." });
+
+  /* 9.1 E-kancelária */
+  add("b_spolupraca", { name: "Spolupráca na dokumente", ic: "👩‍💻",
+    intro: "Dvaja spolužiaci upravujú <b>ten istý odsek</b> referátu. Nastav, ako pracujú, a sleduj, či vznikne konflikt.",
+    c: [{ k: "kde", t: "one", l: "Dokument:", o: [["cloud", "v cloude (Word online / Google Dokumenty)"], ["mail", "posielaný e-mailom tam a späť"]] }, { k: "sim", t: "one", l: "Upravujú:", o: [["naraz", "naraz"], ["postupne", "postupne"]] }, { k: "kom", t: "one", l: "Komunikácia:", o: [["kom", "komentáre a sledovanie zmien"], ["nic", "nič"]] }],
+    f(s) { let r; if (s.kde === "mail" && s.sim === "naraz") r = ["bad", "💥 Vznikli dve rôzne verzie – niekto prepíše prácu druhého."]; else if (s.kde === "mail") r = ["warn", "📧 Funguje, ale je to pomalé a ľahko sa pomýli verzia."]; else r = s.kom === "kom" ? ["ok", "✅ Úpravy sa spájajú naživo a vidno, kto čo zmenil."] : ["warn", "⚠️ Funguje, ale nikto nevie, prečo sa text zmenil."];
+      return { out: r, v: { ok: r[0] === "ok", kde: s.kde, sim: s.sim } }; },
+    d: s => `${s.kde}, ${s.sim} → ${s.ok ? "bez problémov" : "problém"}`,
+    g: [G("Nastav spoluprácu <b>bez problémov</b> pri úpravách naraz.", s => s.ok && s.sim === "naraz", "cloud, naraz, komentáre a sledovanie zmien"),
+        G("Ukáž, prečo posielanie e-mailom tam a späť zlyhá.", s => s.kde === "mail" && s.sim === "naraz", "e-mail + naraz"),
+        Q("Čo je <b>história verzií</b>?", ["Uložené staršie stavy dokumentu, ku ktorým sa dá vrátiť", "Kôš", "Záloha disku", "Zoznam autorov"], "verzie")],
+    memo: ["Spolupráca: dokument v <b>cloude</b>, <b>komentáre</b>, <b>sledovanie zmien</b>, história verzií."], vedel: "V Google Dokumentoch naraz môže písať až 100 ľudí." });
+
+  const EG = [["e1", "výpis z registra trestov"], ["e2", "daňové priznanie"], ["e3", "objednanie k lekárovi"], ["e4", "elektronická schránka a podania na úrad"]];
+  add("b_egov", { name: "E-government – kde to vybavím?", ic: "🏛️",
+    intro: "Mnoho vecí sa dá vybaviť elektronicky. Ku každej službe priraď portál.",
+    c: [{ k: "m", t: "each", l: "Služba → portál:", i: EG, o: [["slov", "slovensko.sk"], ["fs", "financnasprava.sk"], ["ezdrav", "ezdravie / objednanie online"], ["mv", "minv.sk / slovensko.sk (register trestov)"]] }],
+    f(s) { const A = { e1: "mv", e2: "fs", e3: "ezdrav", e4: "slov" }, n = EG.filter(([k]) => s.m[k] === A[k]).length; return { html: meter("Správne", n * 25), v: { n } }; },
+    d: s => `správne ${s.n} zo 4`,
+    g: [G("Priraď portál ku <b>všetkým 4</b> službám.", s => s.n === 4, "register trestov – MV, dane – finančná správa, lekár – ezdravie, schránka – slovensko.sk"),
+        Q("Čo potrebuješ na prihlásenie do slovensko.sk?", ["občiansky preukaz s čipom (eID) a BOK, alebo mobilný kľúč", "len e-mail", "heslo od Wi-Fi", "nič"], "eID"),
+        Q("Aká je výhoda e-governmentu?", ["Vybavím veci z domu bez čakania na úrade", "Je to vždy rýchlejšie", "Netreba sa prihlasovať", "Nemá výhody"], "pohodlie")],
+    memo: ["E-government: <b>slovensko.sk</b>, finančná správa, ezdravie – prihlásenie cez <b>eID</b>."], vedel: "Elektronickú schránku na slovensko.sk má každá firma aj občan." });
+
+  /* 9.2 IKT v športe a umení */
+  add("b_zony", { name: "Tepové zóny tréningu", ic: "❤️",
+    intro: "Športové hodinky delia tréning do <b>tepových zón</b> podľa maximálnej tepovej frekvencie (odhad 220 − vek). Nastav vek a tep.",
+    c: [{ k: "v", t: "num", l: "Vek:", min: 14, max: 60, s: 2, def: 16, u: "rokov" }, { k: "t", t: "num", l: "Aktuálny tep:", min: 80, max: 210, s: 10, def: 110, u: "/min" }],
+    f(s) { const mx = 220 - s.v, p = s.t / mx * 100, z = p < 60 ? 1 : p < 70 ? 2 : p < 80 ? 3 : p < 90 ? 4 : 5; const N = ["", "zahriatie", "spaľovanie tukov", "aeróbna (vytrvalosť)", "anaeróbna (rýchlosť)", "maximum"];
+      return { html: `<div class="sx-zones">${[1, 2, 3, 4, 5].map(i => `<span class="${i === z ? "on" : ""}">${i}</span>`).join("")}</div>`, reads: [["max. tep", mx + " /min"], ["% max.", Math.round(p) + " %"], ["zóna", z + " – " + N[z], 1]], v: { z, v: s.v } }; },
+    d: s => `zóna ${s.z} pri veku ${s.v}`,
+    g: [G("Ako 16-ročný nastav tep v <b>zóne 3</b> (vytrvalosť).", s => s.v === 16 && s.z === 3, "150 – 160 /min (204 × 0,7 – 0,8)"),
+        Q("Ako hodinky merajú tep?", ["optický senzor sleduje prietok krvi svetlom", "mikrofón", "GPS", "teplomer"], "optika"),
+        Q("Na čo sú tréningové dáta užitočné?", ["Vidím pokrok a vyhnem sa pretrénovaniu", "Na nič", "Na reklamu", "Na hry"], "analýza")],
+    memo: ["Max. tep ≈ <b>220 − vek</b>; zóny 1 – 5 podľa % maxima."], vedel: "Profesionálne tímy zbierajú dáta z hrudných pásov všetkých hráčov počas tréningu." });
+
+  add("b_prompt", { name: "Zadanie pre AI generátor obrázkov", ic: "🖌️",
+    intro: "AI vytvorí obrázok podľa <b>textového zadania (promptu)</b>. Poskladaj prompt na plagát školského koncertu a sleduj, aký presný bude výsledok.",
+    c: [{ k: "e", t: "multi", l: "Prompt obsahuje:", o: [["co", "čo: gitarista na pódiu"], ["styl", "štýl: plochá ilustrácia, pastelové farby"], ["form", "formát: plagát na výšku"], ["txt", "miesto na nápis hore"], ["meno", "„v štýle konkrétneho žijúceho umelca“"]] }],
+    f(s) { const p = pct(["co", "styl", "form", "txt"].filter(x => has(s.e, x)).length * 25); return { html: meter("Presnosť výsledku", p), out: has(s.e, "meno") ? ["warn", "⚠️ Napodobňovanie štýlu konkrétneho žijúceho autora je eticky sporné – radšej opíš štýl slovami."] : null, v: { p, meno: has(s.e, "meno") } }; },
+    d: s => `presnosť ${s.p} %`,
+    g: [G("Poskladaj prompt so <b>100 %</b> presnosťou a bez napodobňovania konkrétneho umelca.", s => s.p === 100 && !s.meno, "čo, štýl, formát, miesto na nápis"),
+        Q("Čo treba pri AI obrázku v školskej práci uviesť?", ["že bol vytvorený pomocou AI a akým nástrojom", "nič", "len svoje meno", "cenu"], "transparentnosť"),
+        Q("Prečo býva text na AI obrázkoch pokazený?", ["Model kreslí tvary písmen, ale „nerozumie“ pravopisu", "Je to úmysel", "Chýba internet", "Nebýva"], "obmedzenie modelu")],
+    memo: ["Dobrý prompt: <b>čo, štýl, formát, kompozícia</b>. Použitie AI <b>uveď</b>."], vedel: "Grafici AI obrázok často použijú len ako náčrt a výsledok dokreslia sami." });
+
+  /* 9.3 E-learning */
+  add("b_lms", { name: "Odovzdanie úlohy v e-learningu", ic: "📚",
+    intro: "V systéme (Teams, Classroom, Moodle) máš úlohu s termínom <b>v piatok 19:00</b>. Nastav, kedy a ako odovzdáš.",
+    c: [{ k: "kedy", t: "one", l: "Odovzdám:", o: [["st", "v stredu"], ["pi1855", "v piatok 18:55"], ["pi1910", "v piatok 19:10"]] }, { k: "sub", t: "one", l: "Súbor:", o: [["pdf", "PDF so správnym názvom"], ["nic", "zabudnem priložiť, kliknem Odovzdať"]] }, { k: "net", t: "one", l: "Wi-Fi v piatok večer:", o: [["ok", "funguje"], ["vypadok", "vypadne o 18:50"]] }],
+    f(s) { let r; if (s.sub === "nic") r = ["bad", "❌ Odovzdal si prázdnu úlohu."]; else if (s.kedy === "pi1910") r = ["warn", "⏰ Odovzdané po termíne – označené ako neskoro."]; else if (s.kedy === "pi1855" && s.net === "vypadok") r = ["bad", "📡 Nestihol si – výpadok internetu."]; else r = ["ok", "✅ Odovzdané včas."];
+      return { out: r, v: { ok: r[0] === "ok", kedy: s.kedy, net: s.net } }; },
+    d: s => `${s.kedy}, ${s.ok ? "včas" : "problém"}`,
+    g: [G("Odovzdaj úlohu <b>včas</b> aj keď v piatok vypadne Wi-Fi.", s => s.ok && s.net === "vypadok", "odovzdať v stredu s PDF"),
+        Q("Prečo neodovzdávať na poslednú chvíľu?", ["Môže sa niečo pokaziť (internet, súbor) a nestihnem to", "Učiteľ to nevidí", "Systém to zakazuje", "Netreba sa báť"], "rezerva"),
+        Q("Čo je <b>LMS</b>?", ["systém na riadenie výučby (úlohy, materiály, známky)", "druh súboru", "antivírus", "sociálna sieť"], "Learning Management System")],
+    memo: ["V e-learningu sleduj <b>termíny</b>, kontroluj <b>prílohu</b> a odovzdávaj s rezervou."], vedel: "Moodle vznikol v Austrálii a je zadarmo – používajú ho tisíce univerzít." });
+
+  add("b_onlinehod", { name: "Online hodina", ic: "💻",
+    intro: "Máš online hodinu. Nastav, ako sa zúčastníš, a sleduj, koľko si z nej odnesieš.",
+    c: [{ k: "a", t: "multi", l: "Počas hodiny:", o: [["cam", "📷 mám zapnutú kameru, keď treba"], ["mik", "🔇 mikrofón stlmený, kým nehovorím"], ["ruka", "✋ používam „zdvihnúť ruku“"], ["hra", "🎮 popri tom hrám hru"], ["pozn", "📝 robím si poznámky"], ["postel", "🛏️ ležím v posteli"]] }],
+    f(s) { const p = pct(40 + ["cam", "mik", "ruka", "pozn"].filter(x => has(s.a, x)).length * 15 - (has(s.a, "hra") ? 40 : 0) - (has(s.a, "postel") ? 20 : 0)); return { html: meter("Čo si odnesieš z hodiny", p), v: { p } }; },
+    d: s => `prínos ${s.p} %`,
+    g: [G("Zúčastni sa online hodiny so <b>100 %</b> prínosom.", s => s.p === 100, "kamera, stlmený mikrofón, zdvihnúť ruku, poznámky"),
+        Q("Ako dať najavo, že chceš hovoriť, bez skákania do reči?", ["funkcia zdvihnúť ruku", "zapnem hudbu", "napíšem veľkými písmenami", "odídem"], "zdvihnutá ruka"),
+        Q("Čo je výhoda e-learningu?", ["Materiály a záznamy sú dostupné kedykoľvek", "Netreba sa učiť", "Nie sú termíny", "Je bez učiteľa"], "dostupnosť")],
+    memo: ["Online hodina: <b>stlmený mikrofón</b>, zdvihnutá ruka, aktívna účasť, poznámky."], vedel: "Únava z videohovorov má vlastný názov – Zoom fatigue." });
+
+  const css = `.sx-pyr{display:flex;flex-direction:column;align-items:center;gap:3px}.sx-pyr div{background:#E3F4F8;border:1px solid #0B6F8A;border-radius:6px;padding:4px;text-align:center;font-size:13px}.sx-pyr div.on{background:#0F766E;color:#fff;font-weight:700}
+  .sx-snap{display:grid;gap:4px;height:150px;border:2px solid #566381;border-radius:8px;padding:4px;background:#2F5BEA}.sx-snap.n2{grid-template-columns:1fr 1fr}.sx-snap.n3{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}.sx-snap.n3 div:first-child{grid-row:span 2}.sx-snap.n4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}.sx-snap div{background:#fff;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:13px}
+  .sx-wires{display:flex;gap:4px;height:60px;padding:6px;background:#EEF1F6;border-radius:8px}.sx-wires span{flex:1;border-radius:4px;border:1px solid #999}
+  .w-oranžovobiely{background:repeating-linear-gradient(0deg,#F57C00 0 6px,#fff 6px 12px)}.w-oranžový{background:#F57C00}.w-zelenobiely{background:repeating-linear-gradient(0deg,#388E3C 0 6px,#fff 6px 12px)}.w-modrý{background:#1E88E5}.w-modrobiely{background:repeating-linear-gradient(0deg,#1E88E5 0 6px,#fff 6px 12px)}.w-zelený{background:#388E3C}.w-hnedobiely{background:repeating-linear-gradient(0deg,#6D4C41 0 6px,#fff 6px 12px)}.w-hnedý{background:#6D4C41}
+  .sx-tester{display:flex;gap:6px;margin:6px 0}.sx-tester span{width:30px;height:30px;border-radius:50%;background:#C0392B;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}.sx-tester span.ok{background:#12805A}
+  .sx-zones{display:flex;gap:4px}.sx-zones span{flex:1;text-align:center;padding:8px;border-radius:6px;background:#E3E8F0;font-weight:700}.sx-zones span:nth-child(1).on{background:#9AA6B8}.sx-zones span:nth-child(2).on{background:#1E88E5;color:#fff}.sx-zones span:nth-child(3).on{background:#12805A;color:#fff}.sx-zones span:nth-child(4).on{background:#F2A516}.sx-zones span:nth-child(5).on{background:#C0392B;color:#fff}`;
+  const st = document.createElement("style"); st.textContent = css; (document.head || document.documentElement).appendChild(st);
+})();

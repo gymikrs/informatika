@@ -262,7 +262,7 @@ table.res td:last-child,table.res th:last-child{text-align:right}
 .cflock .checkbar,.cflock [data-check]{display:none!important}
 .cfmsg{margin-top:14px;padding:8px 14px;border-radius:10px;background:var(--amberSoft);font-weight:600;font-size:15.5px}
 .svd{color:#1E7B34;font-weight:600}
-</style><link rel="stylesheet" href="du-sablona.css">
+</style><link rel="stylesheet" href="du-sablona.css"><link rel="stylesheet" href="sim.css"><script src="sim.js"></script>
 </head><body>
 <header class="top" id="top"></header><main id="main" tabindex="-1"></main>
 <script>
@@ -503,6 +503,7 @@ const THEORY = {
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function maxOf(T) { return T.max || (T.qs ? T.qs.length : T.items ? T.items.length : T.panels ? T.panels.filter(p => p.q).length : 0); }
+SIMDU.install(STEPS, STEP_TASKS, TASKS, THEORY, { sims: [["a_galeria", "a"], ["a_triedenie", "a"]] }); /* SIMULÁTORY (sim.js) */
 const MAX = Object.values(TASKS).reduce((a, T) => a + maxOf(T), 0);
 function fresh() { return { v: 1, attempt: 1, early: false, confirmEarly: false, name: "", cls: CLASS_DEFAULT, cur: 0, started: null, finished: null, t: {}, d: {}, ord: {}, sel: {}, zz: {}, kdlg: false, ksel: null }; }
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 1) return Object.assign(fresh(), o); } } catch (e) {} return null; }
@@ -710,9 +711,10 @@ function memo() { const L = THEORY[STEPS[S.cur].id]; return L ? `<section class=
 function nextBar() { const n = STEPS[S.cur + 1]; return memo() + (n ? `<div class="next"><button class="primary" data-go="${S.cur + 1}">${n.id === "vysledok" ? "🏆 Zobraziť výsledok" : "Ďalšia misia: " + n.title + " ▶"}</button></div>` : ""); }
 
 const VIEWS = {
+  sim() { return SIMDU.view(); },
   start() {
     return `<div class="hero"><div><p class="kicker">Informatika · 1. ročník · domáca úloha k hodine 2.4</p><h1>Domáca úloha: Aplikácie na fotky, triedenie a archivácia</h1>
-      <p style="font-size:18.5px">Ahoj! Som slon <b>Pamäťko</b>. O slonoch sa hovorí, že nikdy nezabudnú, a ja nezabudnem ani na jednu fotku. Čaká nás <b>6 misií</b> a <b>15 úloh</b>: vyberieš správnu aplikáciu, upraceš galériu, preskúmaš, ako triedi počítač, odhalíš klamárov podľa metaúdajov, zachrániš fotky pred nehodami a upravíš fotky v mini editore. Potrvá to asi <b>20 minút</b> a môžeš získať <b>${MAX} ⭐</b>.</p>
+      <p style="font-size:18.5px">Ahoj! Som slon <b>Pamäťko</b>. O slonoch sa hovorí, že nikdy nezabudnú, a ja nezabudnem ani na jednu fotku. Čaká nás <b>7 misií</b> a <b>17 úloh</b>: vyberieš správnu aplikáciu, upraceš galériu, preskúmaš, ako triedi počítač, odhalíš klamárov podľa metaúdajov, zachrániš fotky pred nehodami a upravíš fotky v mini editore. Potrvá to asi <b>26 minút</b> a môžeš získať <b>${MAX} ⭐</b>.</p>
       <div class="mlist">${STEPS.slice(1, -1).map((s, i) => `<div class="mcard" style="background:${s.col}">${s.ic} Misia ${i + 1}<small>${s.title}</small></div>`).join("")}</div></div>${HERO}</div>
       <div class="task" style="margin-top:16px"><label class="f" for="nm">Meno a priezvisko</label><input class="in" id="nm" data-field="name" value="${esc(S.name)}" autocomplete="name" placeholder="napr. Jana Nová">
       <label class="f">Trieda</label><div class="row" style="margin-top:0">${CLASSES.map(c => `<button class="ghost ${S.cls === c ? "on" : ""}" data-cls="${c}">${c}</button>`).join("")}</div>
@@ -869,7 +871,7 @@ function render(scroll) { const L = lockedDone(); if (L) { document.getElementBy
   const y = window.scrollY; renderTop(); const m = document.getElementById("main"); hideStart(); try { m.innerHTML = VIEWS[STEPS[S.cur].id](); } finally { hideEnd(m); } typo(m); typo(document.getElementById("top"));
   window.scrollTo({ top: scroll ? 0 : y }); }
 
-function scoreOf(id) {
+function scoreOf(id) { if (TASKS[id] && TASKS[id].sim) return Math.max(0, Math.min(SIMDU.score(id), maxOf(TASKS[id])));
   const TK = TASKS[id], d = S.d[id] || {}; let sc = 0;
   if (TK.type === "mc") sc = TK.qs.filter(q => d[q.id] === q.a).length;
   if (TK.type === "sort") sc = Math.floor(TK.items.filter(x => d[x.id] === x.a).length / 2);
