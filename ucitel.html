@@ -155,19 +155,45 @@ function buildRoster(rows) {
   G.forEach(g => g.st.sort((a, b) => strip(a.pr).localeCompare(strip(b.pr), "sk") || strip(a.me).localeCompare(strip(b.me), "sk")));
   return { G, S, all: [...S.values()] };
 }
+function stripD_(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+function nameToks_(s) { return stripD_(String(s || '').replace(/([a-záäčďéíĺľňóôŕšťúýž])([A-ZÁÄČĎÉÍĹĽŇÓÔŔŠŤÚÝŽ])/g, '$1 $2')).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(Boolean); }
+function levD_(a, b) { if (a === b) return 0; let p = Array.from({ length: b.length + 1 }, (_, j) => j); for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[b.length]; }
+function grpOk_(tr, gid) { const n = x => stripD_(x).replace(/^iii|^3/, 'iii').replace(/^ii|^2/, 'ii').replace(/^i(?!i)|^1/, 'i').replace(/[^a-z0-9]/g, ''); const t = n(tr), g = n(gid); if (!t || t.length < 1) return false; if (/^(i|ii|iii)$/.test(t)) return g === t + 'a' || g === t + 'b'; return g.startsWith(t) || t.startsWith(g); }
+/* roster: [{ id, sk, pr, me }]; vráti priradený záznam alebo null */
+function matchName_(meno, trieda, roster) {
+  const T = nameToks_(meno); if (!T.length) return null;
+  const R = roster.map(s => ({ s, pr: nameToks_(s.pr), me: nameToks_(s.me) })).map(x => Object.assign(x, { all: x.pr.concat(x.me) }));
+  const pool = R.filter(x => grpOk_(trieda, x.s.sk));
+  const uniq = (L) => { if (L.length === 1) return L[0].s; if (L.length > 1) { const P = L.filter(x => pool.includes(x)); if (P.length === 1) return P[0].s; } return null; };
+  const near = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && levD_(a, b) <= (Math.min(a.length, b.length) >= 7 ? 2 : 1));
+  const key = T.slice().sort().join(' ');
+  let L = R.filter(x => x.all.slice().sort().join(' ') === key); if (L.length) return uniq(L);
+  if (T.length >= 2) {
+    L = R.filter(x => T.every(t => x.all.includes(t))); if (L.length) return uniq(L);
+    L = R.filter(x => x.all.every(t => T.includes(t))); if (L.length) return uniq(L);
+    L = R.filter(x => x.pr.some(p => T.some(t => near(t, p))) && x.me.some(m => T.some(t => near(t, m) || (t.length === 1 && m[0] === t)))); if (L.length) return uniq(L);
+    L = R.filter(x => x.pr.every(p => T.some(t => near(t, p))) && T.length <= 3 && T.filter(t => !x.pr.some(p => near(t, p))).every(t => x.me.some(m => m[0] === t[0]))); if (L.length) return uniq(L);
+  }
+  if (T.length === 2) { L = R.filter(x => T.some(t => x.me.includes(t)) && T.some(t => t.length === 1 && x.pr.some(p => p[0] === t))); if (L.length) { const u = uniq(L); if (u) return u; } }
+  if (T.length >= 2) { const cand = R.filter(x => x.pr.length && x.pr.every(p => T.some(t => near(t, p))) && T.filter(t => !x.pr.some(p => near(t, p))).every(t => x.me.some(m => m[0] === t[0]))); if (cand.length === 1 && R.filter(x => x.pr.join(' ') === cand[0].pr.join(' ')).length === 1) return cand[0].s; }
+  if (T.length === 1) { const t = T[0], n1 = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && levD_(a, b) <= 1);
+    L = R.filter(x => x.all.join('') === t || (x.me.concat(x.pr)).join('') === t); if (L.length) return uniq(L);
+    if (pool.length) { L = pool.filter(x => x.pr.includes(t) || x.me.includes(t)); if (!L.length) L = pool.filter(x => x.pr.some(p => n1(t, p)) || x.me.some(m => n1(t, m))); if (L.length) return L.length === 1 ? L[0].s : null; }
+    L = R.filter(x => x.pr.some(p => p === t)); if (L.length === 1) return L[0].s;
+    return null;
+  }
+  const flat = T.join(' '); L = R.map(x => ({ x, d: levD_(flat, x.me.concat(x.pr).join(' ')) })).filter(o => o.d <= 2).sort((a, b) => a.d - b.d);
+  if (L.length && (L.length === 1 || L[1].d > L[0].d)) return L[0].x.s;
+  return null;
+}
+
 function matcher(RS, prir) {
   const man = new Map(prir.map(p => [p[0], p[2]])), cache = new Map();
   return (meno, trieda) => {
     const alias = tKey(meno); if (!alias) return { st: null, alias };
     if (man.has(alias)) { const c = man.get(alias); return c === "SKRYŤ" ? { skry: true, alias } : { st: RS.S.get(c) || null, alias, rucne: true }; }
-    if (cache.has(alias)) return cache.get(alias);
-    const tt = alias.split(" "), tr = strip(trieda).replace(/[^a-z0-9]/g, "");
-    const pick = L => { if (L.length === 1) return L[0]; const t = L.filter(s => { const g = strip(s.sk).replace(/[^a-z0-9]/g, ""); return tr && (g.includes(tr) || tr.includes(g)); }); return t.length === 1 ? t[0] : null; };
-    let res = null, L = RS.all.filter(s => s.key === alias);
-    if (L.length) res = pick(L);
-    if (!res && !L.length && tt.length >= 2) { L = RS.all.filter(s => tt.every(t => s.tk.includes(t))); if (L.length) res = pick(L); }
-    if (!res && !L.length && alias.length >= 6) { const d = RS.all.map(s => ({ s, d: lev(alias, s.key) })).sort((a, b) => a.d - b.d); if (d.length && d[0].d <= 2 && (d.length < 2 || d[1].d > d[0].d)) res = d[0].s; }
-    const out = { st: res, alias }; cache.set(alias, out); return out;
+    const ck = alias + "|" + trieda; if (cache.has(ck)) return cache.get(ck);
+    const out = { st: matchName_(meno, trieda, RS.all), alias }; cache.set(ck, out); return out;
   };
 }
 
