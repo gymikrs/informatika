@@ -3,13 +3,15 @@
    Hodina ho načíta riadkom <script src="anim.js"></script> pred </body>; bez neho funguje ako predtým.
    Nastavenia pre konkrétnu hodinu (nepovinné): window.ANIM_CFG = { bucketIcons: { idUlohy: { idKosa: "🎨" } }, hideSortPic: ["idUlohy"] } */
 (() => {
-  if (window.__ANIM_ON || typeof render !== "function" || typeof S === "undefined" || typeof STEPS === "undefined") return;
-  window.__ANIM_ON = true; window.ANIM_VER = "1.11";
+  const STATIC = typeof render !== "function" && typeof S === "undefined" && !!document.querySelector("main h2");
+  if (window.__ANIM_ON || (!STATIC && (typeof render !== "function" || typeof S === "undefined" || typeof STEPS === "undefined"))) return;
+  if (STATIC) { window.S = { cur: 0, t: {} }; window.STEPS = [{ id: "static" }]; }
+  window.__ANIM_ON = true; window.ANIM_VER = "1.13";
   const CFG = window.ANIM_CFG || {};
   const RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const escA = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const main = document.getElementById("main"); if (!main) return;
+  const main = document.getElementById("main") || (STATIC ? document.querySelector("main") : null); if (!main) return;
   let lastCur = -1, LAST = null, justRan = null, justSub = null, dropRect = null;
   const typed = new Set(), prevPct = {}, prevCnt = {};
   const ATTRS = ["mc", "pick", "bucket", "place", "unplace", "tord", "tun", "tpk", "tg", "tus", "chs"];
@@ -1277,8 +1279,49 @@
     "3rocnik-4-1-licencie-aktualizacie": { verzie: () => partsCard({ t: "Číslo verzie: hlavná, vedľajšia, oprava", cap: "Zmena prvého čísla je upgrade s veľkými novinkami, druhé číslo pribúda pri menších vylepšeniach a tretie pri opravách chýb (update).", parts: [["2", "hlavná", "#C0392B"], [".", "", "#9AA7C4"], ["4", "vedľajšia", "#2F5BEA"], [".", "", "#9AA7C4"], ["17", "oprava", "#12805A"]], fs: 26, stagger: true, h: 160 }) }
   };
   Object.assign(THEMES, T7);
+  /* ===== 4. ročník: Python k1–k9 (aj interaktívna učebnica) ===== */
+  const K4 = {
+    k1: () => codeCard({ t: "Premenné, priradenie a paralelné priradenie", cap: "Priradenie uloží hodnotu do premennej. Pri paralelnom priradení a, b = b, a sa najprv vyhodnotí celá pravá strana, preto sa hodnoty vymenia bez pomocnej premennej.", draw: false, out: true, code: "meno = 'Eva'\nvek = 17\nvek += 1\nprint(meno, vek)\na, b = 3, 8\na, b = b, a\nprint(a, b)" }),
+    k2: () => codeCard({ t: "Opakovaný výpočet: súčet čísel 1 až 5", cap: "Premennú s na začiatku vynulujeme a v každom prechode cyklu k nej pripočítame aktuálne i. Po cykle obsahuje celý súčet.", draw: false, out: true, code: "s = 0\nfor i in range(1, 6):\n    s += i\nprint(s)" }),
+    k3: () => codeCard({ t: "while: počet cifier čísla", cap: "Kým je číslo kladné, odsekneme mu poslednú cifru celočíselným delením 10 a pripočítame 1 k počítadlu.", draw: false, out: true, code: "n = 4096\np = 0\nwhile n > 0:\n    n = n // 10\n    p += 1\nprint(p)" }),
+    k4: diceCard,
+    k5: () => codeCard({ t: "Zoznam: zmena prvku a pridanie na koniec", cap: "Prvky zoznamu sú očíslované od 0. Priradením z[0] = … prvok zmeníme, metóda append pridá nový prvok na koniec.", draw: false, out: true, code: "z = [3, 8, 1, 6]\nz[0] = 10\nz.append(5)\nprint(z, len(z))" }),
+    k6: () => codeCard({ t: "Metódy zoznamov: append, sort, pop", cap: "Metódy menia samotný zoznam: sort ho zoradí, pop odoberie posledný prvok a vráti ho.", draw: false, out: true, code: "z = [5, 2, 8]\nz.append(1)\nz.sort()\nprint(z)\nx = z.pop()\nprint(x, z)" }),
+    k7: () => codeCard({ t: "Funkcia s návratovou hodnotou", cap: "Pri volaní sa hodnoty argumentov priradia parametrom a a b. Príkaz return ukončí funkciu a vráti výsledok tam, odkiaľ bola volaná.", draw: false, out: true, code: "def vacsie(a, b):\n    if a > b:\n        return a\n    else:\n        return b\n\nprint(vacsie(7, 12))" }),
+    k8: () => codeCard({ t: "Slovník ako počítadlo výskytov", cap: "Pre každé písmeno skontrolujeme, či už je kľúčom v slovníku. Ak áno, zvýšime počet, inak ho pridáme s hodnotou 1.", draw: false, out: true, fast: 1.4, code: "p = {}\nfor ch in 'kokos':\n    if ch in p:\n        p[ch] = p[ch] + 1\n    else:\n        p[ch] = 1\nprint(p)" }),
+    k9: () => flowCard({ t: "Textový súbor: otvor, čítaj po riadkoch, zatvor", cap: "open otvorí súbor, cyklus for prechádza riadky jeden po druhom a with súbor na konci sám zatvorí. Pri zápise použijeme režim 'w' alebo 'a'.", n: { f: [80, 90, "📄", "data.txt"], p: [280, 90, "🐍", "program"], o: [480, 90, "📝", "vysledok.txt"] }, l: [["f", "p"], ["p", "o"]], h: 170,
+      seq: [{ hi: ["f"], lab: "with open('data.txt') as f:", after: 600 }, { m: [["f", "p", "1️⃣"]], lab: "prvý riadok" }, { m: [["f", "p", "2️⃣"]], lab: "druhý riadok…" }, { m: [["p", "o", "✍️"]], lab: "zápis výsledku, súbory sa zatvoria ✓" }] })
+  };
+  THEMES["4rocnik-python-ucebnica"] = K4;
+  ["k1-jazyk-python", "k2-opakovane-vypocty", "k3-podmienky-while", "k4-moduly", "k5-zoznamy", "k6-metody-zoznamov", "k7-funkcie", "k8-slovniky", "k9-textove-subory"].forEach(n => { const k = n.split("-")[0]; THEMES["4rocnik-python-" + n] = { [k]: K4[k] }; });
   function themeInsert() { const T = THEMES[LESSON]; if (!T) return; const f = T[STEPS[S.cur].id]; if (!f || main.querySelector(".wfx-card")) return;
     const th = main.querySelector(".theory"); if (!th) return; try { th.insertAdjacentElement("afterend", f()); } catch (e) {} }
+
+  /* ===== STATICKÉ STRÁNKY (teória 4. ročník): postupné zobrazovanie, živé obrázky a kartičky podľa nadpisov ===== */
+  const archCard = () => flowCard({ t: "Von Neumannova architektúra: program a dáta v jednej pamäti", cap: "Program aj dáta sú uložené v operačnej pamäti. Procesor z nej postupne číta inštrukcie, vykonáva ich a výsledky zapisuje späť.", n: { s: [80, 90, "💽", "disk"], r: [280, 90, "📏", "RAM"], c: [480, 90, "🧠", "procesor"] }, l: [["s", "r"], ["r", "c"]], h: 170,
+    seq: [{ m: [["s", "r", "📄"]], lab: "program sa načíta do pamäte", ms: 1600 }, { m: [["r", "c", "🔢"]], lab: "procesor číta inštrukcie a dáta…" }, { m: [["c", "r", "✅"]], lab: "…a výsledky zapisuje späť" }] });
+  const osCard = () => flowCard({ t: "Operačný systém medzi programom a hardvérom", cap: "Aplikácie nepristupujú k hardvéru priamo. Požiadajú operačný systém, ktorý spravuje procesor, pamäť, súbory aj zariadenia.", n: { a: [80, 90, "📝", "aplikácia"], o: [280, 90, "🖥️", "operačný systém"], h: [480, 90, "🔩", "hardvér"] }, l: [["a", "o"], ["o", "h"]], h: 170,
+    seq: [{ m: [["a", "o", "💾"]], lab: "systémové volanie: ulož súbor" }, { hi: ["o"], lab: "OS pridelí miesto na disku", after: 300 }, { m: [["o", "h", "📦"]], lab: "ovládač zapíše údaje" }, { m: [["h", "a", "✅"]], lab: "hotovo ✓" }] });
+  const mailCard = () => flowCard({ t: "Cesta e-mailu cez poštové servery", cap: "Klient odošle správu cez SMTP na svoj server, ten ju doručí na server príjemcu. Príjemca si ju vyzdvihne protokolom IMAP alebo POP3.", n: { a: [70, 90, "🧑‍💻", "odosielateľ"], s1: [220, 90, "🖥️", "server A"], s2: [370, 90, "🖥️", "server B"], b: [500, 90, "📥", "príjemca"] }, l: [["a", "s1"], ["s1", "s2"], ["s2", "b"]], h: 170,
+    seq: [{ m: [["a", "s1", "✉️"]], lab: "SMTP" }, { m: [["s1", "s2", "✉️"]], lab: "SMTP medzi servermi" }, { m: [["s2", "b", "✉️"]], lab: "IMAP / POP3 ✓" }] });
+  const mergeCard = () => flowCard({ t: "Hromadná korešpondencia: šablóna + zoznam = veľa listov", cap: "Hlavný dokument obsahuje polia (napr. «Meno»). Word ich vyplní údajmi z každého riadka zdroja a vytvorí samostatný list pre každého adresáta.", n: { d: [90, 50, "📄", "hlavný dokument"], z: [90, 170, "📋", "zoznam adresátov"], m: [290, 110, "⚙️", "zlúčenie"], l: [490, 110, "🗂️", "hotové listy"] }, l: [["d", "m"], ["z", "m"], ["m", "l"]], h: 230,
+    seq: [{ m: [["d", "m", "«»"], ["z", "m", "👤"]], lab: "šablóna s poľami + riadok zoznamu" }, { m: [["m", "l", "✉️"]], lab: "list pre Annu" }, { m: [["z", "m", "👤"]], lab: "ďalší riadok…" }, { m: [["m", "l", "✉️"]], lab: "list pre Petra ✓" }] });
+  const fsCard = () => treeCard({ t: "Súborový systém: stromová štruktúra", cap: "Súbory sú uložené v adresároch, ktoré tvoria strom. Absolútna cesta začína koreňom a vymenúva všetky adresáre až po súbor.", sep: "\\", px: 280, nodes: [[0, "💽", "C:"], [1, "📁", "Users"], [2, "📁", "ziak"], [3, "📁", "Dokumenty"], [4, "📄", "maturita.docx"], [1, "📁", "Windows"]], path: [0, 1, 2, 3, 4] });
+  const STATIC_MAP = [
+    [/ihličkov|tlačiar/i, () => printCard()], [/spracovanie zvuku|digitalizáci.*zvuk|vzorkovan/i, () => waveCard()], [/bitmapov|rastrov/i, () => pixCard()], [/vektorov/i, () => vecCard()],
+    [/kompresi/i, () => jpgCard()], [/číseln.*sústav|dvojkov/i, () => bitsCard()], [/kódovanie znak|unicode|ascii/i, () => uniCard()], [/farebn.*model|\bRGB\b/i, () => rgbCard()],
+    [/pevn.*disk|vonkajšie pamäte|\bHDD\b/i, () => hddCard()], [/škodliv|malvér|vírus|typy infiltráci/i, () => virCard()], [/počítačov.*siet|topológ|druhy sietí/i, () => rangeCard()], [/\bTCP|protokol/i, () => tcpCard()],
+    [/\bURL\b|^internet a web|^čo je internet|world wide web/i, () => urlCard()], [/heslo|hesl[áa]/i, () => pwdCard()], [/kybernetick|zabezpečenie počítača|počítačová bezpečnosť|kriminalit/i, () => layersCard()], [/architektúr|von neumann/i, archCard],
+    [/princíp.*operačn|operačn.*systém/i, osCard], [/súborov.*systém/i, fsCard], [/elektronick.*pošt|store-and-forward|odložená komunikácia/i, mailCard], [/vzorec pre|^čo je tabuľkový procesor/i, () => partsCard({ t: "Vzorec v tabuľkovom procesore", cap: "Vzorec začína znakom =. Za ním je názov funkcie a v zátvorke oblasť buniek, s ktorými funkcia počíta.", parts: [["=", "začiatok", "#7A3FC2"], ["PRIEMER", "funkcia", "#C0392B"], ["(", "", "#9AA7C4"], ["B2:B8", "oblasť", "#2F5BEA"], [")", "", "#9AA7C4"]], fs: 20 })], [/hromadn.*korešpond/i, mergeCard], [/bezdrôtov|wi-?fi|bluetooth/i, () => mediaCard()],
+    [/^multimédi|digitalizácia videa/i, () => filmCard()], [/^algoritmy$|^čo je algoritmus|^algoritmus, jeho|vývojov.*diagram/i, flowchartCard], [/štatisti|meran.*dát|prezentáci.*dát/i, meanCard], [/histogram/i, histCard], [/cloud/i, () => cloudFlow()]];
+  function staticInit() {
+    const used = new Set(); let n = 0;
+    $$("h2, h3", main).forEach(h => { if (n >= 6 || h.closest(".wfx-card,.toc,nav")) return; const t = h.textContent.trim(); const hit = STATIC_MAP.find(([re, f]) => re.test(t) && !used.has(re)); if (!hit) return;
+      let at = h.nextElementSibling; while (at && at.tagName !== "P" && !/^H[23]$/.test(at.tagName)) at = at.nextElementSibling; const ref = at && at.tagName === "P" ? at : h; let el = null; try { el = hit[1](); } catch (e) {} if (!el) return; used.add(hit[0]); n++; ref.insertAdjacentElement("afterend", el); });
+    if (!RM) { const els = $$(":scope > *, :scope > section > *, :scope > article > *, :scope > div > *", main).filter(el => !/^(SECTION|ARTICLE|SCRIPT|STYLE|NAV)$/.test(el.tagName) && !(el.tagName === "DIV" && el.parentNode === main && el.children.length > 3) && el.getBoundingClientRect().height < innerHeight * 1.5);
+      els.forEach(el => { el.classList.add("wrv"); pend.push(el); }); pend.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top); requestAnimationFrame(() => requestAnimationFrame(reveal)); setTimeout(() => { pend.forEach(el => el.classList.add("wshow")); }, 30000); }
+    try { chartsScan(null, true); themeScan(); } catch (e) {} }
+  if (STATIC) { staticInit(); return; }
 
   /* --- obal okolo pôvodných funkcií (logika ostáva rovnaká) --- */
   const _render = render;
