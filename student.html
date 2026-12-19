@@ -103,7 +103,7 @@ const strip = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, 
 const hodKey = h => String(h || "").replace(/\s*\((nedokončené|nedokoncene|oprava|opravné|opravne)\)\s*$/i, "").trim().replace(/\s+/g, " ");
 const isDU = h => /(^|[\s_.\-–(])D[UÚ]([\s_.\-–:)]|\d|$)|domáca úloha|domáce úlohy/i.test(h);
 const lessonKey = h => { const t = String(h || ""), m = /(\d+)[._-](\d+)/.exec(t.replace(/^\d+rocnik/i, "")); if (!m) return null; return (/(^|[^a-z])du([^a-z]|$)|domáca úloha/i.test(t) ? "DU " : "") + (+m[1]) + "." + (+m[2]); };
-const keyNum = k => String(k || "").replace("DU ", "").split(".").map(Number);
+const keyNum = k => String(k || "").replace(/^[^\d]*/, "").split(".").map(Number);
 const keySort = (a, b) => { const x = keyNum(a), y = keyNum(b); return (x[0] - y[0]) || (x[1] - y[1]); };
 const parseBody = b => { const m = /(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)/.exec(String(b)); if (!m) return null; const x = parseFloat(m[1].replace(",", ".")), y = parseFloat(m[2].replace(",", ".")); return { b: x, max: y, pct: y ? Math.round(x / y * 100) : null }; };
 const parseCas = c => { const n = Number(c); if (!isNaN(n) && n > 1e11) return n; const d = Date.parse(c); return isNaN(d) ? 0 : d; };
@@ -113,6 +113,8 @@ const f2 = x => x == null ? "–" : x.toFixed(2).replace(".", ",");
 const roc2cls = r => { const t = strip(r); return /prima/.test(t) ? "prima" : /sekunda/.test(t) ? "sekunda" : /tercia/.test(t) ? "tercia" : /kvarta/.test(t) ? "kvarta" : /^1|kvinta/.test(t) ? "1roc" : /^2|sexta/.test(t) ? "2ab" : /^3|septima/.test(t) ? "3roc" : /^4|oktava/.test(t) ? "4roc" : ""; };
 let D = null, KAT = null;
 
+/* názov hodiny z tabuľky: Google Tabuľky si „1.9“ alebo „2.3“ uložia ako dátum alebo číslo – vrátime ho na „1.9“ */
+const hodFix = h => { const t = String(h == null ? "" : h).trim(); if (/^\d{4}-\d{2}-\d{2}T/.test(t) || /^[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2} \d{4} /.test(t)) { const d = new Date(Date.parse(t) + 12 * 36e5); return isNaN(d) ? t : d.getDate() + "." + (d.getMonth() + 1); } return t; };
 /* ---------- obdobia: 1. polrok 1. 9. – 31. 1., 2. polrok 1. 2. – 30. 6. ---------- */
 const now = new Date(), y0 = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1, O = [];
 for (let y = y0; y >= y0 - 1; y--) { const sr = `${y}/${String(y + 1).slice(2)}`;
@@ -149,7 +151,10 @@ function render() {
   const o = O.find(x => x[0] === $("#obd").value) || O[0], od = o[2].getTime(), doT = o[3].getTime(), inP = t => t >= od && t < doT;
   const cls = roc2cls(D.roc);
   $("#meno").textContent = D.meno; $("#skup").textContent = `${D.skupina} · ${D.roc}`; $("#stamp").textContent = fmt(D.cas || Date.now());
-  const OP = new Map((D.opravy || []).map(r => [hodKey(r[0]), { z: zn(r[1]), pozn: r[2] }]));
+  const NAZ = new Map((D.nazvy || []).map(r => [hodFix(r[0]), String(r[1] || "").trim()]).filter(r => r[0] && r[1])), NAZK = new Map();
+  NAZ.forEach((n, h) => { if (!/test/i.test(h)) { const k = lessonKey(h); if (k) NAZK.set(k, n); } });
+  const disp = (h, fb) => NAZ.get(h) || (!/test/i.test(h) && NAZK.get(lessonKey(h))) || fb || h;
+  const OP = new Map((D.opravy || []).map(r => [hodKey(hodFix(r[0])), { z: zn(r[1]), pozn: r[2] }]));
   const all = (D.vysledky || []).map(r => ({ cas: parseCas(r[0]), hod: hodKey(r[1]), body: r[2], p: parseBody(r[2]), z: zn(r[3]) })).filter(x => x.hod);
   const mine = all.filter(x => inP(x.cas));
   const G = new Map(); mine.forEach(x => { const g = G.get(x.hod) || []; g.push(x); G.set(x.hod, g); });
@@ -170,8 +175,8 @@ function render() {
   /* chýbajúce: hodiny a DÚ, ktoré v období odovzdal aspoň jeden spolužiak; „mám“ = moje odovzdanie kedykoľvek alebo známka od učiteľa */
   const have = new Set(all.map(x => lessonKey(x.hod))); OP.forEach((op, h) => { if (op.z) have.add(lessonKey(h)); });
   const cd = new Map(); (D.trieda || []).forEach(r => { if (!inP(parseCas(r[0]))) return; const k = lessonKey(r[1]); if (k && !cd.has(k)) cd.set(k, hodKey(r[1])); });
-  CFG.forEach(k => { if (!cd.has(k)) cd.set(k, k.startsWith("DU ") ? k.slice(3) + " DU" : k); });
-  const miss = [...cd.entries()].filter(([k]) => !have.has(k)).map(([k, h]) => { const l = najdi(k, cls); return { k, du: k.startsWith("DU"), nazov: l ? l.title : h, url: l ? l.url : "" }; }).sort((a, b) => (a.du - b.du) || keySort(a.k, b.k));
+  CFG.forEach(k => { if (!cd.has(k)) cd.set(k, k.startsWith("DU ") ? "DÚ " + k.slice(3) : "Hodina " + k); });
+  const miss = [...cd.entries()].filter(([k]) => !have.has(k)).map(([k, h]) => { const l = najdi(k, cls); return { k, du: k.startsWith("DU"), nazov: disp(h, l ? l.title : h), url: l ? l.url : "" }; }).sort((a, b) => (a.du - b.du) || keySort(a.k, b.k));
 
   $("#kpis").innerHTML = [["Odovzdané hodiny", hod.filter(r => r.n).length], ["Odovzdané DÚ", du.filter(r => r.n).length], ["Chýbajúce úlohy", miss.length], ["Priemerná úspešnosť", (() => { const p = rows.map(r => r.last && r.last.p && r.last.p.pct).filter(x => x != null); return p.length ? Math.round(p.reduce((a, b) => a + b, 0) / p.length) + " %" : "–"; })()]].map(([a, b]) => `<div class="kpi"><b>${b}</b><span>${a}</span></div>`).join("");
 
@@ -182,7 +187,7 @@ function render() {
     : `<h2 style="color:var(--g1);margin:0">✓ Nič ti nechýba</h2><div class="muted" style="font-size:13px;margin-top:4px">Máš odovzdané všetko, čo tvoja skupina v tomto období robila.</div>`;
 
   const table = L => L.length ? `<div class="tw"><table><thead><tr><th class="l">Názov</th><th class="hide-m">Odovzdané</th><th>Body</th><th>Známka</th></tr></thead><tbody>${L.map(r => {
-      const name = esc(r.h);
+      const name = esc(disp(r.h));
       return `<tr><td class="l">${name}${r.n > 1 ? ` <span class="muted" style="font-size:12px">(${r.n} pokusy, počíta sa posledný)</span>` : ""}${r.op ? `<div class="note">✎ známku upravil učiteľ${r.op.pozn ? ": " + esc(r.op.pozn) : ""}${r.last && r.last.z ? ` (pôvodne ${r.last.z})` : ""}</div>` : ""}</td><td class="hide-m">${r.last ? esc(fmt(r.last.cas)) : "–"}</td><td>${r.last ? esc(r.last.body) : "–"}</td><td><span class="z z${r.z || 0}${r.op ? " zo" : ""}">${r.z || "?"}</span></td></tr>`; }).join("")}</tbody></table></div>`
     : `<div class="empty">V tomto období zatiaľ nič.</div>`;
   $("#tHod").innerHTML = table(hod); $("#tDu").innerHTML = table(du);
