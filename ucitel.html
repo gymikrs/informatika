@@ -29,7 +29,7 @@ button,select,input{font:inherit}
 .kpi{background:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 10px 24px -18px rgba(10,20,60,.5)}
 .kpi b{display:block;font-size:26px;color:var(--blue)}
 .kpi span{font-size:13px;color:var(--muted);font-weight:700}
-.tw{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:10px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
 table{border-collapse:separate;border-spacing:0;width:100%;font-size:13.5px}
 th,td{padding:6px 8px;border-bottom:1px solid #C9D2E0;border-right:1px solid #C9D2E0;text-align:center;white-space:nowrap}
 table{border-top:1px solid #C9D2E0;border-left:1px solid #C9D2E0}
@@ -79,6 +79,8 @@ th.so{cursor:pointer;user-select:none}th.so:hover{color:var(--blue)}th.so .ar{fo
 .bar2{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 #edDelBox{margin-top:8px;border-top:1px solid var(--line);padding-top:8px;font-size:13px}
 #printArea{display:none}
+#fhead{position:fixed;z-index:15;overflow:hidden;display:none;box-shadow:0 6px 10px -8px rgba(10,20,60,.45);border-left:1px solid #C9D2E0}
+#fhead table{width:auto}#fhead thead th{position:relative!important;top:auto!important}
 @media print{body.pr>*:not(#printArea){display:none!important}body.pr #printArea{display:block}body{background:#fff}
  #printArea h2{font-size:13pt;margin:0 0 2mm}#printArea .pm{font-size:8.5pt;color:#444;margin-bottom:2mm}
  #printArea table{border-collapse:collapse;width:100%;font-size:8.5pt}#printArea th,#printArea td{border:.6pt solid #555;padding:1mm 1.2mm;text-align:center;white-space:nowrap}
@@ -319,17 +321,17 @@ function viewTab(V, R, M) {
     return `<td class="${cls}"><span class="z z${z || 5} ce${n > 1 ? " r" : ""}${c.op ? " zo" : ""}" data-n="${n}" ${ed} data-orig="${p ? p.z || "" : ""}" data-tip="${esc(tip)}">${z || "?"}</span></td>`; };
   M.st.forEach(s => {
     h += `<tr><th class="l">${esc(s.meno)}${s.st && s.st.km && s.st.km !== s.st.sk ? ` <span class="muted" style="font-weight:400;font-size:12px">${esc(s.st.km)}</span>` : ""}</th>` + M.hodL.map(x => cell(s, x, false, false)).join("") + M.duL.map((x, i) => cell(s, x, true, i === 0)).join("") +
-      `<td class="du1">${M.hodL.filter(x => s.cells[x] && s.cells[x].list.length).length} / ${M.hodL.length}</td><td>${M.duL.filter(x => s.cells[x] && s.cells[x].list.length).length} / ${M.duL.length}</td><td><b data-tip="${esc(`hodiny: ${s.w.nh} × váha ${W_HOD}, DÚ: ${s.w.nd} × váha ${W_DU}`)}">${f2(s.w.v)}</b></td></tr>`; });
+      `<td class="du1">${M.hodL.filter(x => s.cells[x] && (s.cells[x].list.length || s.cells[x].z)).length} / ${M.hodL.length}</td><td>${M.duL.filter(x => s.cells[x] && (s.cells[x].list.length || s.cells[x].z)).length} / ${M.duL.length}</td><td><b data-tip="${esc(`hodiny: ${s.w.nh} × váha ${W_HOD}, DÚ: ${s.w.nd} × váha ${W_DU}`)}">${f2(s.w.v)}</b></td></tr>`; });
   h += `</tbody></table></div><div class="lg">${[1, 2, 3, 4, 5].map(z => `<span><i style="background:${COLS[z]}"></i>${z}</span>`).join("")}<span><i style="background:#F1F3F7"></i>neodovzdané</span><span><i style="background:#FFF8E5;border:2px dashed #F2A516"></i>rozpracovaná</span><span>malé číslo = počet pokusov</span><span><i style="background:#fff;box-shadow:0 0 0 2px #7A3FC2"></i>✎ známka zmenená tebou (klikni na ľubovoľné políčko)</span><span>Vážený priemer = (Σ známka × váha) / Σ váh; hodina 0,5, DÚ 0,25</span></div>`;
   return h;
 }
 function viewHod(V, R, M) {
   if (!M.hod.length) return `<div class="empty">Žiadne hodiny pre zvolený filter.</div>`;
   let h = `<div class="tw"><table><thead><tr><th class="l">Hodina</th><th>Odovzdalo</th><th>Priemerná známka</th><th>Úspešnosť</th><th class="l">Rozloženie známok</th><th class="l">Ešte nemajú</th></tr></thead><tbody>`;
-  M.hod.forEach((x, ix) => { const du = isDU(x), firstDu = du && (ix === 0 || !isDU(M.hod[ix - 1])); if (firstDu) h += `<tr><th class="l" colspan="6" style="background:#7A3FC2;color:#fff">🏠 Domáce úlohy · váha 0,25</th></tr>`; else if (ix === 0) h += `<tr><th class="l" colspan="6" style="background:var(--blue2);color:#fff">📘 Hodiny · váha 0,5</th></tr>`; const picks = M.st.map(s => s.cells[x] && s.cells[x].pick).filter(Boolean), z = M.st.map(s => s.cells[x] && s.cells[x].z).filter(Boolean), pc = picks.map(p => p.pct).filter(v => v != null);
+  M.hod.forEach((x, ix) => { const du = isDU(x), firstDu = du && (ix === 0 || !isDU(M.hod[ix - 1])); if (firstDu) h += `<tr><th class="l" colspan="6" style="background:#7A3FC2;color:#fff">🏠 Domáce úlohy · váha 0,25</th></tr>`; else if (ix === 0) h += `<tr><th class="l" colspan="6" style="background:var(--blue2);color:#fff">📘 Hodiny · váha 0,5</th></tr>`; const picks = M.st.map(s => s.cells[x] && s.cells[x].pick).filter(Boolean), maju = M.st.filter(s => s.cells[x] && (s.cells[x].list.length || s.cells[x].z)).length, z = M.st.map(s => s.cells[x] && s.cells[x].z).filter(Boolean), pc = picks.map(p => p.pct).filter(v => v != null);
     const avg = z.length ? z.reduce((a, b) => a + b, 0) / z.length : null, pavg = pc.length ? Math.round(pc.reduce((a, b) => a + b, 0) / pc.length) : null;
-    const d = [1, 2, 3, 4, 5].map(k => z.filter(v => v === k).length), miss = M.st.filter(s => !s.cells[x] || !s.cells[x].list.length).map(s => s.meno);
-    h += `<tr><th class="l">${esc(x)}</th><td>${picks.length} / ${M.st.length}</td><td><b>${avg ? avg.toFixed(2).replace(".", ",") : "–"}</b></td><td><div style="display:flex;gap:8px;align-items:center"><div class="bar"><i style="width:${pavg || 0}%"></i></div>${pavg != null ? pavg + " %" : "–"}</div></td>
+    const d = [1, 2, 3, 4, 5].map(k => z.filter(v => v === k).length), miss = M.st.filter(s => !s.cells[x] || !(s.cells[x].list.length || s.cells[x].z)).map(s => s.meno);
+    h += `<tr><th class="l">${esc(x)}</th><td>${maju} / ${M.st.length}</td><td><b>${avg ? avg.toFixed(2).replace(".", ",") : "–"}</b></td><td><div style="display:flex;gap:8px;align-items:center"><div class="bar"><i style="width:${pavg || 0}%"></i></div>${pavg != null ? pavg + " %" : "–"}</div></td>
       <td class="l"><div class="dist" data-tip="${esc([1, 2, 3, 4, 5].map((k, i) => k + ": " + d[i]).join("  "))}">${d.map((c, i) => c ? `<i style="width:${c / z.length * 100}%;background:${COLS[i + 1]}"></i>` : "").join("")}</div></td>
       <td class="miss">${miss.length ? esc(miss.join(", ")) : `<span class="ok">všetci ✓</span>`}</td></tr>`; });
   return h + `</tbody></table></div>` + (RAW.roster ? "" : `<div class="lg">„Ešte nemajú“ porovnáva so žiakmi, ktorí odovzdali aspoň jednu hodinu.</div>`);
@@ -490,6 +492,31 @@ $("#edbox").addEventListener("click", async e => {
 const tip = $("#tip");
 document.addEventListener("mouseover", e => { const t = e.target.closest("[data-tip]"); if (!t) { tip.style.display = "none"; return; } tip.textContent = t.dataset.tip; tip.style.whiteSpace = "pre-line"; tip.style.display = "block"; });
 document.addEventListener("mousemove", e => { if (tip.style.display === "block") { tip.style.left = Math.min(e.clientX + 14, innerWidth - 300) + "px"; tip.style.top = (e.clientY + 16) + "px"; } });
+
+/* ---------- nadpisy stĺpcov ostávajú hore pri posúvaní stránky ---------- */
+const FH = document.createElement("div"); FH.id = "fhead"; document.body.appendChild(FH);
+let FHsrc = null;
+function fhBuild() {
+  FH.innerHTML = ""; FH.style.display = "none"; FHsrc = null;
+  const tw = document.querySelector("#view .tw"), tb = tw && tw.querySelector("table"), th = tb && tb.tHead; if (!th) return;
+  const c = tb.cloneNode(false), h = th.cloneNode(true); c.appendChild(h); c.style.width = tb.getBoundingClientRect().width + "px";
+  const o = [...th.querySelectorAll("th")], n = [...h.querySelectorAll("th")];
+  o.forEach((x, i) => { const r = x.getBoundingClientRect(); n[i].style.width = n[i].style.minWidth = n[i].style.maxWidth = r.width + "px"; n[i].style.height = r.height + "px"; });
+  FH.appendChild(c); FHsrc = { tw, th, c }; fhSync();
+}
+function fhSync() {
+  if (!FHsrc || !document.contains(FHsrc.tw)) { FH.style.display = "none"; return; }
+  const { tw, th, c } = FHsrc, top = document.querySelector("header").getBoundingClientRect().bottom, r = tw.getBoundingClientRect(), hr = th.getBoundingClientRect();
+  if (hr.top >= top || r.bottom - hr.height - 30 < top) { FH.style.display = "none"; return; }
+  FH.style.display = "block"; FH.style.top = top + "px"; FH.style.left = (r.left + tw.clientLeft) + "px"; FH.style.width = tw.clientWidth + "px";
+  const sl = tw.scrollLeft; c.style.transform = `translateX(${-sl}px)`;
+  c.querySelectorAll("tr").forEach(tr => { const f = tr.firstElementChild; if (f && (f.classList.contains("l") || f.classList.contains("gx"))) { f.style.transform = `translateX(${sl}px)`; f.style.zIndex = 4; } });
+}
+addEventListener("scroll", fhSync, { passive: true });
+document.addEventListener("scroll", e => { if (FHsrc && e.target === FHsrc.tw) fhSync(); }, { capture: true, passive: true });
+addEventListener("resize", () => fhBuild());
+new MutationObserver(() => requestAnimationFrame(fhBuild)).observe($("#view"), { childList: true });
+FH.addEventListener("click", e => { const so = e.target.closest("[data-sort]"); if (so) { const t = document.querySelector(`#view [data-sort="${so.dataset.sort}"]`); if (t) t.click(); } });
 
 /* ---------- štart ---------- */
 if (window.__MOCK) { RAW = prepare(window.__MOCK); showApp(); }
