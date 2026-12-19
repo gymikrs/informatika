@@ -367,7 +367,7 @@ table.res td:last-child,table.res th:last-child{text-align:right}
 .cev{font-size:12.5px;line-height:1.3;background:var(--accSoft);border-left:4px solid var(--acc);border-radius:6px;padding:4px 6px}
 .cev.new{background:var(--okSoft);border-left-color:var(--ok)}
 .cev.maybe{background:var(--amberSoft);border-left-color:var(--amber);opacity:.85}
-</style><link rel="stylesheet" href="du-sablona.css">
+</style><link rel="stylesheet" href="du-sablona.css"><link rel="stylesheet" href="sim.css"><script src="sim.js"></script>
 </head><body>
 <header class="top" id="top"></header><main id="main" tabindex="-1"></main>
 <script>
@@ -714,6 +714,7 @@ const THEORY = {
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function maxOf(T) { return T.max || (T.qs ? T.qs.length : T.items ? T.items.length : T.panels ? T.panels.filter(p => p.q).length : 0); }
+SIMDU.install(STEPS, STEP_TASKS, TASKS, THEORY, { sims: [["klient", "a"], ["sync", "a"]] }); /* BONUSOVÉ SIMULÁTORY bez bodov (sim.js) */
 const MAX = Object.values(TASKS).reduce((a, T) => a + maxOf(T), 0);
 function fresh() { return { v: 1, attempt: 1, early: false, confirmEarly: false, name: "", cls: CLASS_DEFAULT, cur: 0, started: null, finished: null, t: {}, d: {}, ord: {}, sel: {}, found: {}, forder: [], fmsg: "", wz: { step: 1, meno: "", mail: "", pass: "", proto: "" }, res: {} }; }
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 1) return Object.assign(fresh(), o); } } catch (e) {} return null; }
@@ -858,9 +859,10 @@ function memo() { const L = THEORY[STEPS[S.cur].id]; return L ? `<section class=
 function nextBar() { const n = STEPS[S.cur + 1]; return memo() + (n ? `<div class="next"><button class="primary" data-go="${S.cur + 1}">${n.id === "vysledok" ? "🏆 Zobraziť výsledok" : "Ďalšia misia: " + n.title + " ▶"}</button></div>` : ""); }
 
 const VIEWS = {
+  sim() { return SIMDU.view(); },
   start() {
     return `<div class="hero"><div><p class="kicker">Informatika · Prima · domáca úloha k hodine 2.3</p><h1>Domáca úloha: E‑mailoví klienti</h1>
-      <p style="font-size:18.5px">Haf, ahoj! Som <b>Doručko</b>, psík poštár. Čaká nás <b>6 misií</b> a <b>15 úloh</b>: nájdeš e‑mailové klienty na stole, preskúmaš Thunderbird aj poštu v mobile, zistíš, ako sa správy dostanú všade, pridáš účet, upraceš schránku a naplánuješ si týždeň v kalendári. Potrvá to asi <b>20 minút</b> a môžeš získať <b>${MAX} ⭐</b>.</p>
+      <p style="font-size:18.5px">Haf, ahoj! Som <b>Doručko</b>, psík poštár. Čaká nás <b>6 misií</b> a <b>15 úloh</b>: nájdeš e‑mailové klienty na stole, preskúmaš Thunderbird aj poštu v mobile, zistíš, ako sa správy dostanú všade, pridáš účet, upraceš schránku a naplánuješ si týždeň v kalendári. Potrvá to asi <b>20 minút</b> (+ 🧪 bonusový simulátor bez bodov) a môžeš získať <b>${MAX} ⭐</b>.</p>
       <div class="mlist">${STEPS.slice(1, -1).map((s, i) => `<div class="mcard" style="background:${s.col}">${s.ic} Misia ${i + 1}<small>${s.title}</small></div>`).join("")}</div></div>${HERO}</div>
       <div class="task" style="margin-top:16px"><label class="f" for="nm">Meno a priezvisko</label><input class="in" id="nm" data-field="name" value="${esc(S.name)}" autocomplete="name" placeholder="napr. Jana Nová">
       <label class="f">Trieda</label><div class="row" style="margin-top:0">${CLASSES.map(c => `<button class="ghost ${S.cls === c ? "on" : ""}" data-cls="${c}">${c}</button>`).join("")}</div>
@@ -969,7 +971,7 @@ const VIEWS = {
     const pct = Math.round(total() / MAX * 100), g = gr;
     return `<div class="result"><h2>🏆 Hotovo, ${esc(S.name.trim().split(" ")[0])}!</h2>${say(g <= 2 ? "Haf, haf! Si skvelý poštár! Klientov poznáš, schránka je upratená a týždeň naplánovaný. 🐶📬" : "Dobrá práca! Pozri si vysvetlenia pri úlohách, kde si sa pomýlil, a vyskúšaj si e‑mailový klient aj doma v mobile.", "wow")}
       <div class="bign"><span class="n">${total()}</span><span class="of">z ${MAX} ⭐ (${pct} %)</span><div class="grade"><b>${g}</b><span>známka</span></div></div>
-      <table class="res"><thead><tr><th>Misia</th><th>Body</th></tr></thead><tbody>${STEPS.slice(1, -1).map(s => { const ts = STEP_TASKS[s.id], a = ts.reduce((x, t) => x + S.t[t].score, 0), m = ts.reduce((x, t) => x + maxOf(TASKS[t]), 0); return `<tr><td>${s.ic} ${s.title}</td><td>${a} / ${m}</td></tr>`; }).join("")}</tbody></table>
+      <table class="res"><thead><tr><th>Misia</th><th>Body</th></tr></thead><tbody>${STEPS.slice(1, -1).filter(s => s.id !== "sim").map(s => { const ts = STEP_TASKS[s.id], a = ts.reduce((x, t) => x + S.t[t].score, 0), m = ts.reduce((x, t) => x + maxOf(TASKS[t]), 0); return `<tr><td>${s.ic} ${s.title}</td><td>${a} / ${m}</td></tr>`; }).join("")}</tbody></table>
       <div class="row">${sendResults()}</div>
       ${S.early ? `<p class="muted" style="margin-top:12px">Domácu úlohu si ukončil predčasne, nedokončené úlohy majú 0 ⭐.</p>` : ""}
       <div class="vedel" style="margin-top:16px;background:#EEF3FB;border-color:#B9C8EA;border-left-color:#2F5BEA;color:#16213A"><b>🔒 Domáca úloha je odoslaná a uzamknutá.</b> Platí známka z tohto pokusu, opakovať ju nie je možné. Svoje odpovede aj vysvetlenia si môžeš kedykoľvek pozrieť v jednotlivých misiách hore.</div></div>`;
