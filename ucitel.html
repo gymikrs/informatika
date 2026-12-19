@@ -79,6 +79,10 @@ th.so{cursor:pointer;user-select:none}th.so:hover{color:var(--blue)}th.so .ar{fo
 .bar2{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
 #edDelBox{margin-top:8px;border-top:1px solid var(--line);padding-top:8px;font-size:13px}
 #printArea{display:none}
+table.fit tbody td,table.fit tbody th{padding:0 6px;height:var(--rh);font-size:var(--fs)}
+table.fit .z,table.fit .zn,table.fit .zr{height:calc(var(--rh) - 3px);width:26px;font-size:var(--fs);border-radius:5px}
+table.fit .z.r::after{top:-4px;font-size:9px;line-height:12px}
+table.fit thead th.rot{height:112px}table.fit thead th.rot div{max-height:106px}
 #fhead{position:fixed;z-index:15;overflow:hidden;display:none;box-shadow:0 6px 10px -8px rgba(10,20,60,.45);border-left:1px solid #C9D2E0}
 #fhead table{width:auto}#fhead thead th{position:relative!important;top:auto!important}
 @media print{body.pr>*:not(#printArea){display:none!important}body.pr #printArea{display:block}body{background:#fff}
@@ -406,6 +410,17 @@ function render() {
   if (t === "?") { $("#kpis").innerHTML = ""; $("#view").innerHTML = viewNep(); return; }
   const { V, R } = filtered(), M = matrix(V); kpis(V, R, M);
   $("#view").innerHTML = VIEW === "tab" ? viewTab(V, R, M) : VIEW === "hod" ? viewHod(V, R, M) : VIEW === "roz" ? viewRoz(V, R) : VIEW === "chy" ? viewChy(V, M) : viewAll(V);
+  if (VIEW === "tab") fitTab();
+}
+/* všetci žiaci naraz na obrazovke: výška riadkov sa prispôsobí oknu (min. 17 px) */
+function fitTab() {
+  const tb = document.querySelector("#view .tw table"); if (!tb || !tb.tBodies[0]) return;
+  const n = tb.tBodies[0].rows.length; if (!n) return;
+  tb.classList.add("fit"); tb.style.setProperty("--rh", "44px"); tb.style.setProperty("--fs", "13.5px");
+  const free = innerHeight - document.querySelector("header").offsetHeight - tb.tHead.offsetHeight - 16;
+  let rh = Math.max(14, Math.min(40, Math.floor(free / n)));
+  for (let i = 0; i < 4; i++) { tb.style.setProperty("--rh", rh + "px"); tb.style.setProperty("--fs", Math.max(10.5, Math.min(13.5, rh * 0.55)) + "px");
+    const over = tb.tBodies[0].offsetHeight - free; if (over <= 0 || rh <= 14) break; rh = Math.max(14, rh - Math.ceil(over / n)); }
 }
 /* ---------- polroky: 1. polrok 1. 9. – 31. 1., 2. polrok 1. 2. – 30. 6. ---------- */
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -514,7 +529,7 @@ function fhSync() {
 }
 addEventListener("scroll", fhSync, { passive: true });
 document.addEventListener("scroll", e => { if (FHsrc && e.target === FHsrc.tw) fhSync(); }, { capture: true, passive: true });
-addEventListener("resize", () => fhBuild());
+addEventListener("resize", () => { if (VIEW === "tab") fitTab(); fhBuild(); });
 new MutationObserver(() => requestAnimationFrame(fhBuild)).observe($("#view"), { childList: true });
 FH.addEventListener("click", e => { const so = e.target.closest("[data-sort]"); if (so) { const t = document.querySelector(`#view [data-sort="${so.dataset.sort}"]`); if (t) t.click(); } });
 
