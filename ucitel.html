@@ -136,6 +136,7 @@ th.so{cursor:pointer;user-select:none}th.so:hover{color:var(--blue)}th.so .ar{fo
 <div id="edbox"><b id="edT"></b><div class="muted" id="edS" style="font-size:12.5px"></div><div class="zb" id="edZ"></div><input id="edN" placeholder="poznámka (nepovinné), napr. opravná písomka"><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="edOk">Uložiť</button><button class="btn sec" id="edRe">Vrátiť pôvodnú</button><button class="btn sec" id="edNo">Zrušiť</button></div><div id="edDelBox"><button class="btn" id="edDel" style="background:var(--g5);padding:6px 12px">🗑 Vymazať známku</button></div><div class="err" id="edE" style="min-height:0;margin-top:6px"></div></div>
 <div id="printArea"></div>
 
+<script src="/stlpce.js"></script>
 <script>
 (() => {
 const URL_API = "https://script.google.com/macros/s/AKfycbzx3u3hlphq6R0QVp_xQvYj2ivmt9LzBDMrElsSwFIiQE2OtdTrOQz4xACNgdn32NtK5Q/exec";
@@ -144,7 +145,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const strip = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const COLS = ["", "var(--g1)", "var(--g2)", "var(--g3)", "var(--g4)", "var(--g5)"];
-let RAW = null, VIEW = "tab", CELLS = new Map(), ALLS = { k: "cas", d: -1 }, ROZALL = false, KAT = null;
+let RAW = null, VIEW = "tab", CELLS = new Map(), ALLS = { k: "cas", d: -1 }, ROZALL = false, KAT = null, OPM = new Map();
 
 /* ---------- úprava údajov ---------- */
 const normTrieda = t => { let s = String(t || "").trim().toUpperCase().replace(/\s+/g, ""); if (!s) return "(bez triedy)"; s = s.replace(/^(\d)\.?([A-Z])$/, "$1.$2"); return s; };
@@ -154,7 +155,8 @@ const pekneMeno = m => normMeno(m).split(" ").map(w => w ? w[0].toUpperCase() + 
 const hodKey = h => String(h || "").replace(/\s*\((nedokončené|nedokoncene|oprava|opravné|opravne)\)\s*$/i, "").trim().replace(/\s+/g, " ");
 /* kľúč hodiny: DU + číslo „n.m“ – z názvu výsledku aj z názvu súboru (1rocnik-1-4-…, prima-du_1_2) */
 const lessonKey = h => { const t = String(h || ""), m = /(\d+)[._-](\d+)/.exec(t.replace(/^\d+rocnik/i, "")); if (!m) return null; return (/(^|[^a-z])du([^a-z]|$)|domáca úloha/i.test(t) ? "DU " : "") + (+m[1]) + "." + (+m[2]); };
-const hodSort = (a, b) => { const pa = (a.match(/^\d+(\.\d+)*/) || ["999"])[0].split(".").map(Number), pb = (b.match(/^\d+(\.\d+)*/) || ["999"])[0].split(".").map(Number); for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d; } return a.localeCompare(b, "sk"); };
+const hodNum = x => (String(x).replace(/^D[UÚ][\s_.:–-]*/i, "").match(/^\d+(\.\d+)*/) || ["999"])[0].split(".").map(Number);
+const hodSort = (a, b) => { const pa = hodNum(a), pb = hodNum(b); for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const d = (pa[i] || 0) - (pb[i] || 0); if (d) return d; } return a.localeCompare(b, "sk"); };
 const parseBody = b => { const m = /(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)/.exec(String(b)); if (!m) return { b: null, max: null, pct: null }; const x = parseFloat(m[1].replace(",", ".")), y = parseFloat(m[2].replace(",", ".")); return { b: x, max: y, pct: y ? Math.round(x / y * 100) : null }; };
 const parseCas = c => { if (typeof c === "number") return c; const n = Number(c); if (!isNaN(n) && n > 1e11) return n; const m = /(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})\s*(\d{1,2})?:?(\d{2})?/.exec(String(c)); if (m) return new Date(+m[3], m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)).getTime(); const d = Date.parse(c); return isNaN(d) ? 0 : d; };
 const fmt = t => t ? new Date(t).toLocaleString("sk-SK", { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
@@ -239,7 +241,7 @@ const forget = () => { sessionStorage.removeItem(KEY); localStorage.removeItem(K
 function showLogin() { $("#loginBox").hidden = false; $("#app").hidden = true; $("#reload").hidden = $("#logout").hidden = true; }
 const nepriradene = () => RAW.V.filter(v => !v.st && !v.skry).concat(RAW.R.filter(r => !r.st && !r.skry));
 function showApp() {
-  katalog().then(() => { if (VIEW === "chy") render(); });
+  katalog().then(() => render());
   $("#loginBox").hidden = true; $("#app").hidden = false; $("#reload").hidden = $("#logout").hidden = false;
   $("#stamp").textContent = "načítané " + fmt(RAW.cas || Date.now());
   const prev = $("#fTrieda").value || localStorage.getItem("ucitelTrieda");
@@ -264,14 +266,27 @@ function filtered() {
   const ok = x => inT(x) && (!x.cas || (x.cas >= od && x.cas < doT)) && (!q || strip(x.st ? x.st.zobraz : x.meno).includes(q) || strip(x.hod).includes(q));
   return { V: RAW.V.filter(ok), R: RAW.R.filter(x => inT(x) && (!q || strip(x.st ? x.st.zobraz : x.meno).includes(q) || strip(x.hod).includes(q))) };
 }
+/* ---------- pevné stĺpce zo stlpce.js (hodiny a DÚ, ktoré skupina robila, aj keď ich nikto neodovzdal) ---------- */
+const STL = Array.isArray(window.STLPCE) ? window.STLPCE : [];
+const gNorm = s => strip(s).replace(/[^a-z0-9]/g, "");
+const polRange = p => { const m = /^(\d{4})-([12])$/.exec(String(p || "")); if (!m) return [0, Infinity]; const y = +m[1]; return m[2] === "1" ? [new Date(y, 8, 1).getTime(), new Date(y + 1, 1, 1).getTime()] : [new Date(y + 1, 1, 1).getTime(), new Date(y + 1, 6, 1).getTime()]; };
+const obdRange = () => [$("#fOd").value ? new Date($("#fOd").value).getTime() : 0, $("#fDo").value ? new Date($("#fDo").value).getTime() + 864e5 : Infinity];
+function cfgKeys(gid) { const [od, doT] = obdRange(), out = new Map(); STL.forEach(c => { if (gNorm(c.skupina) !== gNorm(gid)) return; const [a, b] = polRange(c.polrok); if (b <= od || a >= doT) return; (c.hodiny || []).forEach(n => { const k = lessonKey(String(n)); if (k) out.set(k, false); }); (c.du || []).forEach(n => { const k = lessonKey("DU " + n); if (k) out.set(k, true); }); }); return out; }
 function matrix(V) {
   const best = $("#fPokus").value === "best", S = new Map(), H = new Set(), t = $("#fTrieda").value, q = strip($("#fQ").value.trim());
   if (RAW.roster) (t === "*" ? RAW.RS.G : RAW.RS.G.filter(g => g.id === t)).forEach(g => g.st.forEach(s => { if (!q || strip(s.zobraz).includes(q) || V.some(v => v.st === s)) S.set(s.id, { meno: s.zobraz, st: s, sort: strip(s.pr + " " + s.me), cells: {} }); }));
-  V.forEach(v => { H.add(v.hod); const k = v.st ? v.st.id : v.mk; if (!S.has(k)) S.set(k, { meno: v.st ? v.st.zobraz : pekneMeno(v.meno), st: v.st, sort: v.st ? strip(v.st.pr + " " + v.st.me) : (t => strip(t[t.length - 1] + " " + t.slice(0, -1).join(" ")))(normMeno(v.meno).split(" ")), cells: {} }); const c = S.get(k).cells[v.hod] || (S.get(k).cells[v.hod] = { list: [] }); c.list.push(v); });
+  const GS = RAW.roster && t !== "?" ? (t === "*" ? RAW.RS.G : RAW.RS.G.filter(g => g.id === t)) : [], gids = new Set(GS.map(g => g.id)), CF = new Map(), canon = new Map();
+  GS.forEach(g => cfgKeys(g.id).forEach((du, k) => { if (!CF.has(k)) CF.set(k, { du, cls: roc2cls(g.roc || "") }); }));
+  if (CF.size) { const cnt = new Map(); RAW.V.forEach(v => { if (!v.st || !gids.has(v.st.sk) || /test/i.test(v.hod)) return; const k = lessonKey(v.hod); if (!CF.has(k)) return; const m = cnt.get(k) || new Map(); m.set(v.hod, (m.get(v.hod) || 0) + 1); cnt.set(k, m); });
+    CF.forEach((c, k) => { const m = cnt.get(k); if (m) { canon.set(k, [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "sk"))[0][0]); return; } const l = najdiHod(k, c.cls); canon.set(k, l && isDU(l.title) === c.du ? l.title : (c.du ? k.slice(3) + " DU" : k)); }); }
+  const colOf = h => { if (!canon.size || /test/i.test(h)) return h; const k = lessonKey(h); return canon.has(k) ? canon.get(k) : h; };
+  OPM = new Map(); RAW.OP.forEach((o, key) => { const i = key.indexOf("||"), h = key.slice(i + 2), k2 = key.slice(0, i) + "||" + colOf(h), pr = OPM.get(k2); if (!pr || (o.kedy || 0) >= (pr.kedy || 0)) OPM.set(k2, Object.assign({}, o, { h })); });
+  V.forEach(v => { const hc = colOf(v.hod); H.add(hc); const k = v.st ? v.st.id : v.mk; if (!S.has(k)) S.set(k, { meno: v.st ? v.st.zobraz : pekneMeno(v.meno), st: v.st, sort: v.st ? strip(v.st.pr + " " + v.st.me) : (t => strip(t[t.length - 1] + " " + t.slice(0, -1).join(" ")))(normMeno(v.meno).split(" ")), cells: {} }); const c = S.get(k).cells[hc] || (S.get(k).cells[hc] = { list: [] }); c.list.push(v); });
+  canon.forEach(n => H.add(n));
   S.forEach((s, k) => { s.key = s.st ? s.st.id : "meno:" + k; Object.values(s.cells).forEach(c => { c.list.sort((a, b) => a.cas - b.cas); c.pick = best ? c.list.slice().sort((a, b) => (a.z || 9) - (b.z || 9) || (b.pct || 0) - (a.pct || 0))[0] : c.list[c.list.length - 1]; }); });
-  RAW.OP.forEach((o, key) => { const [sk, h] = key.split("||"); const s = [...S.values()].find(x => x.key === sk); if (!s || !o.z) return; if (!s.cells[h]) s.cells[h] = { list: [], pick: null }; H.add(h); });
-  S.forEach(s => Object.entries(s.cells).forEach(([h, c]) => { c.op = RAW.OP.get(s.key + "||" + h) || null; c.z = c.op && c.op.z ? c.op.z : (c.pick ? c.pick.z : null); }));
-  const first = {}; V.forEach(v => { if (!first[v.hod] || v.cas < first[v.hod]) first[v.hod] = v.cas; });
+  OPM.forEach((o, key) => { const i = key.indexOf("||"), sk = key.slice(0, i), h = key.slice(i + 2); const s = [...S.values()].find(x => x.key === sk); if (!s || !o.z) return; if (!s.cells[h]) s.cells[h] = { list: [], pick: null }; H.add(h); });
+  S.forEach(s => Object.entries(s.cells).forEach(([h, c]) => { c.op = OPM.get(s.key + "||" + h) || null; c.z = c.op && c.op.z ? c.op.z : (c.pick ? c.pick.z : null); }));
+  const first = {}; V.forEach(v => { const hc = colOf(v.hod); if (!first[hc] || v.cas < first[hc]) first[hc] = v.cas; });
   const ho = $("#fHod").value, cmpH = ho === "num" ? hodSort : ho === "numd" ? (a, b) => hodSort(b, a) : ho === "date" ? (a, b) => (first[a] || 0) - (first[b] || 0) || hodSort(a, b) : (a, b) => (first[b] || 0) - (first[a] || 0) || hodSort(a, b);
   const all = [...H].sort(cmpH), hodL = all.filter(h => !isDU(h)), duL = all.filter(isDU);
   S.forEach(s => { s.w = wavg(s, hodL, duL); s.last = Math.max(0, ...Object.values(s.cells).flatMap(c => c.list.map(v => v.cas || 0))); });
@@ -343,6 +358,7 @@ const najdiHod = (key, cls) => (KAT || []).find(l => l.key === key && l.cls.incl
 const obdNazov = () => { const o = $("#fObd"); return o.value === "vl" ? `${$("#fOd").value} – ${$("#fDo").value}` : o.options[o.selectedIndex].text; };
 function chybaju(V, M) {
   const done = new Map(); V.forEach(v => { if (!v.st) return; const k = lessonKey(v.hod); if (!k) return; const g = done.get(v.st.sk) || new Map(); if (!g.has(k)) g.set(k, v.hod); done.set(v.st.sk, g); });
+  new Set(M.st.filter(s => s.st).map(s => s.st.sk)).forEach(sk => { const g = done.get(sk) || new Map(); cfgKeys(sk).forEach((du, k) => { if (!g.has(k)) g.set(k, du ? k.slice(3) + " DU" : k); }); done.set(sk, g); });
   return M.st.filter(s => s.st).map(s => { const have = new Set(RAW.V.filter(v => v.st === s.st).map(v => lessonKey(v.hod))); Object.entries(s.cells).forEach(([h, c]) => { if (c.z || c.list.length) have.add(lessonKey(h)); });
     const cls = roc2cls(s.st.roc || ""), miss = [...(done.get(s.st.sk) || new Map()).entries()].filter(([k]) => !have.has(k)).map(([k, h]) => { const l = najdiHod(k, cls); return { k, du: k.startsWith("DU"), nazov: l ? l.title : h, url: l ? l.url : "" }; }).sort((a, b) => (a.du - b.du) || hodSort(a.k.replace("DU ", ""), b.k.replace("DU ", "")));
     return { s, miss }; });
@@ -447,9 +463,9 @@ $("#view").addEventListener("click", e => {
 let ED = null, EDZ = null;
 $("#edZ").innerHTML = [1, 2, 3, 4, 5].map(z => `<button data-z="${z}" style="background:${COLS[z]}">${z}</button>`).join("");
 $("#edZ").addEventListener("click", e => { const b = e.target.closest("[data-z]"); if (!b) return; EDZ = b.dataset.z; [...$("#edZ").children].forEach(x => x.classList.toggle("on", x === b)); });
-$("#view").addEventListener("click", e => { const c = e.target.closest("[data-ed]"); if (!c) return; const [ziak, hodina] = c.dataset.ed.split("||"), op = RAW.OP.get(c.dataset.ed);
-  ED = { ziak, hodina, orig: c.dataset.orig || "" }; EDZ = op && op.z ? String(op.z) : (c.dataset.orig || null);
-  $("#edT").textContent = c.dataset.who; $("#edS").textContent = hodina + (ED.orig ? ` · známka z hodiny: ${ED.orig}` : " · neodovzdané") + (op ? ` · zmenené na ${op.z}` : "");
+$("#view").addEventListener("click", e => { const c = e.target.closest("[data-ed]"); if (!c) return; const [ziak, hodina] = c.dataset.ed.split("||"), op = OPM.get(c.dataset.ed);
+  ED = { key: c.dataset.ed, ziak, hodina: op ? op.h : hodina, orig: c.dataset.orig || "" }; EDZ = op && op.z ? String(op.z) : (c.dataset.orig || null);
+  $("#edT").textContent = c.dataset.who; $("#edS").textContent = c.dataset.ed.split("||")[1] + (ED.orig ? ` · známka z hodiny: ${ED.orig}` : " · neodovzdané") + (op ? ` · zmenené na ${op.z}` : "");
   [...$("#edZ").children].forEach(x => x.classList.toggle("on", x.dataset.z === EDZ)); $("#edN").value = op ? op.pozn || "" : ""; $("#edRe").hidden = !op; $("#edE").textContent = ""; { const cc = CELLS.get(c.dataset.ed); $("#edDelBox").hidden = !((cc && cc.list.length) || op); $("#edDelBox").innerHTML = `<button class="btn" id="edDel" style="background:var(--g5);padding:6px 12px">🗑 Vymazať známku</button>`; }
   const r = c.getBoundingClientRect(), bx = $("#edbox"); bx.style.display = "block"; bx.style.left = Math.max(8, Math.min(r.left - 120, innerWidth - 356)) + "px"; bx.style.top = (r.bottom + 8 + 260 > innerHeight ? Math.max(8, r.top - 250) : r.bottom + 8) + "px"; tip.style.display = "none"; });
 const edClose = () => { $("#edbox").style.display = "none"; ED = null; };
@@ -458,10 +474,10 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") edClose(); }
 async function edSave(znamka) { if (!ED) return; $("#edE").textContent = ""; $("#edOk").disabled = $("#edRe").disabled = true;
   try { const r = await api({ akcia: "oprava", heslo: heslo(), ziak: ED.ziak, hodina: ED.hodina, znamka, povodna: ED.orig, poznamka: $("#edN").value.trim() }); if (!r.ok) throw new Error(r.err); edClose(); await load(heslo()); }
   catch (er) { $("#edE").textContent = "Nepodarilo sa uložiť, skús znova."; } finally { $("#edOk").disabled = $("#edRe").disabled = false; } }
-$("#edOk").onclick = () => { if (!EDZ) { $("#edE").textContent = "Vyber známku."; return; } if (EDZ === ED.orig && !RAW.OP.get(ED.ziak + "||" + ED.hodina) && !$("#edN").value.trim()) { edClose(); return; } edSave(EDZ); };
+$("#edOk").onclick = () => { if (!EDZ) { $("#edE").textContent = "Vyber známku."; return; } if (EDZ === ED.orig && !OPM.get(ED.key) && !$("#edN").value.trim()) { edClose(); return; } edSave(EDZ); };
 $("#edRe").onclick = () => edSave("");
 $("#edbox").addEventListener("click", async e => {
-  if (!ED) return; const key = ED.ziak + "||" + ED.hodina, c = CELLS.get(key), op = RAW.OP.get(key), n = c ? c.list.length : 0;
+  if (!ED) return; const key = ED.key, c = CELLS.get(key), op = OPM.get(key), n = c ? c.list.length : 0;
   if (e.target.id === "edDel") { $("#edDelBox").innerHTML = `<b style="color:var(--g5)">Vymazať natrvalo ${n ? `${n} ${n === 1 ? "odovzdanie" : n < 5 ? "odovzdania" : "odovzdaní"} (body aj známku)` : ""}${n && op ? " a " : ""}${op ? "tvoju zmenu známky" : ""}?</b><div style="display:flex;gap:6px;margin-top:6px"><button class="btn" id="edDelOk" style="background:var(--g5);padding:6px 12px">Áno, vymazať</button><button class="btn sec" id="edDelNo" style="padding:6px 12px">Nie</button></div><div class="muted" style="font-size:12px;margin-top:4px">Kópia sa uloží do hárku Vymazané.</div>`; return; }
   if (e.target.id === "edDelNo") { $("#edDelBox").innerHTML = `<button class="btn" id="edDel" style="background:var(--g5);padding:6px 12px">🗑 Vymazať známku</button>`; return; }
   if (e.target.id === "edDelOk") { const b = e.target; b.disabled = true; b.textContent = "Mažem…";
