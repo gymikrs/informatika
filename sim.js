@@ -4371,7 +4371,12 @@
   const D = window.SIMDU.D;
   const FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif,"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji"';
   let AC = null;
+  let KF = null;   // klávesnica pre aktívny simulátor
+  document.addEventListener("keydown", e => { if (!KF || !document.contains(KF.cv())) { KF = null; return; } if (e.ctrlKey || e.metaKey || e.altKey) return; if (KF.fn(e.key, e) !== false) e.preventDefault(); });
+  document.addEventListener("pointerdown", e => { if (KF && !(e.target && e.target.closest && e.target.closest(`canvas[data-simanim="${KF.tid}"]`))) KF = null; }, true);
   const HQ = window.SIMDU.HQ = {
+    kbd(tid, fn) { KF = fn ? { tid, fn, cv: () => document.querySelector(`canvas[data-simanim="${tid}"]`) } : null; },
+    kbdOn: tid => !!(KF && KF.tid === tid),
     FONT,
     T: (c, s, x, y, o) => D.t(c, s, x, y, o),
     ac() { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume(); } catch (e) { AC = null; } },
@@ -5965,5 +5970,598 @@
     memo: ["Norma <b>T568B</b>: oranžovobiely, oranžový, zelenobiely, modrý, modrobiely, zelený, hnedobiely, hnedý.", "Oba konce rovnaké = <b>priamy kábel</b>; jeden T568A a druhý T568B = <b>krížený</b>.", "Vodiče skráť na 12 – 14 mm, aby bol plášť v konektore. Kvalitu over <b>testerom</b>."],
     vedel: "Moderné sieťové karty majú funkciu Auto-MDI/X – samy si prehodia vodiče, takže krížené káble už takmer netreba.",
     an: { w: 800, h: 600, pw: 380, ph: 1060, frame, ptr }
+  };
+})();
+/* ===== SUPER SIMULÁTOR: Cesta paketov (Prima 1.2 – internet a jeho pojmy) ===== */
+(function () {
+  "use strict";
+  const { SIMS } = window.SIMDU, D = window.SIMDU.D, G = window.SIMDU.G, Q = window.SIMDU.Q, H = window.SIMDU.HQ, T = H.T;
+  const ND = { ty: [60, 170, "💻", "Ty"], r1: [200, 85], r2: [200, 255], r3: [385, 55], r4: [385, 170], r5: [385, 285], r6: [570, 100], r7: [570, 240], kam: [705, 170, "💻", "Kamarát"] };
+  const ED = [["ty", "r1"], ["ty", "r2"], ["r1", "r3"], ["r1", "r4"], ["r2", "r4"], ["r2", "r5"], ["r3", "r6"], ["r4", "r6"], ["r4", "r7"], ["r5", "r7"], ["r6", "kam"], ["r7", "kam"], ["r3", "r4"], ["r4", "r5"]];
+  const MSGS = ["AHOJ, IDEŠ VON?", "ZAJTRA JE TEST!", "POĎ HRAŤ FUTBAL"];
+  const init = () => ({ cut: [], size: 4, msg: 0, res: null, runs: 0 });
+  const N = st => H.norm(st, "cut", init);
+  function act(st, a, v) {
+    N(st);
+    if (a === "cut") { const i = +v; if (!ED[i]) return false; const k = st.cut.indexOf(i); if (k >= 0) st.cut.splice(k, 1); else st.cut.push(i); return "save"; }
+    if (a === "size") { if (![2, 4, 8].includes(+v)) return false; st.size = +v; return "save"; }
+    if (a === "msg") { if (!MSGS[+v]) return false; st.msg = +v; return "save"; }
+    if (a === "res") { const r = v.split(":").map(Number); st.res = { ok: r[0], lost: r[1], resent: r[2], cuts: r[3], ooo: r[4], n: r[5] }; return true; }
+    if (a === "reset") { H.reset(st, init); return true; }
+    return false;
+  }
+  const alive = (cut, i) => !cut.includes(i);
+  function nbrs(cut, n) { const o = []; ED.forEach(([a, b], i) => { if (!alive(cut, i)) return; if (a === n) o.push([b, i]); else if (b === n) o.push([a, i]); }); return o; }
+  function dist(cut) { const d = { kam: 0 }, q = ["kam"]; while (q.length) { const a = q.shift(); nbrs(cut, a).forEach(([b]) => { if (d[b] == null) { d[b] = d[a] + 1; q.push(b); } }); } return d; }
+  function nextHop(cut, n, rnd) { const d = dist(cut); if (d[n] == null) return null; const opts = nbrs(cut, n).filter(([b]) => d[b] === d[n] - 1); return opts.length ? opts[Math.floor(rnd() * opts.length)] : null; }
+  const LAY = { l: { W: 800, H: 600, map: [12, 12, 776, 340], s: 1, pn: [12, 362, 776, 198] }, p: { W: 380, H: 760, map: [12, 12, 356, 210], s: .46, pn: [12, 232, 356, 480] } };
+  const P = (L, n) => [L.map[0] + 10 + ND[n][0] * (L.map[2] - 20) / 760, L.map[1] + 8 + ND[n][1] * (L.map[3] - 16) / 340];
+  function startRun(st, m, t) {
+    const txt = MSGS[st.msg], n = Math.ceil(txt.length / st.size); let seed = Math.floor(t * 997) % 2147483646 + 1;
+    m.run = { t0: t, n, txt, pk: [], got: {}, order: [], lost: 0, resent: 0, next: 0, last: t - 1, done: false, rnd: () => (seed = seed * 16807 % 2147483647) / 2147483647, log: [] };
+  }
+  function launch(m, seq, t, re) { m.run.pk.push({ seq, at: "ty", to: null, e: null, u: 0, born: t, st: "go", re }); if (re) { m.run.resent++; m.run.log.unshift(`🔁 posielam znova paket ${seq + 1}`); } }
+  function step(st, m, t, dt) {
+    const R = m.run; if (!R || R.done) return;
+    if (R.next < R.n && t - R.last > .4) { launch(m, R.next, t, false); R.next++; R.last = t; }
+    R.pk.forEach(p => {
+      if (p.st !== "go") return;
+      if (!p.to) { if (p.at === "kam") { p.st = "in"; if (R.got[p.seq] == null) { R.got[p.seq] = t; R.order.push(p.seq); R.log.unshift(`✅ prišiel paket ${p.seq + 1}`); H.tone(900 + p.seq * 40, .05, 0, .025); } return; }
+        const h = nextHop(st.cut, p.at, R.rnd); if (!h) { p.wait = (p.wait || 0) + dt; if (p.wait > 1.2) { p.st = "lost"; p.lt = t; R.lost++; R.log.unshift(`❌ paket ${p.seq + 1} nemá cestu`); } return; } p.wait = 0; p.to = h[0]; p.e = h[1]; p.u = 0; }
+      if (!alive(st.cut, p.e)) { p.st = "lost"; p.lt = t; R.lost++; R.log.unshift(`💥 paket ${p.seq + 1} sa stratil na prestrihnutom kábli`); H.tone(160, .15, 0, .04, "sawtooth"); return; }
+      const [ax, ay] = ND[p.at], [bx, by] = ND[p.to], len = Math.hypot(bx - ax, by - ay); p.u += dt * 150 / len; if (p.u >= 1) { p.at = p.to; p.to = null; p.u = 0; }
+    });
+    // TCP: chýbajúce pakety pošli znova
+    for (let s = 0; s < R.next; s++) { if (R.got[s] != null) continue; const live = R.pk.some(p => p.seq === s && p.st === "go"); const lastLost = R.pk.filter(p => p.seq === s && p.st === "lost").map(p => p.lt).sort().pop(); if (!live && lastLost && t - lastLost > 1) { if ((R.tries = R.tries || {})[s] >= 4) { R.fail = true; continue; } R.tries[s] = (R.tries[s] || 0) + 1; launch(m, s, t, true); } }
+    const all = Object.keys(R.got).length === R.n;
+    if (all || (R.fail && !R.pk.some(p => p.st === "go"))) { R.done = true; R.tend = t; const ooo = R.order.some((s, i) => i && s < R.order[i - 1]) ? 1 : 0;
+      window.SIMDU.fire(m.tid, "res", [all ? 1 : 0, R.lost, R.resent, st.cut.length, ooo, R.n].join(":")); (all ? H.snd.win : H.snd.bad)(); }
+  }
+  function frame(c, W, Hh, t, dt, st, m, port) {
+    N(st); const L = LAY[port ? "p" : "l"]; m.ui = []; step(st, m, t, dt);
+    D.bg(c, W, Hh, "#EEF2FF", "#F8FAFC");
+    const [mx, my, mw, mh] = L.map; D.box(c, mx, my, mw, mh, 16, "#0F172A");
+    c.save(); D.rr(c, mx, my, mw, mh, 16); c.clip(); c.fillStyle = "rgba(148,163,184,.08)"; for (let i = 0; i < mw; i += 20) for (let j = 0; j < mh; j += 20) c.fillRect(mx + i, my + j, 1.5, 1.5); c.restore();
+    m.edges = [];
+    ED.forEach(([a, b], i) => { const A = P(L, a), B = P(L, b), ok = alive(st.cut, i), hv = m.hov === i;
+      c.strokeStyle = ok ? (hv ? "#FDE047" : "#475569") : "#7F1D1D"; c.lineWidth = hv ? 5 : 3.5; c.setLineDash(ok ? [] : [6, 6]); c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.stroke(); c.setLineDash([]);
+      const mxp = (A[0] + B[0]) / 2, myp = (A[1] + B[1]) / 2; if (!ok) D.e(c, "✂️", mxp, myp, port ? 13 : 16); m.edges.push([i, A, B]); });
+    Object.keys(ND).forEach(k => { const [x, y] = P(L, k), r = port ? 13 : 20, pc = ND[k][2];
+      if (pc) { D.box(c, x - r * 1.3, y - r, r * 2.6, r * 2, 8, k === "ty" ? "#2563EB" : "#16A34A"); D.e(c, pc, x, y - 1, r * 1.1); T(c, ND[k][3], x, y + r + 10, { s: port ? 9.5 : 11.5, b: 1, c: "#E2E8F0" }); }
+      else { c.fillStyle = "#334155"; c.beginPath(); c.arc(x, y, r, 0, 6.29); c.fill(); c.strokeStyle = "#94A3B8"; c.lineWidth = 2; c.stroke(); D.e(c, "📡", x, y, r * .95); if (!port) T(c, k.toUpperCase(), x, y + r + 10, { s: 10, b: 1, c: "#94A3B8" }); } });
+    // pakety
+    const R = m.run;
+    if (R) R.pk.forEach(p => { let x, y; if (p.st === "go") { const A = P(L, p.at), B = p.to ? P(L, p.to) : A; x = D.lerp(A[0], B[0], p.u); y = D.lerp(A[1], B[1], p.u); }
+      else if (p.st === "lost" && t - p.lt < .8) { const [ax, ay] = ND[p.at], A = P(L, p.at), B = p.to ? P(L, p.to) : A; x = D.lerp(A[0], B[0], p.u); y = D.lerp(A[1], B[1], p.u); const u = (t - p.lt) / .8; c.globalAlpha = 1 - u; c.strokeStyle = "#EF4444"; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 8 + u * 24, 0, 6.29); c.stroke(); c.globalAlpha = 1; return; } else return;
+      const s = port ? 9 : 13, col = ["#F59E0B", "#22D3EE", "#A78BFA", "#F472B6", "#4ADE80", "#FB923C", "#60A5FA", "#FACC15"][p.seq % 8]; D.box(c, x - s, y - s * .75, s * 2, s * 1.5, 4, col, p.re ? "#fff" : "#0F172A", p.re ? 2 : 1); T(c, String(p.seq + 1), x, y + .5, { s: port ? 8 : 10, b: 1, c: "#0F172A" }); });
+    if (!R) T(c, "✂️ Ťukni na kábel – prestrihneš ho (znova ťuk = opravíš)", mx + mw / 2, my + mh - 12, { s: port ? 9.5 : 11.5, b: 1, c: "#94A3B8" });
+    /* panel */
+    const [px, py, pw, ph] = L.pn; D.box(c, px, py, pw, ph, 14, "#fff", "#E2E8F0", 1.2);
+    const txt = MSGS[st.msg], n = Math.ceil(txt.length / st.size), running = R && !R.done;
+    const colW = port ? pw - 24 : 250; let y = py + 18, x = px + 12;
+    T(c, "✉️ Správa:", x, y, { s: 12, b: 1, a: "left" }); y += 12; MSGS.forEach((s, i) => { H.btn(c, m, "msg:" + i, [x, y, colW, 24], s, { on: st.msg === i, col: "#2563EB", en: !running, s: 11 }); y += 28; });
+    T(c, "📦 Veľkosť paketu:", x, y + 8, { s: 12, b: 1, a: "left" }); y += 18; [2, 4, 8].forEach((s, i) => H.btn(c, m, "size:" + s, [x + i * (colW / 3 + 2), y, colW / 3 - 4, 24], s + " znaky" + (s > 4 ? "ov" : ""), { on: st.size === s, col: "#7C3AED", en: !running, s: 10.5 })); y += 32;
+    H.btn(c, m, "send", [x, y, colW, 34], running ? "⏳ Posielam…" : `🚀 Poslať (${n} paketov)`, { on: true, col: "#16A34A", en: !running, s: 12.5 }); y += 40;
+    // prijímač
+    const rx = port ? px + 12 : px + 280, ry = port ? y + 6 : py + 12, rw = port ? pw - 24 : pw - 292;
+    T(c, "📥 Kamarátov počítač skladá správu:", rx, ry + 6, { s: 12, b: 1, a: "left" });
+    const sw = Math.min(46, (rw - (n - 1) * 4) / n); for (let s = 0; s < n; s++) { const has = R && R.got[s] != null && R.txt === txt, bx = rx + s * (sw + 4), by = ry + 18; D.box(c, bx, by, sw, 34, 6, has ? "#DCFCE7" : "#F1F5F9", has ? "#22C55E" : "#CBD5E1", 1.2); T(c, String(s + 1), bx + 4, by + 7, { s: 8, a: "left", c: "#64748B" }); if (has) T(c, txt.slice(s * st.size, s * st.size + st.size), bx + sw / 2, by + 20, { s: sw < 30 ? 9 : 11, b: 1, c: "#166534" }); }
+    let ly = ry + 66; if (R && R.done) { const ok = Object.keys(R.got).length === R.n; D.box(c, rx, ly - 6, rw, 30, 10, ok ? "#DCFCE7" : "#FEE2E2"); T(c, ok ? `💬 „${R.txt}“ – doručené!` : "❌ Správa sa nedá doručiť – neexistuje žiadna cesta.", rx + 10, ly + 9, { s: 12, b: 1, a: "left", c: ok ? "#166534" : "#991B1B" }); ly += 34; }
+    if (R) { T(c, `poradie príchodu: ${R.order.map(s => s + 1).join(", ") || "–"}   ·   stratené: ${R.lost}   ·   znova poslané: ${R.resent}`, rx, ly + 4, { s: 10.5, a: "left", c: "#475569" }); ly += 18; R.log.slice(0, port ? 6 : 3).forEach((l, i) => { T(c, l, rx, ly + 4 + i * 15, { s: 10.5, a: "left", c: "#64748B" }); }); }
+    H.btn(c, m, "reset", [px + pw - 100, py + ph - 32, 90, 24], "🔁 Odznova", { s: 10 });
+    H.toast(c, W, m, t);
+    D.status(c, W, Hh, running ? "📦 Pakety letia sieťou – každý si môže vybrať inú cestu. Skús počas letu prestrihnúť kábel!" : R && R.done ? "Pakety môžu prísť v inom poradí – počítač ich poskladá podľa čísel. Stratené pošle znova." : "✉️ Vyber správu a veľkosť paketu a pošli ju kamarátovi.", running ? "warn" : "");
+  }
+  function segDist(x, y, A, B) { const dx = B[0] - A[0], dy = B[1] - A[1], u = Math.max(0, Math.min(1, ((x - A[0]) * dx + (y - A[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - A[0] - u * dx, y - A[1] - u * dy); }
+  function ptr(type, x, y, m, st, tid, port, t) {
+    N(st); const u = H.hit(m, x, y), e = (m.edges || []).find(q => segDist(x, y, q[1], q[2]) < (port ? 9 : 8) && Math.min(Math.hypot(x - q[1][0], y - q[1][1]), Math.hypot(x - q[2][0], y - q[2][1])) > (port ? 12 : 20));
+    if (type === "hover") { m.hov = e ? e[0] : null; return !!(u || e); }
+    if (type === "hit") return !!(u || e);
+    if (type === "down") { H.ac(); m.tap = u ? u[0] : e ? "e:" + e[0] : null; return !!m.tap; }
+    if (type === "up") { const tp = m.tap; m.tap = null; if (!tp) return true;
+      if (tp.startsWith("e:")) { if (e && "e:" + e[0] === tp) { window.SIMDU.fire(tid, "cut", String(e[0])); H.tone(st.cut.includes(e[0]) ? 1800 : 600, .06, 0, .04, "square"); } return true; }
+      if (!u || u[0] !== tp) return true; const [k, v] = tp.split(":");
+      if (k === "send") { startRun(st, m, t); H.snd.click(); }
+      else if (k === "msg" || k === "size") { window.SIMDU.fire(tid, k, v); H.snd.tap(); m.run = null; }
+      else if (k === "reset") { window.SIMDU.fire(tid, "reset", "1"); m.run = null; }
+      return true; }
+    if (type === "cancel") { m.tap = null; return true; }
+    return type === "move";
+  }
+  SIMS.h_pakety = {
+    name: "Cesta paketov sieťou", ic: "📦",
+    intro: "Pošli kamarátovi správu cez <b>internet</b>! Správa sa rozdelí na malé <b>pakety</b>, ktoré letia cez <b>smerovače</b> – každý si môže nájsť inú cestu. Ťukni na <b>kábel</b> a prestrihneš ho: pakety ho obídu, a ak sa nejaký stratí, počítač ho <b>pošle znova</b>.",
+    init, act,
+    view(st, tid) { N(st); return H.view(tid, 800, 600, "👆 Ťuknutím na kábel ho prestrihneš alebo opravíš – aj počas posielania."); },
+    snap(st) { N(st); return st.res ? Object.assign({}, st.res) : null; }, need: "Najprv pošli správu.",
+    desc: s => `${s.ok ? "správa doručená" : "nedoručená"}, ${s.n} paketov, stratené ${s.lost}, znova poslané ${s.resent}, prestrihnuté káble ${s.cuts}`,
+    goals: { a: [
+      G("Počas posielania prestrihni kábel tak, aby sa <b>nejaký paket stratil</b> – a správa aj tak <b>príde celá</b>.", s => s.ok && s.resent > 0, "pošli správu a hneď ťukni na kábel, po ktorom letí paket"),
+      G("Prestrihni aspoň <b>4 káble</b> a aj tak doruč správu – internet má veľa náhradných ciest.", s => s.ok && s.cuts >= 4, "nechaj aspoň jednu nepretrhnutú cestu od teba ku kamarátovi"),
+      Q("Prečo sa správa na internete delí na <b>pakety</b>?", ["Malé časti môžu ísť rôznymi cestami a stratený kúsok sa pošle znova", "Aby bola správa tajná", "Lebo počítač nevie poslať dlhý text", "Aby bola správa kratšia"], "pakety = odolnosť a efektívnosť siete")] },
+    memo: ["Dáta putujú v <b>paketoch</b> – každý má číslo a adresu cieľa.", "<b>Smerovače</b> posielajú pakety najkratšou dostupnou cestou – keď je kábel prerušený, nájdu inú.", "Prijímač pakety <b>poskladá podľa čísel</b>, chýbajúce si vyžiada znova (protokol TCP)."],
+    vedel: "Internet vznikol z vojenskej siete ARPANET – mala fungovať aj vtedy, keď sa časť siete zničí.",
+    an: { w: 800, h: 600, pw: 380, ph: 760, frame, ptr }
+  };
+})();
+/* ===== SUPER SIMULÁTOR: Prieskumník súborov (Sekunda 1.3 – priečinky, stromová štruktúra) ===== */
+(function () {
+  "use strict";
+  const { SIMS } = window.SIMDU, D = window.SIMDU.D, G = window.SIMDU.G, Q = window.SIMDU.Q, H = window.SIMDU.HQ, T = H.T;
+  const EXT = { jpg: ["🖼️", "#0EA5E9", "obrázok"], mp4: ["🎬", "#DB2777", "video"], mp3: ["🎵", "#7C3AED", "hudba"], docx: ["📘", "#2563EB", "Word"], pptx: ["📙", "#EA580C", "PowerPoint"], xlsx: ["📗", "#16A34A", "Excel"], txt: ["📄", "#64748B", "text"] };
+  const FILES = ["more.jpg", "pes_rex.jpg", "narodeniny.mp4", "pesnicka.mp3", "referat_dejepis.docx", "uloha_matika.xlsx", "prezentacia_dejepis.pptx", "poznamky_matika.txt", "oblubena.mp3"];
+  const NAMES = ["Fotky", "Videá", "Hudba", "Škola", "Dejepis", "Matematika"];
+  const WANT = { jpg: "Fotky", mp4: "Videá", mp3: "Hudba" };
+  const init = () => ({ n: Object.fromEntries(FILES.map((f, i) => ["f" + i, { n: f, p: "root" }])), cur: "root", nid: 1, runs: 0 });
+  const N = st => H.norm(st, "n", init);
+  const kids = (st, p) => Object.keys(st.n).filter(k => st.n[k].p === p).sort((a, b) => (isD(st, b) - isD(st, a)) || st.n[a].n.localeCompare(st.n[b].n));
+  const isD = (st, k) => k === "root" || !!(st.n[k] && st.n[k].d);
+  const ext = f => f.split(".").pop();
+  const path = (st, k) => { const o = []; while (k && k !== "root") { o.unshift(st.n[k].n); k = st.n[k].p; } return o; };
+  const PRE = "C:\\Používatelia\\Jana\\Plocha";
+  const fullPath = (st, k) => [PRE].concat(path(st, k)).join("\\");
+  const inside = (st, k, anc) => { while (k && k !== "root") { if (k === anc) return true; k = st.n[k].p; } return anc === "root"; };
+  function act(st, a, v) {
+    N(st);
+    if (a === "mk") { if (!NAMES.includes(v) || kids(st, st.cur).some(k => st.n[k].n === v)) return false; const id = "d" + (st.nid++); st.n[id] = { n: v, p: st.cur, d: 1 }; return "save"; }
+    if (a === "mv") { const [k, to] = v.split(">"); if (!st.n[k] || !(to === "root" || isD(st, to)) || k === to || (isD(st, k) && inside(st, to, k))) return false; if (kids(st, to).some(q => q !== k && st.n[q].n === st.n[k].n)) return false; st.n[k].p = to; return "save"; }
+    if (a === "cd") { if (!(v === "root" || isD(st, v))) return false; st.cur = v; return "save"; }
+    if (a === "del") { if (!st.n[v]) return false; const rm = k => { kids(st, k).forEach(rm); delete st.n[k]; }; rm(v); if (!(st.cur === "root" || st.n[st.cur])) st.cur = "root"; return "save"; }
+    if (a === "reset") { H.reset(st, init); return "save"; }
+    return false;
+  }
+  function check(st) {
+    const files = Object.keys(st.n).filter(k => !isD(st, k)), loose = files.filter(k => st.n[k].p === "root").length;
+    let right = 0; files.forEach(k => { const e = ext(st.n[k].n), p = path(st, k).slice(0, -1); if (WANT[e] ? p.includes(WANT[e]) : p[0] === "Škola") right++; });
+    const dj = Object.keys(st.n).find(k => st.n[k].n === "referat_dejepis.docx"), mt = Object.keys(st.n).find(k => st.n[k].n === "uloha_matika.xlsx");
+    const sub = !!(dj && mt && path(st, dj).slice(0, -1).join("/") === "Škola/Dejepis" && path(st, mt).slice(0, -1).join("/") === "Škola/Matematika");
+    return { loose, right, total: files.length, sub };
+  }
+  const LAY = { l: { W: 800, H: 600, tb: [12, 12, 776, 40], tree: [12, 60, 220, 440], view: [240, 60, 548, 440], bot: [12, 508, 776, 52] }, p: { W: 380, H: 980, tb: [12, 12, 356, 76], tree: [12, 560, 356, 330], view: [12, 96, 356, 456], bot: [12, 896, 356, 44] } };
+  function icon(c, st, k, x, y, s, hl) { if (isD(st, k)) { const g = c.createLinearGradient(x, y, x, y + s); g.addColorStop(0, "#FCD34D"); g.addColorStop(1, "#F59E0B"); D.box(c, x + s * .06, y + s * .12, s * .4, s * .16, 3, "#F59E0B"); D.box(c, x + s * .06, y + s * .22, s * .88, s * .62, 5, g, hl ? "#16A34A" : "#D97706", hl ? 3 : 1); const nk = kids(st, k).length; if (nk) T(c, String(nk), x + s * .5, y + s * .55, { s: s * .22, b: 1, c: "#92400E" }); }
+    else { const e = EXT[ext(st.n[k].n)]; D.box(c, x + s * .18, y + s * .06, s * .64, s * .82, 5, "#fff", "#CBD5E1", 1); c.fillStyle = e[1]; c.fillRect(x + s * .18, y + s * .66, s * .64, s * .22); D.e(c, e[0], x + s * .5, y + s * .38, s * .36); T(c, ext(st.n[k].n).toUpperCase(), x + s * .5, y + s * .77, { s: s * .14, b: 1, c: "#fff" }); } }
+  function frame(c, W, Hh, t, dt, st, m, port) {
+    N(st); const L = LAY[port ? "p" : "l"]; m.ui = []; m.drops = []; m.items = []; const C = check(st);
+    D.bg(c, W, Hh, "#E0F2FE", "#F8FAFC");
+    // horná lišta: späť + cesta
+    const [bx, by, bw, bh] = L.tb; D.box(c, bx, by, bw, bh, 10, "#fff", "#CBD5E1", 1);
+    H.btn(c, m, "up", [bx + 6, by + 6, 34, 28], "⬆", { en: st.cur !== "root", s: 13 });
+    const segs = [["root", "C:\\…\\Plocha"]].concat(path(st, st.cur).map((n, i, a) => { let k = st.cur; for (let j = a.length - 1; j > i; j--) k = st.n[k].p; return [k, n]; }));
+    let sx = bx + 48, syy = by + 20; segs.forEach(([k, n], i) => { c.font = `700 12px ${H.FONT}`; const w = c.measureText(n).width + 14; if (port && sx + w > bx + bw - 6) { sx = bx + 48; syy += 30; } D.box(c, sx, syy - 12, w, 24, 6, i === segs.length - 1 ? "#DBEAFE" : "#F8FAFC", "#BFDBFE", 1); T(c, n, sx + w / 2, syy, { s: 12, b: 1, c: "#1E40AF" }); m.ui.push(["cd:" + k, sx, syy - 12, w, 24]); m.drops.push([k, sx, syy - 12, w, 24]); sx += w; if (i < segs.length - 1) { T(c, "›", sx + 6, syy, { s: 14, c: "#94A3B8" }); sx += 14; } });
+    // strom
+    const [tx, ty, tw, th] = L.tree; D.box(c, tx, ty, tw, th, 12, "#fff", "#CBD5E1", 1); T(c, "🌳 Strom priečinkov", tx + 10, ty + 16, { s: 12, b: 1, a: "left" });
+    let yy = ty + 38; const rows = []; const walk = (k, d) => { rows.push([k, d]); kids(st, k).filter(q => isD(st, q)).forEach(q => walk(q, d + 1)); }; walk("root", 0);
+    rows.forEach(([k, d]) => { if (yy > ty + th - 12) return; const x = tx + 12 + d * 18, on = st.cur === k, hv = m.drag && m.drag.over === k; if (on || hv) D.box(c, tx + 4, yy - 11, tw - 8, 22, 6, hv ? "#DCFCE7" : "#DBEAFE");
+      if (d) { c.strokeStyle = "#CBD5E1"; c.lineWidth = 1; c.beginPath(); c.moveTo(x - 10, yy - 14); c.lineTo(x - 10, yy); c.lineTo(x - 2, yy); c.stroke(); }
+      T(c, (k === "root" ? "🖥️ Plocha" : "📁 " + st.n[k].n) + (k !== "root" ? `  (${kids(st, k).length})` : ""), x, yy, { s: 11.5, b: on ? 1 : 0, a: "left", c: "#0F172A" }); m.ui.push(["cd:" + k, tx + 4, yy - 11, tw - 8, 22]); m.drops.push([k, tx + 4, yy - 11, tw - 8, 22]); yy += 24; });
+    // obsah priečinka
+    const [vx, vy, vw, vh] = L.view; D.box(c, vx, vy, vw, vh, 12, st.cur === "root" ? "#1E3A8A" : "#fff", "#CBD5E1", 1);
+    if (st.cur === "root") { const g = c.createLinearGradient(vx, vy, vx + vw, vy + vh); g.addColorStop(0, "#1E3A8A"); g.addColorStop(1, "#0EA5E9"); D.box(c, vx, vy, vw, vh, 12, g); }
+    const dark = st.cur === "root", list = kids(st, st.cur), cs = port ? 78 : 92, cols = Math.floor((vw - 16) / cs);
+    list.forEach((k, i) => { const x = vx + 10 + (i % cols) * cs, y = vy + 12 + Math.floor(i / cols) * (cs + 8), dr = m.drag && m.drag.k === k && m.drag.moved, hv = m.drag && m.drag.over === k && m.drag.k !== k;
+      if (dr) c.globalAlpha = .3; if (m.sel === k) D.box(c, x + 2, y - 2, cs - 4, cs + 6, 8, dark ? "rgba(255,255,255,.18)" : "#DBEAFE");
+      icon(c, st, k, x + cs * .2, y, cs * .6, hv); const nm = st.n[k].n; H.wrap(c, nm.replace(/_/g, "_ "), cs - 6, 10).slice(0, 2).forEach((l, j) => T(c, l.replace(/_ /g, "_"), x + cs / 2, y + cs * .64 + 6 + j * 12, { s: 10, b: 1, c: dark ? "#fff" : "#0F172A" })); c.globalAlpha = 1;
+      m.items.push([k, x + 4, y, cs - 8, cs + 4]); if (isD(st, k)) m.drops.push([k, x + 4, y, cs - 8, cs * .7]); });
+    if (!list.length) T(c, "Priečinok je prázdny – sem môžeš potiahnuť súbory", vx + vw / 2, vy + vh / 2, { s: 12, c: dark ? "#fff" : "#94A3B8" });
+    // kôš
+    const tr = [vx + vw - 64, vy + vh - 70, 54, 60], hvT = m.drag && m.drag.over === "trash"; D.box(c, tr[0], tr[1], tr[2], tr[3], 10, hvT ? "#FEE2E2" : "rgba(255,255,255,.85)", hvT ? "#EF4444" : "#CBD5E1", 1.2); D.e(c, "🗑️", tr[0] + 27, tr[1] + 24, 24); T(c, "Kôš", tr[0] + 27, tr[1] + 50, { s: 9.5, b: 1, c: "#475569" }); m.drops.push(["trash", ...tr]);
+    // spodná lišta: nový priečinok
+    const [ox, oy, ow, oh] = L.bot; T(c, "📁 Nový priečinok:", ox, oy + (port ? -6 : 10), { s: 11.5, b: 1, a: "left" });
+    const nw = port ? (ow - 25) / 6 : (ow - 140 - 25) / 6; NAMES.forEach((n, i) => H.btn(c, m, "mk:" + n, [ox + (port ? 0 : 130) + i * (nw + 5), oy + (port ? 4 : 0), nw, 28], n, { s: port ? 9 : 11, en: !kids(st, st.cur).some(k => st.n[k].n === n) }));
+    if (!port) T(c, `Na ploche voľne: ${C.loose} súbory · správne zatriedené: ${C.right} / ${C.total}`, ox, oy + 44, { s: 10.5, a: "left", c: "#475569" });
+    H.btn(c, m, "reset", [port ? bx + bw - 88 : ox + ow - 92, port ? by + 44 : oy + 32, 86, 22], "🔁 Odznova", { s: 10 });
+    // ťahaná položka
+    if (m.drag && m.drag.moved) { const s = port ? 46 : 56; c.globalAlpha = .9; icon(c, st, m.drag.k, m.drag.x - s / 2, m.drag.y - s / 2, s, false); c.globalAlpha = 1; if (m.drag.over) { const ov = m.drag.over; T(c, ov === "trash" ? "→ do koša" : "→ do " + (ov === "root" ? "Plocha" : st.n[ov].n), m.drag.x + 34, m.drag.y - 26, { s: 11, b: 1, a: "left", c: ov === "trash" ? "#B91C1C" : "#15803D" }); } }
+    if (m.sel && st.n[m.sel]) { const p = fullPath(st, m.sel); D.box(c, vx + 8, vy + vh - 30, vw - 84, 22, 6, "rgba(15,23,42,.8)"); c.save(); c.beginPath(); c.rect(vx + 8, vy + vh - 30, vw - 84, 22); c.clip(); T(c, "📍 " + p, vx + 16, vy + vh - 19, { s: 10, a: "left", c: "#fff" }); c.restore(); }
+    H.toast(c, W, m, t);
+    const done = C.loose === 0 && C.right === C.total;
+    D.status(c, W, Hh, done ? (C.sub ? "🏆 Dokonalý poriadok – aj Škola má podpriečinky Dejepis a Matematika!" : "✅ Plocha je uprataná! Skús v Škole urobiť podpriečinky Dejepis a Matematika.") : "🖐️ Vytvor priečinky a ťahaj do nich súbory. Dvojitým ťuknutím priečinok otvoríš.", done ? "ok" : "");
+  }
+  function ptr(type, x, y, m, st, tid, port, t) {
+    N(st); const u = H.hit(m, x, y), it = (m.items || []).find(q => H.inR(x, y, [q[1], q[2], q[3], q[4]])), drop = () => { const d = (m.drops || []).slice().reverse().find(q => H.inR(x, y, [q[1], q[2], q[3], q[4]])); return d ? d[0] : null; };
+    if (type === "hover" || type === "hit") return !!(u || it);
+    if (type === "down") { H.ac(); if (it) { m.drag = { k: it[0], x, y, x0: x, y0: y, moved: false }; return true; } if (u) { m.tap = u[0]; return true; } m.sel = null; return false; }
+    if (type === "move") { if (m.drag) { m.drag.x = x; m.drag.y = y; if (Math.hypot(x - m.drag.x0, y - m.drag.y0) > 8) m.drag.moved = true; const o = drop(); m.drag.over = o && o !== m.drag.k && o !== st.n[m.drag.k].p ? o : (o === "trash" ? o : null); } return true; }
+    if (type === "up" || type === "cancel") {
+      if (m.drag) { const d = m.drag; m.drag = null; if (type !== "up") return true;
+        if (!d.moved) { if (m.sel === d.k && t - (m.selT || 0) < .5 && isD(st, d.k)) { window.SIMDU.fire(tid, "cd", d.k); H.snd.tap(); m.sel = null; } else { m.sel = d.k; m.selT = t; } return true; }
+        const o = d.over; if (!o) return true;
+        if (o === "trash") { window.SIMDU.fire(tid, "del", d.k); H.tone(300, .12, 0, .04); H.say(m, `🗑️ ${st.n[d.k] ? "" : ""}Presunuté do koša`, "ok", t); if (m.sel === d.k) m.sel = null; return true; }
+        if (window.SIMDU.fire(tid, "mv", d.k + ">" + o) === false) { H.say(m, "Sem sa to presunúť nedá (rovnaký názov alebo priečinok do seba).", "bad", t); H.snd.bad(); }
+        else { H.snd.click(); m.sel = d.k; m.selT = 0; }
+        return true; }
+      const tp = m.tap; m.tap = null; if (type !== "up" || !u || u[0] !== tp) return true; const [k, v] = tp.split(":");
+      if (k === "cd") { window.SIMDU.fire(tid, "cd", v); H.snd.tap(); m.sel = null; }
+      else if (k === "up") { window.SIMDU.fire(tid, "cd", st.n[st.cur] ? st.n[st.cur].p : "root"); H.snd.tap(); m.sel = null; }
+      else if (k === "mk") { if (window.SIMDU.fire(tid, "mk", v) !== false) { H.snd.ok(); H.say(m, `📁 Priečinok „${v}“ vytvorený v ${st.cur === "root" ? "Plocha" : st.n[st.cur].n}`, "ok", t); } }
+      else if (k === "reset") { window.SIMDU.fire(tid, "reset", "1"); m.sel = null; }
+      return true; }
+    return false;
+  }
+  SIMS.h_subory = {
+    name: "Upratovanie v Prieskumníkovi", ic: "🗂️",
+    intro: "Janina <b>plocha</b> je plná neporiadku. Vytvor <b>priečinky</b> a súbory do nich <b>ťahaj</b> – ako v skutočnom Prieskumníkovi. Vľavo vidíš <b>strom priečinkov</b>, hore <b>cestu</b> (C:\\…), a keď ťukneš na súbor, ukáže sa jeho celá adresa.",
+    init, act,
+    view(st, tid) { N(st); return H.view(tid, 800, 600, "🖐️ Súbor alebo priečinok chyť a pusti na priečinok, do stromu alebo na cestu hore. Dvojité ťuknutie priečinok otvorí."); },
+    snap(st) { N(st); const C = check(st); return { loose: C.loose, right: C.right, total: C.total, sub: C.sub }; },
+    desc: s => `voľných na ploche ${s.loose}, správne ${s.right}/${s.total}${s.sub ? ", Škola má podpriečinky" : ""}`,
+    goals: { a: [
+      G("Uprac plochu: <b>žiadny súbor</b> nesmie ostať voľne a každý musí byť v správnom priečinku (Fotky, Videá, Hudba, Škola).", s => s.loose === 0 && s.right === s.total, "vytvor 4 priečinky a ťahaj do nich: jpg → Fotky, mp4 → Videá, mp3 → Hudba, dokumenty → Škola"),
+      G("V priečinku <b>Škola</b> vytvor podpriečinky <b>Dejepis</b> a <b>Matematika</b> a daj do nich referát z dejepisu a úlohu z matiky.", s => s.sub, "otvor Škola, vytvor Dejepis a Matematika, presuň súbory"),
+      Q("Čo je <b>cesta</b> k súboru?", ["Adresa súboru – postupnosť priečinkov od disku až k súboru", "Názov súboru s príponou", "Veľkosť súboru", "Program, ktorý súbor otvára"], "napr. C:\\Používatelia\\Jana\\Plocha\\Škola\\Dejepis\\referat_dejepis.docx")] },
+    memo: ["<b>Priečinok</b> (zložka) môže obsahovať súbory aj ďalšie priečinky → vzniká <b>strom</b>.", "<b>Cesta</b> = adresa súboru: C:\\Používatelia\\Jana\\Plocha\\Škola\\…", "Dobrý poriadok: priečinky podľa <b>typu</b> alebo <b>témy</b>, výstižné názvy."],
+    vedel: "V Linuxe a na Macu sa v ceste používa lomka / namiesto spätnej lomky \\ – napríklad /home/jana/Skola.",
+    an: { w: 800, h: 600, pw: 380, ph: 980, frame, ptr }
+  };
+})();
+/* ===== SUPER SIMULÁTOR: Mini Excel (Tercia 5.2 – funkcie SUM, AVERAGE, MIN, MAX, COUNT) ===== */
+(function () {
+  "use strict";
+  const { SIMS } = window.SIMDU, D = window.SIMDU.D, G = window.SIMDU.G, Q = window.SIMDU.Q, H = window.SIMDU.HQ, T = H.T;
+  const COLS = ["A", "B", "C", "D", "E"], ROWS = 9;
+  const DATA = { A1: "Meno", B1: "Mat", C1: "Slj", D1: "Inf", E1: "Priemer", A2: "Adam", B2: 1, C2: 2, D2: 1, A3: "Bea", B3: 3, C3: 2, D3: 2, A4: "Cyril", B4: 2, D4: 1, A5: "Dana", B5: 1, C5: 1, D5: 1, A6: "Ema", B6: 4, C6: 3, D6: 2, A7: "Filip", B7: 2, C7: 2, D7: 3, A8: "Počet známok", A9: "Najlepšia" };
+  const EDIT = c => /^E[2-7]$/.test(c) || /^[B-D][89]$/.test(c);
+  const init = () => ({ f: {}, sel: "E2", runs: 0 });
+  const N = st => H.norm(st, "f", init);
+  function act(st, a, v) {
+    N(st);
+    if (a === "set") { const i = v.indexOf("|"), c = v.slice(0, i), x = v.slice(i + 1); if (!EDIT(c) || x.length > 40) return false; if (x) st.f[c] = x; else delete st.f[c]; return "save"; }
+    if (a === "sel") { if (!/^[A-E][1-9]$/.test(v)) return false; st.sel = v; return "save"; }
+    if (a === "fill") { const [src, dst] = v.split(">"); if (!st.f[src]) return false; const r0 = +src.slice(1), c0 = src.charCodeAt(0); dst.split(",").forEach(d => { if (!EDIT(d)) return; st.f[d] = shift(st.f[src], +d.slice(1) - r0, d.charCodeAt(0) - c0); }); return "save"; }
+    if (a === "reset") { H.reset(st, init); return "save"; }
+    return false;
+  }
+  const shift = (f, dr, dc) => f.replace(/(\$?)([A-Z])(\$?)(\d+)/g, (m, a, c, b, r) => (a ? a + c : String.fromCharCode(c.charCodeAt(0) + dc)) + (b ? b + r : +r + dr));
+  /* --- výpočet --- */
+  function evalAll(st) { const V = {}, busy = {};
+    const get = c => { if (V[c] !== undefined) return V[c]; if (st.f[c] != null) { if (busy[c]) return "#CYKLUS!"; busy[c] = 1; V[c] = calc(st.f[c]); busy[c] = 0; return V[c]; } return DATA[c] === undefined ? null : DATA[c]; };
+    function calc(src) { if (!src.startsWith("=")) { const n = parseFloat(src.replace(",", ".")); return isNaN(n) ? src : n; }
+      const s = src.slice(1).toUpperCase().replace(/\$/g, ""); let i = 0; const err = e => { throw e; };
+      const peek = () => s[i], ws = () => { while (s[i] === " ") i++; };
+      const range = (a, b) => { const c1 = a.charCodeAt(0), c2 = b.charCodeAt(0), r1 = +a.slice(1), r2 = +b.slice(1), o = []; for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) o.push(String.fromCharCode(c) + r); return o; };
+      function prim() { ws(); let m;
+        if (peek() === "(") { i++; const v = expr(); ws(); if (peek() !== ")") err("#HODNOTA!"); i++; return v; }
+        if (peek() === "-") { i++; return -num(prim()); }
+        if ((m = /^\d+([.,]\d+)?/.exec(s.slice(i)))) { i += m[0].length; return parseFloat(m[0].replace(",", ".")); }
+        if ((m = /^([A-Z]+)\(/.exec(s.slice(i))) && !/^[A-E][1-9]/.test(s.slice(i))) { const fn = m[1]; i += m[0].length; const args = []; ws(); if (peek() !== ")") { do { ws(); if (peek() === ";" || peek() === ",") i++; ws(); const r = /^([A-Z])(\d+):([A-Z])(\d+)/.exec(s.slice(i)); if (r) { i += r[0].length; range(r[1] + r[2], r[3] + r[4]).forEach(c => args.push(get(c))); } else args.push(expr()); ws(); } while (peek() === ";" || peek() === ","); }
+          ws(); if (peek() !== ")") err("#HODNOTA!"); i++;
+          if (args.some(a => typeof a === "string" && a.startsWith("#"))) err(args.find(a => typeof a === "string" && a.startsWith("#")));
+          const nums = args.filter(a => typeof a === "number");
+          if (fn === "SUM") return nums.reduce((a, b) => a + b, 0); if (fn === "COUNT") return nums.length; if (fn === "MIN") return nums.length ? Math.min(...nums) : 0; if (fn === "MAX") return nums.length ? Math.max(...nums) : 0;
+          if (fn === "AVERAGE") { if (!nums.length) err("#DELENIE0!"); return nums.reduce((a, b) => a + b, 0) / nums.length; } err("#NÁZOV?"); }
+        if ((m = /^([A-Z])(\d+)/.exec(s.slice(i)))) { i += m[0].length; if (!/^[A-E]$/.test(m[1]) || +m[2] < 1 || +m[2] > ROWS) err("#ODKAZ!"); const v = get(m[1] + m[2]); if (typeof v === "string" && v.startsWith("#")) err(v); return v == null ? 0 : v; }
+        err("#NÁZOV?"); }
+      const num = v => typeof v === "number" ? v : err("#HODNOTA!");
+      function term() { let v = prim(); ws(); while (peek() === "*" || peek() === "/") { const o = s[i++], r = num(prim()); if (o === "/") { if (r === 0) err("#DELENIE0!"); v = num(v) / r; } else v = num(v) * r; ws(); } return v; }
+      function expr() { let v = term(); ws(); while (peek() === "+" || peek() === "-") { const o = s[i++], r = num(term()); v = o === "+" ? num(v) + r : num(v) - r; ws(); } return v; }
+      try { const v = expr(); ws(); if (i < s.length) return "#HODNOTA!"; return v; } catch (e) { return typeof e === "string" ? e : "#HODNOTA!"; } }
+    COLS.forEach(c => { for (let r = 1; r <= ROWS; r++) get(c + r); }); return V; }
+  const show = v => v == null ? "" : typeof v === "number" ? (Math.round(v * 100) / 100).toString().replace(".", ",") : v;
+  function check(st, V) { const avg = r => { const n = ["B", "C", "D"].map(c => DATA[c + r]).filter(x => typeof x === "number"); return n.reduce((a, b) => a + b, 0) / n.length; };
+    const g1 = [2, 3, 4, 5, 6, 7].every(r => typeof V["E" + r] === "number" && Math.abs(V["E" + r] - avg(r)) < 1e-9 && /AVERAGE/i.test(st.f["E" + r] || ""));
+    const g2 = ["B", "C", "D"].every(c => { const n = [2, 3, 4, 5, 6, 7].filter(r => typeof DATA[c + r] === "number").length; return V[c + 8] === n && /COUNT/i.test(st.f[c + 8] || ""); });
+    const g3 = ["B", "C", "D"].every(c => { const mn = Math.min(...[2, 3, 4, 5, 6, 7].map(r => DATA[c + r]).filter(x => typeof x === "number")); return V[c + 9] === mn && /MIN/i.test(st.f[c + 9] || ""); });
+    return { g1, g2, g3, n1: [2, 3, 4, 5, 6, 7].filter(r => typeof V["E" + r] === "number" && Math.abs(V["E" + r] - avg(r)) < 1e-9).length }; }
+  const LAY = { l: { W: 800, H: 600, fx: [12, 12, 776, 40], gr: [12, 60, 0, 0], cw: [30, 120, 80, 80, 80, 104], rh: 36, pn: [532, 60, 256, 500] }, p: { W: 380, H: 1030, fx: [12, 12, 356, 40], gr: [12, 60, 0, 0], cw: [24, 84, 54, 54, 54, 86], rh: 34, pn: [12, 420, 356, 570] } };
+  const cellRect = (L, c, r) => { const ci = COLS.indexOf(c); let x = L.gr[0] + L.cw[0]; for (let k = 0; k < ci; k++) x += L.cw[k + 1]; return [x, L.gr[1] + L.rh + (r - 1) * L.rh, L.cw[ci + 1], L.rh]; };
+  function frame(c, W, Hh, t, dt, st, m, port) {
+    N(st); const L = LAY[port ? "p" : "l"]; m.ui = []; const V = evalAll(st), C = check(st, V);
+    if (m.ed == null) m.ed = null;
+    D.bg(c, W, Hh, "#F0FDF4", "#FAFAFA");
+    // riadok vzorcov
+    const [fx, fy, fw, fh] = L.fx; D.box(c, fx, fy, fw, fh, 8, "#fff", "#CBD5E1", 1); D.box(c, fx + 4, fy + 6, 52, fh - 12, 6, "#F1F5F9"); T(c, st.sel, fx + 30, fy + fh / 2, { s: 13, b: 1, c: "#166534" }); T(c, "fx", fx + 72, fy + fh / 2, { s: 13, b: 1, c: "#64748B" });
+    const content = m.ed != null ? m.ed : (st.f[st.sel] != null ? st.f[st.sel] : show(DATA[st.sel]));
+    T(c, content + (m.ed != null && Math.floor(t * 2) % 2 ? "|" : ""), fx + 92, fy + fh / 2, { s: 14, a: "left", c: m.ed != null ? "#0F172A" : "#334155" });
+    if (m.ed != null) { c.strokeStyle = "#16A34A"; c.lineWidth = 2; D.rr(c, fx + 86, fy + 4, fw - 92, fh - 8, 6); c.stroke(); }
+    // mriežka
+    const gx = L.gr[0], gy = L.gr[1]; const totW = L.cw.reduce((a, b) => a + b, 0);
+    D.box(c, gx, gy, totW, L.rh * (ROWS + 1), 4, "#fff", "#94A3B8", 1);
+    c.fillStyle = "#F1F5F9"; c.fillRect(gx, gy, totW, L.rh); c.fillRect(gx, gy, L.cw[0], L.rh * (ROWS + 1));
+    COLS.forEach(cl => { const r = cellRect(L, cl, 1); T(c, cl, r[0] + r[2] / 2, gy + L.rh / 2, { s: 12, b: 1, c: "#475569" }); });
+    const refs = new Set(); const live = m.ed != null ? m.ed : st.f[st.sel]; if (live && live.startsWith("=")) { (live.toUpperCase().match(/[A-E][1-9](:[A-E][1-9])?/g) || []).forEach(rf => { const [a, b] = rf.split(":"); if (!b) refs.add(a); else { for (let cc = Math.min(a.charCodeAt(0), b.charCodeAt(0)); cc <= Math.max(a.charCodeAt(0), b.charCodeAt(0)); cc++) for (let rr = Math.min(+a.slice(1), +b.slice(1)); rr <= Math.max(+a.slice(1), +b.slice(1)); rr++) refs.add(String.fromCharCode(cc) + rr); } }); }
+    const fillSet = new Set(m.fill ? m.fill.cells : []);
+    for (let r = 1; r <= ROWS; r++) { T(c, String(r), gx + L.cw[0] / 2, gy + L.rh * r + L.rh / 2, { s: 11, b: 1, c: "#475569" });
+      COLS.forEach(cl => { const id = cl + r, R = cellRect(L, cl, r), v = st.f[id] != null ? V[id] : DATA[id], ed = EDIT(id), head = r === 1 || cl === "A";
+        if (head) { c.fillStyle = r === 1 ? "#DCFCE7" : "#F8FAFC"; c.fillRect(R[0], R[1], R[2], R[3]); } else if (ed && st.f[id] == null) { c.fillStyle = "#FEFCE8"; c.fillRect(R[0], R[1], R[2], R[3]); }
+        if (refs.has(id)) { c.fillStyle = "rgba(37,99,235,.12)"; c.fillRect(R[0], R[1], R[2], R[3]); }
+        if (fillSet.has(id)) { c.fillStyle = "rgba(22,163,74,.15)"; c.fillRect(R[0], R[1], R[2], R[3]); }
+        c.strokeStyle = "#E2E8F0"; c.lineWidth = 1; c.strokeRect(R[0], R[1], R[2], R[3]);
+        const isErr = typeof v === "string" && v.startsWith("#"), txt = show(v);
+        c.save(); c.beginPath(); c.rect(R[0] + 2, R[1], R[2] - 4, R[3]); c.clip();
+        T(c, txt, typeof v === "number" ? R[0] + R[2] - 6 : R[0] + 6, R[1] + R[3] / 2, { s: port ? 11.5 : 13, b: head ? 1 : 0, a: typeof v === "number" ? "right" : "left", c: isErr ? "#DC2626" : st.f[id] != null ? "#166534" : "#0F172A" }); c.restore();
+        if (isErr) D.e(c, "⚠️", R[0] + 9, R[1] + 9, 9);
+        m.ui.push(["cell:" + id, R[0], R[1], R[2], R[3]]); }); }
+    // výber + úchyt
+    if (refs.size && m.ed != null) { c.setLineDash([5, 3]); c.strokeStyle = "#2563EB"; c.lineWidth = 2; const a = [...refs]; const rs = a.map(x => cellRect(L, x[0], +x.slice(1))), x1 = Math.min(...rs.map(q => q[0])), y1 = Math.min(...rs.map(q => q[1])), x2 = Math.max(...rs.map(q => q[0] + q[2])), y2 = Math.max(...rs.map(q => q[1] + q[3])); c.strokeRect(x1, y1, x2 - x1, y2 - y1); c.setLineDash([]); }
+    const S = cellRect(L, st.sel[0], +st.sel.slice(1)); c.strokeStyle = "#16A34A"; c.lineWidth = 2.5; c.strokeRect(S[0], S[1], S[2], S[3]);
+    if (st.f[st.sel] && m.ed == null) { c.fillStyle = "#16A34A"; c.fillRect(S[0] + S[2] - 5, S[1] + S[3] - 5, 10, 10); c.strokeStyle = "#fff"; c.lineWidth = 1.5; c.strokeRect(S[0] + S[2] - 5, S[1] + S[3] - 5, 10, 10); m.handle = [S[0] + S[2] - 10, S[1] + S[3] - 10, 20, 20]; } else m.handle = null;
+    if (m.rsel) { const rs = [m.rsel.a, m.rsel.b].map(x => cellRect(L, x[0], +x.slice(1))); c.strokeStyle = "#2563EB"; c.lineWidth = 2.5; c.strokeRect(Math.min(rs[0][0], rs[1][0]), Math.min(rs[0][1], rs[1][1]), Math.max(rs[0][0] + rs[0][2], rs[1][0] + rs[1][2]) - Math.min(rs[0][0], rs[1][0]), Math.max(rs[0][1] + rs[0][3], rs[1][1] + rs[1][3]) - Math.min(rs[0][1], rs[1][1])); }
+    // panel s funkciami
+    const [px, py, pw, ph] = L.pn, ox = port ? px : px; D.box(c, px, py, pw, ph, 12, "#fff", "#CBD5E1", 1);
+    let y = py + 16; T(c, "🧮 Vzorec pre bunku " + st.sel, px + 12, y, { s: 13, b: 1, a: "left" }); y += 18;
+    const en = EDIT(st.sel), bw = (pw - 24 - 8) / 2;
+    ["SUM", "AVERAGE", "MIN", "MAX", "COUNT"].forEach((f, i) => H.btn(c, m, "fn:" + f, [px + 12 + (i % 2) * (bw + 8), y + Math.floor(i / 2) * 34, bw, 28], "=" + f + "(", { en, s: 11.5, col: "#16A34A" })); y += 3 * 34;
+    const ops = [["(", "("], [")", ")"], [":", ":"], ["+", "+"], ["/", "/"], ["3", "3"], ["bs", "⌫"]], ow = (pw - 24 - 6 * 5) / 7; ops.forEach(([k, lb], i) => H.btn(c, m, "op:" + k, [px + 12 + i * (ow + 5), y, ow, 28], lb, { en: en && m.ed != null, s: 12 })); y += 36;
+    H.btn(c, m, "ok", [px + 12, y, bw, 32], "✓ Enter", { on: true, col: "#16A34A", en: m.ed != null, s: 12 }); H.btn(c, m, "clr", [px + 20 + bw, y, bw, 32], "✖ Vymazať bunku", { en: en && !!st.f[st.sel], s: 11 }); y += 42;
+    H.wrap(c, m.ed != null ? "👉 Teraz ťahaj myšou po bunkách v tabuľke – rozsah sa vloží do vzorca (napr. B2:D2). Potom ✓ Enter." : en ? "👉 Vyber funkciu. Hotový vzorec skopíruješ ťahaním zeleného štvorčeka v rohu bunky nadol." : "🔒 Toto sú údaje. Vzorce píš do žltých buniek.", pw - 24, 11).forEach(l => { T(c, l, px + 12, y, { s: 11, a: "left", c: "#475569" }); y += 15; }); y += 8;
+    if (!port) { T(c, "⌨️ Môžeš písať aj na klávesnici.", px + 12, y, { s: 10.5, a: "left", c: "#64748B" }); y += 22; }
+    T(c, "🎯 Úlohy", px + 12, y, { s: 12, b: 1, a: "left" }); y += 18;
+    [[C.g1, `Priemery v E2:E7 (AVERAGE) – ${C.n1}/6`], [C.g2, "Počet známok B8:D8 (COUNT)"], [C.g3, "Najlepšia známka B9:D9 (MIN)"]].forEach(([ok, lb]) => { T(c, (ok ? "✅ " : "⬜ ") + lb, px + 14, y, { s: 11, a: "left", c: ok ? "#15803D" : "#334155" }); y += 18; });
+    H.btn(c, m, "reset", [px + pw - 96, py + ph - 32, 86, 24], "🔁 Odznova", { s: 10 });
+    H.toast(c, W, m, t);
+    const anyErr = Object.values(V).some(v => typeof v === "string" && v.startsWith("#"));
+    D.status(c, W, Hh, C.g1 && C.g2 && C.g3 ? "🏆 Všetky vzorce sedia – si majster tabuliek!" : anyErr ? "⚠️ V tabuľke je chyba (#…). Klikni na bunku a pozri sa na vzorec." : "🖐️ Klikni na žltú bunku, vyber funkciu a ťahaním označ rozsah.", C.g1 && C.g2 && C.g3 ? "ok" : anyErr ? "warn" : "");
+    if (m.kbdArmed !== st.sel) { m.kbdArmed = st.sel; }
+  }
+  function commit(m, st, tid, t) { if (m.ed == null) return; let s = m.ed.trim(); if (s.startsWith("=")) { const op = (s.match(/\(/g) || []).length - (s.match(/\)/g) || []).length; if (op > 0) s += ")".repeat(op); }
+    window.SIMDU.fire(tid, "set", st.sel + "|" + s); m.ed = null; const V = evalAll(st), v = V[st.sel];
+    if (typeof v === "string" && v.startsWith("#")) { H.say(m, { "#DELENIE0!": "#DELENIE0! = delíš nulou alebo priemer z prázdnych buniek", "#NÁZOV?": "#NÁZOV? = Excel nepozná túto funkciu", "#ODKAZ!": "#ODKAZ! = odkaz na neexistujúcu bunku", "#HODNOTA!": "#HODNOTA! = vzorec je zle zapísaný alebo počíta s textom" }[v] || v, "bad", t); H.snd.bad(); }
+    else { H.snd.ok(); if (/^E4$/.test(st.sel) && /\/\s*3/.test(s)) H.say(m, "🤔 Cyril nemá známku zo Slj – delenie 3 dá zlý priemer. AVERAGE prázdne bunky vynechá!", "bad", t); } }
+  function ptr(type, x, y, m, st, tid, port, t) {
+    N(st); const u = H.hit(m, x, y), cell = u && u[0].startsWith("cell:") ? u[0].slice(5) : null;
+    if (type === "down") H.kbd(tid, (key) => { if (!EDIT(st.sel)) return false; if (key === "Enter") { commit(m, st, tid, performance.now() / 1000); return; } if (key === "Escape") { m.ed = null; return; } if (key === "Backspace") { if (m.ed != null) m.ed = m.ed.slice(0, -1); return; } if (key.length === 1 && /[0-9A-Za-z()=:+\-*/;,.$ ]/.test(key)) { m.ed = (m.ed == null ? "" : m.ed) + key.toUpperCase(); return; } return false; });
+    if (type === "hover" || type === "hit") return !!(u || (m.handle && H.inR(x, y, m.handle)));
+    if (type === "down") { H.ac();
+      if (m.handle && H.inR(x, y, m.handle)) { m.fill = { src: st.sel, cells: [] }; return true; }
+      if (cell && m.ed != null && m.ed.startsWith("=") && /[(:+\-*/;,]$/.test(m.ed)) { m.rsel = { a: cell, b: cell }; return true; }
+      if (u) { m.tap = u[0]; return true; } return false; }
+    if (type === "move") {
+      if (m.fill && cell) { const s = m.fill.src, sc = s[0], sr = +s.slice(1), cc = cell[0], cr = +cell.slice(1), out = []; if (cc === sc) for (let r = Math.min(sr, cr); r <= Math.max(sr, cr); r++) { if (r !== sr) out.push(sc + r); } else if (cr === sr) for (let k = Math.min(sc.charCodeAt(0), cc.charCodeAt(0)); k <= Math.max(sc.charCodeAt(0), cc.charCodeAt(0)); k++) { const id = String.fromCharCode(k) + sr; if (id !== s) out.push(id); } m.fill.cells = out; }
+      if (m.rsel && cell) m.rsel.b = cell; return true; }
+    if (type === "up" || type === "cancel") {
+      if (m.fill) { const f = m.fill; m.fill = null; if (type === "up" && f.cells.length) { const okc = f.cells.filter(EDIT); window.SIMDU.fire(tid, "fill", f.src + ">" + okc.join(",")); H.snd.click(); H.say(m, `📋 Vzorec skopírovaný do ${okc.length} ${okc.length === 1 ? "bunky" : "buniek"} – odkazy sa posunuli`, "ok", t); } return true; }
+      if (m.rsel) { const r = m.rsel; m.rsel = null; if (type === "up") { m.ed += r.a === r.b ? r.a : r.a + ":" + r.b; H.snd.tap(); } return true; }
+      const tp = m.tap; m.tap = null; if (type !== "up" || !u || u[0] !== tp) return true; const [k, v] = tp.split(":");
+      if (k === "cell") { if (m.ed != null) commit(m, st, tid, t); window.SIMDU.fire(tid, "sel", v); H.snd.tap(); }
+      else if (k === "fn") { m.ed = "=" + v + "("; H.snd.tap(); }
+      else if (k === "op") { if (v === "bs") m.ed = m.ed.slice(0, -1); else m.ed += v; H.snd.tap(); }
+      else if (k === "ok") commit(m, st, tid, t);
+      else if (k === "clr") { window.SIMDU.fire(tid, "set", st.sel + "|"); m.ed = null; H.snd.tap(); }
+      else if (k === "reset") { window.SIMDU.fire(tid, "reset", "1"); m.ed = null; }
+      return true; }
+    return false;
+  }
+  SIMS.h_excel = {
+    name: "Mini Excel – vzorce naživo", ic: "📊",
+    intro: "Si v <b>tabuľkovom editore</b> ako v Exceli. V tabuľke sú známky žiakov. Do žltých buniek napíš <b>vzorce</b> s funkciami <b>AVERAGE, COUNT, MIN</b> – vyber funkciu, <b>ťahaním označ rozsah</b> a vzorec potom skopíruj <b>zeleným úchytom</b> nadol. Pozor na chyby typu <b>#DELENIE0!</b>",
+    init, act,
+    view(st, tid) { N(st); return H.view(tid, 800, 600, "🖐️ Rozsah označíš ťahaním po bunkách. Zelený štvorček v rohu bunky ťahaj nadol – vzorec sa skopíruje. Na počítači môžeš vzorec aj písať."); },
+    snap(st) { N(st); const V = evalAll(st), C = check(st, V); return { g1: C.g1, g2: C.g2, g3: C.g3, n1: C.n1, err: Object.values(V).filter(v => typeof v === "string" && v.startsWith("#")).length }; },
+    desc: s => `priemery ${s.n1}/6${s.g2 ? ", COUNT ✓" : ""}${s.g3 ? ", MIN ✓" : ""}${s.err ? `, chyby ${s.err}` : ""}`,
+    goals: { a: [
+      G("Do stĺpca E vypočítaj <b>priemer</b> každého žiaka funkciou <b>AVERAGE</b> (E2:E7) – ideálne jedným vzorcom skopírovaným nadol.", s => s.g1, "E2: =AVERAGE(B2:D2), potom zelený úchyt ťahaj po E7"),
+      G("Do riadku 8 zisti <b>počet známok</b> v každom predmete funkciou <b>COUNT</b> (B8:D8).", s => s.g2, "B8: =COUNT(B2:B7) a skopíruj doprava po D8 – Cyril nemá známku zo Slj"),
+      Q("Cyril nemá známku zo slovenčiny (prázdna bunka). Prečo je <b>=AVERAGE(B4:D4)</b> lepšie ako <b>=(B4+C4+D4)/3</b>?", ["AVERAGE prázdne bunky vynechá, delenie 3 by dalo zlý priemer", "AVERAGE je kratšie, inak je to rovnaké", "Delenie v Exceli nefunguje", "AVERAGE zaokrúhľuje"], "priemer z 2 známok, nie z 3")] },
+    memo: ["Vzorec začína znakom <b>=</b>. Rozsah buniek: <b>B2:D2</b>.", "<b>SUM</b> súčet · <b>AVERAGE</b> priemer · <b>MIN/MAX</b> najmenšia/najväčšia · <b>COUNT</b> počet čísel.", "Pri kopírovaní sa odkazy <b>posúvajú</b> (relatívne odkazy). Chyba <b>#DELENIE0!</b> = delenie nulou."],
+    vedel: "Prvý tabuľkový editor VisiCalc z roku 1979 bol dôvodom, prečo si firmy začali kupovať osobné počítače.",
+    an: { w: 800, h: 600, pw: 380, ph: 1030, frame, ptr }
+  };
+})();
+/* ===== SUPER SIMULÁTOR: Ubráň domácu Wi-Fi (1. ročník 9.2 – ochrana IKT) ===== */
+(function () {
+  "use strict";
+  const { SIMS } = window.SIMDU, D = window.SIMDU.D, G = window.SIMDU.G, Q = window.SIMDU.Q, H = window.SIMDU.HQ, T = H.T;
+  const OPT = {
+    enc: { n: "Šifrovanie Wi-Fi", o: [["open", "Žiadne"], ["wep", "WEP"], ["wpa2", "WPA2"], ["wpa3", "WPA3"]] },
+    pw: { n: "Heslo Wi-Fi", o: [["12345678", "12345678"], ["rodina2024", "rodina2024"], ["long", "Pes-Rex-skáče-cez-plot!7"]] },
+    wps: { n: "WPS (pripojenie tlačidlom/PIN)", o: [["on", "Zapnuté"], ["off", "Vypnuté"]] },
+    adm: { n: "Heslo do routera", o: [["admin", "admin / admin"], ["strong", "Vlastné silné heslo"]] },
+    remote: { n: "Vzdialená správa z internetu", o: [["on", "Zapnutá"], ["off", "Vypnutá"]] },
+    guest: { n: "Sieť pre hostí", o: [["off", "Vypnutá"], ["on", "Zapnutá (oddelená)"]] },
+    ssid: { n: "Skryť názov siete (SSID)", o: [["no", "Nie"], ["yes", "Áno"]] }
+  };
+  const ATT = [
+    ["open", "📶 Pripojenie bez hesla", s => s.enc !== "open", "sieť je otvorená – útočník sa pripojí bez hesla", "šifrovanie WPA2/WPA3 – bez hesla sa nepripojí"],
+    ["wep", "🔓 Prelomenie šifrovania WEP", s => s.enc !== "wep", "WEP sa dá prelomiť za pár minút", "WPA2/WPA3 sa takto prelomiť nedá"],
+    ["dict", "📖 Slovníkový útok na heslo", s => s.enc === "open" || s.enc === "wep" || s.pw === "long", "heslo je v slovníku bežných hesiel", "dlhé heslo nie je v žiadnom slovníku"],
+    ["wps", "📌 Útok na PIN cez WPS", s => s.wps === "off", "WPS PIN sa dá uhádnuť za pár hodín", "WPS je vypnuté"],
+    ["admin", "🛠️ Prihlásenie do routera z internetu", s => s.remote === "off" || s.adm === "strong", "admin/admin pozná každý útočník", "vzdialená správa je vypnutá alebo heslo je silné"],
+    ["fw", "🐛 Stará chyba vo firmvéri", s => s.fw >= 1, "router má zastaraný firmvér so známou dierou", "firmvér je aktualizovaný"]
+  ];
+  const init = () => ({ enc: "wep", pw: "12345678", wps: "on", adm: "admin", remote: "on", guest: "off", ssid: "no", fw: 0, res: null, runs: 0 });
+  const N = st => H.norm(st, "enc", init);
+  function act(st, a, v) {
+    N(st);
+    if (a === "set") { const [k, x] = v.split(":"); if (!OPT[k] || !OPT[k].o.some(o => o[0] === x)) return false; st[k] = x; return "save"; }
+    if (a === "fw") { st.fw = 1; return "save"; }
+    if (a === "res") { const r = v.split(","); st.res = { ok: +r[0], tot: +r[1], guest: st.guest === "on", ssid: st.ssid }; return true; }
+    if (a === "reset") { H.reset(st, init); return true; }
+    return false;
+  }
+  const LAY = { l: { W: 800, H: 640, adm: [12, 12, 392, 580], arena: [416, 12, 372, 580] }, p: { W: 380, H: 1250, adm: [12, 12, 356, 600], arena: [12, 624, 356, 580] } };
+  function frame(c, W, Hh, t, dt, st, m, port) {
+    N(st); const L = LAY[port ? "p" : "l"]; m.ui = [];
+    D.bg(c, W, Hh, "#EEF2FF", "#F8FAFC");
+    /* administrácia routera */
+    const [ax, ay, aw, ah] = L.adm; D.box(c, ax, ay, aw, ah, 14, "#fff", "#CBD5E1", 1.2);
+    D.box(c, ax, ay, aw, 36, 14, "#1E293B"); c.fillStyle = "#1E293B"; c.fillRect(ax, ay + 20, aw, 16); T(c, "🌐 192.168.1.1 – Nastavenia routera", ax + 14, ay + 18, { s: 12, b: 1, a: "left", c: "#E2E8F0" });
+    let y = ay + 52; const run = m.run && !m.run.done;
+    Object.keys(OPT).forEach(k => { const O = OPT[k]; T(c, O.n, ax + 14, y, { s: 11.5, b: 1, a: "left", c: "#334155" }); y += 10;
+      if (k === "pw" && (st.enc === "open")) { T(c, "(otvorená sieť nemá heslo)", ax + 14, y + 10, { s: 10.5, a: "left", c: "#94A3B8" }); y += 28; return; }
+      const n = O.o.length, bw = (aw - 28 - (n - 1) * 6) / n; O.o.forEach(([v, lb], i) => H.btn(c, m, `set:${k}:${v}`, [ax + 14 + i * (bw + 6), y, bw, 26], lb, { on: st[k] === v, col: "#2563EB", en: !run, s: lb.length > 16 ? 9 : 10.5 })); y += 34; });
+    // firmvér
+    T(c, "Firmvér routera", ax + 14, y, { s: 11.5, b: 1, a: "left", c: "#334155" }); y += 10;
+    const up = m.upd && t - m.upd < 2.2; if (st.fw) { D.box(c, ax + 14, y, aw - 28, 28, 8, "#DCFCE7"); T(c, "✅ v3.8.2 – najnovšia verzia", ax + 26, y + 14, { s: 11, b: 1, a: "left", c: "#166534" }); }
+    else if (up) { const u = (t - m.upd) / 2.2; D.box(c, ax + 14, y, aw - 28, 28, 8, "#E2E8F0"); D.box(c, ax + 14, y, (aw - 28) * u, 28, 8, "#38BDF8"); T(c, `Aktualizujem… ${Math.round(u * 100)} %`, ax + aw / 2, y + 14, { s: 11, b: 1 }); if (u >= .99) { window.SIMDU.fire(m.tid, "fw", "1"); H.snd.ok(); } }
+    else { D.box(c, ax + 14, y, aw - 150, 28, 8, "#FEF3C7"); T(c, "⚠️ v1.0.4 (z roku 2019)", ax + 24, y + 14, { s: 11, b: 1, a: "left", c: "#92400E" }); H.btn(c, m, "fw", [ax + aw - 130, y, 116, 28], "⬆ Aktualizovať", { on: true, col: "#16A34A", en: !run, s: 11 }); }
+    y += 38;
+    // pripojené zariadenia
+    T(c, "📋 Pripojené zariadenia", ax + 14, y, { s: 11.5, b: 1, a: "left", c: "#334155" }); y += 14;
+    const R = m.run, intr = R && R.res && R.res.filter((x, i) => i <= R.idx && !x).length;
+    const devs = [["💻", "Notebook – Jana", "hlavná"], ["📱", "Mobil – mama", "hlavná"], ["📺", "Smart TV", "hlavná"]]; if (st.guest === "on") devs.push(["📱", "Mobil – návšteva", "hosť"]); if (intr) devs.push(["😈", "Neznáme zariadenie!", "útočník"]);
+    devs.forEach(([ic, n, z], i) => { const bad = z === "útočník"; D.box(c, ax + 14, y, aw - 28, 24, 6, bad ? "#FEE2E2" : "#F8FAFC"); T(c, ic + " " + n, ax + 22, y + 12, { s: 11, a: "left", b: bad ? 1 : 0, c: bad ? "#B91C1C" : "#0F172A" }); T(c, z === "hosť" ? "sieť pre hostí" : z === "útočník" ? "⚠️ cudzí" : "domáca sieť", ax + aw - 22, y + 12, { s: 9.5, a: "right", c: bad ? "#B91C1C" : "#64748B" }); y += 27; });
+    H.btn(c, m, "reset", [ax + aw - 96, ay + 7, 86, 22], "🔁 Odznova", { s: 10 });
+    /* aréna útoku */
+    const [rx, ry, rw, rh] = L.arena; D.box(c, rx, ry, rw, rh, 14, "#0F172A");
+    T(c, "😈 Útočník v aute pred domom", rx + 14, ry + 20, { s: 13, b: 1, a: "left", c: "#F8FAFC" });
+    const hx = rx + 50, hy = ry + 90, homeX = rx + rw - 70; D.e(c, "🚗", hx, hy, 34); D.e(c, "🧑‍💻", hx + 6, hy - 8, 18); D.e(c, "🏠", homeX, hy - 4, 46);
+    // Wi-Fi vlny
+    for (let i = 0; i < 3; i++) { c.strokeStyle = `rgba(56,189,248,${.5 - i * .14})`; c.lineWidth = 2; c.beginPath(); c.arc(homeX, hy - 10, 30 + i * 18 + (t * 14) % 18, Math.PI * .75, Math.PI * 1.25); c.stroke(); }
+    T(c, st.ssid === "yes" ? "„(skrytá sieť)“" : "„Rodina_Novakovci“", homeX, hy + 34, { s: 10, b: 1, c: "#94A3B8" });
+    if (st.ssid === "yes" && R) T(c, "👀 útočník vidí skrytú sieť aj tak", (hx + homeX) / 2, hy + 52, { s: 10, b: 1, c: "#FCA5A5" });
+    let ly = ry + 168; const cur = R ? R.idx : -1;
+    ATT.forEach(([id, n, ok], i) => { const done = R && i < R.idx + (R.done ? 1 : 0), active = R && !R.done && i === cur, res = R && R.res ? R.res[i] : null;
+      D.box(c, rx + 12, ly, rw - 24, 48, 10, active ? "#1E293B" : "#111827", active ? "#FBBF24" : done ? (res ? "#16A34A" : "#DC2626") : "#334155", active ? 2 : 1.2);
+      T(c, n, rx + 24, ly + 16, { s: 12, b: 1, a: "left", c: "#F1F5F9" });
+      if (done) { T(c, res ? "🛡️ ZABLOKOVANÉ" : "💀 PRENIKOL", rx + rw - 24, ly + 16, { s: 11, b: 1, a: "right", c: res ? "#4ADE80" : "#F87171" }); c.save(); c.beginPath(); c.rect(rx + 20, ly + 26, rw - 40, 22); c.clip(); T(c, res ? ATT[i][4] : ATT[i][3], rx + 24, ly + 37, { s: 10, a: "left", c: res ? "#86EFAC" : "#FCA5A5" }); c.restore(); }
+      else if (active) { const u = Math.min(1, (t - R.ts) / 1.1); D.box(c, rx + 24, ly + 32, (rw - 48), 6, 3, "#334155"); D.box(c, rx + 24, ly + 32, (rw - 48) * u, 6, 3, "#FBBF24"); T(c, "útočím" + ".".repeat(1 + Math.floor(t * 3) % 3), rx + rw - 24, ly + 16, { s: 10.5, b: 1, a: "right", c: "#FBBF24" });
+        const px = D.lerp(hx + 30, homeX - 30, (t * 1.3) % 1); D.e(c, "⚡", px, hy - 12 + Math.sin(t * 9) * 4, 16); }
+      else T(c, "čaká", rx + rw - 24, ly + 16, { s: 10.5, a: "right", c: "#64748B" });
+      ly += 52; });
+    // priebeh útoku
+    if (R && !R.done && t - R.ts > 1.2) { R.res[R.idx] = !!ATT[R.idx][2](st); (R.res[R.idx] ? H.snd.ok : H.snd.bad)(); R.idx++; R.ts = t; if (R.idx >= ATT.length) { R.idx = ATT.length - 1; R.done = true; const okN = R.res.filter(Boolean).length; window.SIMDU.fire(m.tid, "res", okN + "," + ATT.length); (okN === ATT.length ? H.snd.win : H.snd.bad)(); } }
+    const okN = R ? R.res.filter(Boolean).length : 0;
+    if (R && R.done) { D.box(c, rx + 12, ly + 2, rw - 24, 40, 10, okN === ATT.length ? "#14532D" : "#7F1D1D"); T(c, okN === ATT.length ? "🏆 Útočník to vzdal – sieť je v bezpečí!" : `💀 Útočník prenikol ${ATT.length - okN}× – oprav nastavenia a skús znova`, rx + rw / 2, ly + 22, { s: 12, b: 1, c: "#fff" }); }
+    H.btn(c, m, "go", [rx + 12, ry + rh - 50, rw - 24, 38], R && !R.done ? "⏳ Útok prebieha…" : "😈 Spustiť útok", { on: true, col: "#DC2626", en: !(R && !R.done), s: 13 });
+    H.toast(c, W, m, t);
+    D.status(c, W, Hh, R && !R.done ? "😈 Útočník skúša jednu metódu za druhou…" : R && R.done && okN === ATT.length ? "🏆 Všetky útoky zablokované!" : "🛠️ Nastav router a potom spusti útok. Sleduj, ktoré nastavenie ktorý útok zastaví.", R && R.done ? (okN === ATT.length ? "ok" : "bad") : "");
+  }
+  function ptr(type, x, y, m, st, tid, port, t) {
+    N(st); const u = H.hit(m, x, y);
+    if (type === "hover" || type === "hit") return !!u;
+    if (type === "down") { H.ac(); m.tap = u ? u[0] : null; return !!u; }
+    if (type === "up") { const tp = m.tap; m.tap = null; if (!u || u[0] !== tp) return true; const [k, a, b] = tp.split(":");
+      if (k === "set") { window.SIMDU.fire(tid, "set", a + ":" + b); H.snd.tap(); m.run = null; if (a === "ssid" && b === "yes") H.say(m, "🤔 Skrytie názvu siete je mýtus – útočník ju nájde aj tak.", "bad", t); }
+      else if (k === "fw") { m.upd = t; H.snd.tap(); }
+      else if (k === "go") { m.run = { idx: 0, ts: t, res: [], done: false }; H.snd.click(); }
+      else if (k === "reset") { window.SIMDU.fire(tid, "reset", "1"); m.run = null; m.upd = null; }
+      return true; }
+    if (type === "cancel") { m.tap = null; return true; }
+    return type === "move";
+  }
+  SIMS.h_wifi = {
+    name: "Ubráň domácu Wi-Fi", ic: "🛡️",
+    intro: "Pred domom parkuje <b>útočník</b> a chce sa dostať do tvojej Wi-Fi. Si v <b>administrácii routera</b>: nastav šifrovanie, heslo, WPS, heslo do routera, vzdialenú správu a aktualizuj <b>firmvér</b>. Potom spusti útok a sleduj, ktoré nastavenie ktorý útok <b>zastaví</b>.",
+    init, act,
+    view(st, tid) { N(st); return H.view(tid, 800, 640, "👆 Nastavenia meníš ťuknutím. Útok môžeš spúšťať koľkokrát chceš."); },
+    snap(st) { N(st); return st.res ? Object.assign({}, st.res) : null; }, need: "Najprv spusti útok.",
+    desc: s => `zablokované ${s.ok}/${s.tot} útokov${s.guest ? ", sieť pre hostí zapnutá" : ""}`,
+    goals: { a: [
+      G("Nastav router tak, aby útočník <b>neprenikol ani raz</b> (6 / 6 zablokovaných).", s => s.ok === s.tot, "WPA2 alebo WPA3, dlhé heslo, WPS vypnúť, silné heslo routera alebo vypnúť vzdialenú správu, aktualizovať firmvér"),
+      G("Zablokuj všetky útoky a zapni aj <b>sieť pre hostí</b>, aby návšteva nevidela tvoje zariadenia.", s => s.ok === s.tot && s.guest, "všetko ako vyššie + Sieť pre hostí: Zapnutá"),
+      Q("Pomôže proti útočníkovi, keď <b>skryješ názov siete</b> (SSID)?", ["Nie, skrytú sieť útočník nájde jednoduchým programom", "Áno, skrytú sieť nikto nenájde", "Áno, ale len pri WEP", "Áno, je to najlepšia ochrana"], "skrytie SSID nie je zabezpečenie")] },
+    memo: ["Používaj šifrovanie <b>WPA2/WPA3</b>, nikdy otvorenú sieť ani WEP.", "Heslo Wi-Fi má byť <b>dlhé</b> (veta), vypni <b>WPS</b> a zmeň heslo <b>admin/admin</b>.", "<b>Aktualizuj firmvér</b> routera a pre návštevu zapni <b>sieť pre hostí</b>."],
+    vedel: "Mnohé routery majú na nálepke predvolené heslo – útočníci majú zoznamy takých hesiel pre každý model.",
+    an: { w: 800, h: 640, pw: 380, ph: 1250, frame, ptr }
+  };
+})();
+/* ===== SUPER SIMULÁTOR: Linuxový terminál (2. ročník 2.5 – OS Linux) ===== */
+(function () {
+  "use strict";
+  const { SIMS } = window.SIMDU, D = window.SIMDU.D, G = window.SIMDU.G, Q = window.SIMDU.Q, H = window.SIMDU.HQ, T = H.T;
+  const MONO = 'ui-monospace,"Cascadia Code","DejaVu Sans Mono",Consolas,monospace';
+  const HOME = "/home/jana";
+  const FS0 = { "/": 1, "/home": 1, "/home/jana": 1, "/home/jana/Dokumenty": 1, "/home/jana/Obrazky": 1, "/home/jana/Hudba": 1, "/etc": 1, "/bin": 1, "/home/jana/Dokumenty/leto.jpg": "[obrázok]", "/home/jana/Dokumenty/zoznam.txt": "mlieko\nchlieb\njablká", "/home/jana/Hudba/piesen.mp3": "[hudba]", "/etc/hostname": "ubuntu" };
+  const init = () => ({ fs: Object.assign({}, FS0), cwd: HOME, out: ["Vitaj v termináli Ubuntu! Napíš príkaz a stlač Enter. Pomoc: help"], hist: [], pk: [], runs: 0 });
+  const N = st => H.norm(st, "fs", init);
+  const norm = (cwd, p) => { if (!p) return cwd; if (p === "~") p = HOME; else if (p.startsWith("~/")) p = HOME + p.slice(1); const parts = (p.startsWith("/") ? [] : cwd.split("/").filter(Boolean)); p.split("/").filter(Boolean).forEach(x => { if (x === "..") parts.pop(); else if (x !== ".") parts.push(x); }); return "/" + parts.join("/"); };
+  const isDir = (fs, p) => fs[p] === 1, exists = (fs, p) => fs[p] !== undefined;
+  const kids = (fs, d) => Object.keys(fs).filter(k => k !== d && k.startsWith(d === "/" ? "/" : d + "/") && !k.slice(d === "/" ? 1 : d.length + 1).includes("/")).map(k => k.split("/").pop()).sort();
+  const parent = p => p.split("/").slice(0, -1).join("/") || "/";
+  const short = p => p === HOME ? "~" : p.startsWith(HOME + "/") ? "~" + p.slice(HOME.length) : p;
+  function run(st, line) {
+    const o = [], fs = st.fs, a = line.trim().match(/"[^"]*"|\S+/g) || [], cmd = a[0], args = a.slice(1).map(x => x.replace(/^"|"$/g, ""));
+    const P = x => norm(st.cwd, x), E = s => o.push("⛔ " + s);
+    if (!cmd) return o;
+    if (cmd === "help") o.push("pwd · ls · cd · mkdir · touch · cp · mv · rm · cat · echo \"text\" > súbor · clear · whoami · sudo apt install …");
+    else if (cmd === "pwd") o.push(st.cwd);
+    else if (cmd === "whoami") o.push("jana");
+    else if (cmd === "clear") { st.out = []; return null; }
+    else if (cmd === "ls") { const d = P(args.find(x => !x.startsWith("-"))), long = args.includes("-l"); if (!exists(fs, d)) E(`ls: nemožno získať prístup k '${args[0]}': Adresár neexistuje`); else if (!isDir(fs, d)) o.push(d.split("/").pop()); else { const k = kids(fs, d); if (!k.length) o.push("(prázdne)"); else if (long) k.forEach(n => o.push((isDir(fs, d + "/" + n) ? "drwxr-xr-x  📁 " : "-rw-r--r--  📄 ") + n)); else o.push(k.map(n => isDir(fs, (d === "/" ? "" : d) + "/" + n) ? "📁" + n : n).join("   ")); } }
+    else if (cmd === "cd") { const d = P(args[0] || "~"); if (!exists(fs, d)) E(`cd: ${args[0]}: Adresár alebo súbor neexistuje`); else if (!isDir(fs, d)) E(`cd: ${args[0]}: Nie je adresár`); else st.cwd = d; }
+    else if (cmd === "mkdir") { if (!args[0]) E("mkdir: chýba názov"); args.forEach(n => { const p = P(n); if (exists(fs, p)) E(`mkdir: nemožno vytvoriť '${n}': Súbor existuje`); else if (!isDir(fs, parent(p))) E(`mkdir: '${n}': Nadradený adresár neexistuje`); else fs[p] = 1; }); }
+    else if (cmd === "touch") { if (!args[0]) E("touch: chýba názov súboru"); args.forEach(n => { const p = P(n); if (!isDir(fs, parent(p))) E(`touch: '${n}': Adresár neexistuje`); else if (!exists(fs, p)) fs[p] = ""; }); }
+    else if (cmd === "cat") { const p = P(args[0]); if (!exists(fs, p)) E(`cat: ${args[0] || ""}: Súbor neexistuje`); else if (isDir(fs, p)) E(`cat: ${args[0]}: Je to adresár`); else (fs[p] || "(prázdny súbor)").split("\n").forEach(l => o.push(l)); }
+    else if (cmd === "echo") { const gt = args.indexOf(">"); if (gt >= 0) { const p = P(args[gt + 1]); if (!args[gt + 1] || !isDir(fs, parent(p))) E("echo: zlý cieľ"); else fs[p] = args.slice(0, gt).join(" "); } else o.push(args.join(" ")); }
+    else if (cmd === "rm") { const r = args.includes("-r"), list = args.filter(x => !x.startsWith("-")); if (!list.length) E("rm: chýba operand"); list.forEach(n => { const p = P(n); if (!exists(fs, p)) E(`rm: nemožno odstrániť '${n}': Súbor neexistuje`); else if (isDir(fs, p) && !r) E(`rm: nemožno odstrániť '${n}': Je to adresár (použi rm -r)`); else if (p === "/" || p === HOME || p === "/home") E("rm: tento adresár radšej nemaž! 😱"); else { Object.keys(fs).forEach(k => { if (k === p || k.startsWith(p + "/")) delete fs[k]; }); if (st.cwd === p || st.cwd.startsWith(p + "/")) st.cwd = parent(p); } }); }
+    else if (cmd === "cp" || cmd === "mv") { const [s, d] = args.filter(x => !x.startsWith("-")); if (!s || !d) E(`${cmd}: chýba cieľ`); else { const ps = P(s); let pd = P(d); if (!exists(fs, ps)) E(`${cmd}: '${s}' neexistuje`); else if (isDir(fs, ps) && cmd === "cp" && !args.includes("-r")) E(`cp: '${s}' je adresár (použi cp -r)`); else { if (isDir(fs, pd)) pd = (pd === "/" ? "" : pd) + "/" + ps.split("/").pop(); if (!isDir(fs, parent(pd))) E(`${cmd}: cieľový adresár neexistuje`); else { Object.keys(fs).filter(k => k === ps || k.startsWith(ps + "/")).forEach(k => { fs[pd + k.slice(ps.length)] = fs[k]; if (cmd === "mv") delete fs[k]; }); } } } }
+    else if (cmd === "sudo") { if (args[0] === "apt" && args[1] === "install" && args[2]) { o.push("[sudo] heslo pre jana: ••••••••"); o.push(`Čítam zoznam balíkov… Hotovo`); o.push(`Inštalujem ${args[2]}… ██████████ 100 %`); if (!st.pk.includes(args[2])) st.pk.push(args[2]); o.push(`✅ ${args[2]} je nainštalovaný`); } else if (args[0] === "apt" && args[1] === "update") { o.push("[sudo] heslo pre jana: ••••••••"); o.push("Získavam zoznamy balíkov… Hotovo"); } else E("sudo: použitie napr. sudo apt install gimp"); }
+    else if (cmd === "apt") E("E: Nedostatočné oprávnenia – skús to so sudo");
+    else if (cmd === "ll") o.push("💡 skús ls -l");
+    else if (st.pk.includes(cmd)) o.push(`🚀 Spúšťam ${cmd}…`);
+    else E(`${cmd}: príkaz nenájdený (skús help)`);
+    return o;
+  }
+  function act(st, a, v) {
+    N(st);
+    if (a === "run") { const prompt = `jana@ubuntu:${short(st.cwd)}$ ${v}`; const res = run(st, v); if (res !== null) { st.out.push(prompt); res.forEach(l => st.out.push(l)); } st.out = st.out.slice(-60); if (v.trim()) st.hist = st.hist.concat([v]).slice(-20); return "save"; }
+    if (a === "reset") { H.reset(st, init); return "save"; }
+    return false;
+  }
+  const LAY = { l: { W: 800, H: 620, term: [12, 12, 500, 420], tree: [524, 12, 264, 420], kb: [12, 444, 776, 136] }, p: { W: 380, H: 1090, term: [12, 12, 356, 420], kb: [12, 444, 356, 336], tree: [12, 792, 356, 260] } };
+  const CHIPS = ["ls", "ls -l", "cd ", "cd ..", "cd ~", "pwd", "mkdir ", "touch ", "cat ", "cp ", "mv ", "rm ", "echo \"ahoj\" > ", "sudo apt install gimp", "clear", "help"];
+  function frame(c, W, Hh, t, dt, st, m, port) {
+    N(st); const L = LAY[port ? "p" : "l"]; m.ui = []; if (m.line == null) m.line = "";
+    D.bg(c, W, Hh, "#1C1917", "#292524");
+    /* terminál */
+    const [x, y, w, h] = L.term; D.box(c, x, y, w, h, 12, "#300A24", "#5B2148", 1.5);
+    D.box(c, x, y, w, 30, 12, "#3D3D3D"); c.fillStyle = "#3D3D3D"; c.fillRect(x, y + 18, w, 12); [["#EF4444", 0], ["#F59E0B", 1], ["#22C55E", 2]].forEach(([col, i]) => { c.fillStyle = col; c.beginPath(); c.arc(x + w - 18 - i * 16, y + 15, 5.5, 0, 6.29); c.fill(); });
+    T(c, "jana@ubuntu: " + short(st.cwd), x + w / 2 - 20, y + 15, { s: 11.5, b: 1, c: "#E5E7EB" });
+    const fs = port ? 11 : 12.5, lh = fs + 5, maxL = Math.floor((h - 50) / lh); c.font = `${fs}px ${MONO}`; c.textAlign = "left"; c.textBaseline = "middle";
+    const wrapL = s => { const out = [], mw = w - 24; let cur = ""; for (const ch of s) { if (c.measureText(cur + ch).width > mw) { out.push(cur); cur = ch; } else cur += ch; } out.push(cur); return out; };
+    let lines = []; st.out.forEach(l => wrapL(l).forEach(q => lines.push(q)));
+    const prompt = `jana@ubuntu:${short(st.cwd)}$ `; const inp = wrapL(prompt + m.line + (Math.floor(t * 2) % 2 && H.kbdOn(m.tid) ? "▌" : (H.kbdOn(m.tid) ? " " : "▏")));
+    lines = lines.concat(inp).slice(-maxL);
+    lines.forEach((l, i) => { const yy = y + 44 + i * lh, isP = /^jana@ubuntu:/.test(l); if (isP) { const k = l.indexOf("$"), p1 = l.slice(0, l.indexOf(":")), p2 = l.slice(l.indexOf(":"), k + 1); c.fillStyle = "#8AE234"; c.fillText(p1, x + 12, yy); let xx = x + 12 + c.measureText(p1).width; c.fillStyle = "#729FCF"; c.fillText(p2, xx, yy); xx += c.measureText(p2).width; c.fillStyle = "#F3F4F6"; c.fillText(l.slice(k + 1), xx, yy); }
+      else { c.fillStyle = l.startsWith("⛔") ? "#FCA5A5" : l.startsWith("✅") ? "#86EFAC" : "#E5E7EB"; c.fillText(l, x + 12, yy); } });
+    if (!H.kbdOn(m.tid) && !port) { D.box(c, x + w - 210, y + h - 34, 198, 24, 8, "rgba(255,255,255,.12)"); T(c, "⌨️ Klikni sem a píš na klávesnici", x + w - 111, y + h - 22, { s: 10.5, b: 1, c: "#E5E7EB" }); }
+    m.termR = [x, y, w, h];
+    /* klávesové čipy */
+    const [kx, ky, kw, kh] = L.kb; D.box(c, kx, ky, kw, kh, 12, "#292524", "#44403C", 1);
+    const cols = port ? 3 : 8, cw = (kw - 16 - (cols - 1) * 6) / cols, ch = 26;
+    CHIPS.forEach((s, i) => H.btn(c, m, "chip:" + i, [kx + 8 + (i % cols) * (cw + 6), ky + 8 + Math.floor(i / cols) * (ch + 6), cw, ch], s.trim(), { fill: "#44403C", stroke: "#57534E", tc: "#FDE68A", s: s.length > 12 ? 8.5 : port ? 10 : 10.5 }));
+    let ny = ky + 8 + Math.ceil(CHIPS.length / cols) * (ch + 6);
+    // názvy v aktuálnom adresári
+    const names = kids(st.fs, st.cwd).concat(["projekt", "ulohy.txt", "Obrazky", "Dokumenty", "../Obrazky"]).filter((v, i, a) => a.indexOf(v) === i).slice(0, port ? 9 : 10); const nw = port ? (kw - 16 - 12) / 3 : (kw - 16 - 9 * 6) / 10;
+    names.forEach((n, i) => H.btn(c, m, "nm:" + n, [kx + 8 + (port ? (i % 3) * (nw + 6) : i * (nw + 6)), ny + (port ? Math.floor(i / 3) * 32 : 0), nw, 24], n, { fill: "#1C1917", stroke: "#57534E", tc: "#93C5FD", s: 9.5 }));
+    ny += port ? Math.ceil(names.length / 3) * 32 : 30;
+    const bw = (kw - 16 - 12) / 3; H.btn(c, m, "bs", [kx + 8, ny, bw, 28], "⌫ Zmazať znak", { fill: "#44403C", stroke: "#57534E", tc: "#fff", s: 11 }); H.btn(c, m, "up", [kx + 14 + bw, ny, bw, 28], "↑ Predošlý príkaz", { fill: "#44403C", stroke: "#57534E", tc: "#fff", s: 11 }); H.btn(c, m, "enter", [kx + 20 + 2 * bw, ny, bw, 28], "⏎ Enter", { on: true, col: "#16A34A", s: 12 });
+    /* strom adresárov */
+    const [tx, ty, tw, th] = L.tree; D.box(c, tx, ty, tw, th, 12, "#FAFAF9", "#D6D3D1", 1); T(c, "🌳 Strom adresárov", tx + 12, ty + 16, { s: 12, b: 1, a: "left", c: "#1C1917" });
+    let yy = ty + 36; const walk = (p, d) => { if (yy > ty + th - 12) return; const name = p === "/" ? "/" : p.split("/").pop(), dir = isDir(st.fs, p), here = p === st.cwd;
+      if (here) D.box(c, tx + 4, yy - 9, tw - 8, 18, 5, "#DCFCE7"); T(c, (dir ? "📁 " : "📄 ") + name + (here ? "  ← tu si" : ""), tx + 12 + d * 14, yy, { s: 10.5, b: here ? 1 : 0, a: "left", c: here ? "#166534" : "#292524" }); yy += 17;
+      if (dir && (p === "/" || st.cwd.startsWith(p) || p.startsWith("/home"))) kids(st.fs, p).forEach(k => walk((p === "/" ? "" : p) + "/" + k, d + 1)); };
+    walk("/", 0);
+    H.btn(c, m, "reset", [tx + tw - 92, ty + 4, 86, 22], "🔁 Odznova", { s: 10 });
+    H.toast(c, W, m, t);
+    const g1 = exists(st.fs, HOME + "/Dokumenty/projekt/ulohy.txt"), g2 = exists(st.fs, HOME + "/Obrazky/leto.jpg") && !exists(st.fs, HOME + "/Dokumenty/leto.jpg");
+    D.status(c, W, Hh, g1 && g2 ? "🏆 Obe úlohy splnené – si linuxový mág!" : "🐧 Úlohy: 1) v Dokumentoch vytvor priečinok projekt a v ňom súbor ulohy.txt  2) presuň leto.jpg do Obrazky", g1 && g2 ? "ok" : "");
+  }
+  function submit(m, st, tid, t) { const line = m.line; m.line = ""; m.hi = null; const before = JSON.stringify(st.fs); window.SIMDU.fire(tid, "run", line); const last = st.out[st.out.length - 1] || ""; if (last.startsWith("⛔")) H.snd.bad(); else H.tone(1200, .03, 0, .02); }
+  function key(m, st, tid, k) { const t = performance.now() / 1000;
+    if (k === "Enter") return submit(m, st, tid, t); if (k === "Backspace") { m.line = m.line.slice(0, -1); return; }
+    if (k === "ArrowUp") { const h = st.hist; if (!h.length) return; m.hi = m.hi == null ? h.length - 1 : Math.max(0, m.hi - 1); m.line = h[m.hi]; return; }
+    if (k === "ArrowDown") { const h = st.hist; if (m.hi == null) return; m.hi++; if (m.hi >= h.length) { m.hi = null; m.line = ""; } else m.line = h[m.hi]; return; }
+    if (k === "Tab") { const parts = m.line.split(" "), last = parts.pop(), base = last.includes("/") ? last.slice(0, last.lastIndexOf("/") + 1) : "", pre = last.slice(base.length), dir = norm(st.cwd, base || "."), opts = kids(st.fs, dir).filter(n => n.startsWith(pre)); if (opts.length === 1) { parts.push(base + opts[0] + (isDir(st.fs, (dir === "/" ? "" : dir) + "/" + opts[0]) ? "/" : "")); m.line = parts.join(" "); } return; }
+    if (k.length === 1) { if (m.line.length < 60) m.line += k; return; } return false; }
+  function ptr(type, x, y, m, st, tid, port, t) {
+    N(st); const u = H.hit(m, x, y), inT = H.inR(x, y, m.termR);
+    if (type === "hover" || type === "hit") return !!(u || inT);
+    if (type === "down") { H.ac(); H.kbd(tid, k => key(m, st, tid, k)); m.tap = u ? u[0] : inT ? "term" : null; return !!m.tap; }
+    if (type === "up") { const tp = m.tap; m.tap = null; if (!tp || tp === "term") return true; if (!u || u[0] !== tp) return true; const [k, ...rest] = tp.split(":"), v = rest.join(":");
+      if (k === "chip") { const s = CHIPS[+v]; if (s.endsWith(" ") || s.endsWith("> ")) m.line = s; else { m.line = s; submit(m, st, tid, t); } H.snd.tap(); }
+      else if (k === "nm") { m.line += (m.line && !m.line.endsWith(" ") ? " " : "") + v; H.snd.tap(); }
+      else if (k === "bs") m.line = m.line.slice(0, -1);
+      else if (k === "up") key(m, st, tid, "ArrowUp");
+      else if (k === "enter") submit(m, st, tid, t);
+      else if (k === "reset") { window.SIMDU.fire(tid, "reset", "1"); m.line = ""; }
+      return true; }
+    if (type === "cancel") { m.tap = null; return true; }
+    return type === "move";
+  }
+  SIMS.h_linux = {
+    name: "Linuxový terminál", ic: "🐧",
+    intro: "Ovládaj <b>Linux</b> ako skutočný správca – cez <b>terminál</b>. Na počítači píš príkazy na klávesnici (funguje aj šípka ↑ a doplňovanie klávesom Tab), na mobile ich skladaj ťukaním. Vpravo vidíš <b>strom adresárov</b> a kde práve si.",
+    init, act,
+    view(st, tid) { N(st); return H.view(tid, 800, 620, "⌨️ Klikni do terminálu a píš. Príkazy s medzerou na konci (napr. „mkdir “) doplň názvom z modrých čipov a stlač ⏎ Enter."); },
+    snap(st) { N(st); return { g1: exists(st.fs, HOME + "/Dokumenty/projekt/ulohy.txt"), g2: exists(st.fs, HOME + "/Obrazky/leto.jpg") && !exists(st.fs, HOME + "/Dokumenty/leto.jpg"), cwd: st.cwd, pk: st.pk.length }; },
+    desc: s => `${s.g1 ? "projekt/ulohy.txt ✓" : "projekt chýba"}, ${s.g2 ? "leto.jpg v Obrazky ✓" : "leto.jpg nepresunutý"}, adresár ${short(s.cwd)}`,
+    goals: { a: [
+      G("V priečinku <b>Dokumenty</b> vytvor priečinok <b>projekt</b> a v ňom prázdny súbor <b>ulohy.txt</b>.", s => s.g1, "cd Dokumenty → mkdir projekt → cd projekt → touch ulohy.txt"),
+      G("Presuň fotku <b>leto.jpg</b> z Dokumentov do priečinka <b>Obrazky</b>.", s => s.g2, "cd ~/Dokumenty → mv leto.jpg ../Obrazky"),
+      Q("Čo urobí príkaz <b>cd ..</b>?", ["Presunie ťa o úroveň vyššie – do nadradeného adresára", "Vymaže aktuálny adresár", "Vypíše obsah adresára", "Vytvorí nový adresár"], ".. = nadradený adresár")] },
+    memo: ["<b>pwd</b> kde som · <b>ls</b> čo tu je · <b>cd</b> presun · <b>mkdir</b> nový adresár · <b>touch</b> nový súbor.", "<b>cp</b> kopíruj · <b>mv</b> presuň/premenuj · <b>rm</b> zmaž (pozor – bez koša!).", "<b>~</b> = domovský adresár, <b>..</b> = o úroveň vyššie, <b>/</b> = koreň. Inštalácia: <b>sudo apt install</b>."],
+    vedel: "Väčšina serverov na internete, Android aj superpočítače bežia na Linuxe – a správcovia ich ovládajú práve cez terminál.",
+    an: { w: 800, h: 620, pw: 380, ph: 1090, frame, ptr }
   };
 })();
