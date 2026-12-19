@@ -393,7 +393,7 @@ table.res td:last-child,table.res th:last-child{text-align:right}
 .bin .chip{white-space:normal;text-align:left}
 .emo{font-family:var(--mono);font-size:30px;font-weight:700;letter-spacing:.04em}
 .spost .story .ph{text-align:left}
-</style><link rel="stylesheet" href="du-sablona.css"><link rel="stylesheet" href="sim.css"><script src="sim.js"></script>
+</style><link rel="stylesheet" href="du-sablona.css"><link rel="stylesheet" href="sim.css"><script src="sim.js"></script><script src="poz.js"></script>
 </head><body>
 <header class="top" id="top"></header><main id="main" tabindex="-1"></main>
 <script>
@@ -691,6 +691,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&a
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function maxOf(T) { return T.max || (T.qs ? T.qs.length : T.items ? T.items.length : T.panels ? T.panels.filter(p => p.q).length : 0); }
 SIMDU.install(STEPS, STEP_TASKS, TASKS, THEORY, { sims: [["prispevok", "a"], ["moderator", "a"]] }); /* BONUSOVÉ SIMULÁTORY bez bodov (sim.js) */
+POZDU.install(STEPS, STEP_TASKS, TASKS, THEORY, {"title": "Diskusné fóra", "lines": ["<b>Fórum</b> = stránka, kde ľudia diskutujú, príspevky ostávajú uložené.", "Fórum má <b>kategórie</b>, v nich <b>témy (vlákna)</b> a v nich príspevky.", "<b>Netiketa</b> = pravidlá slušného správania na internete.", "Nekričím VEĽKÝMI PÍSMENAMI, kritizujem názor, nie človeka.", "<b>Moderátor</b> dohliada na pravidlá, zlý príspevok môžem <b>nahlásiť</b>.", "Pred novou témou najprv <b>vyhľadám</b>, či už neexistuje.", "<b>Troll</b> provokuje, <b>kyberšikana</b> = opakované ubližovanie cez internet."]}); /* POZNÁMKY DO ZOŠITA – povinné, bez bodov (poz.js) */
 const MAX = Object.values(TASKS).reduce((a, T) => a + maxOf(T), 0);
 function fresh() { return { v: 1, attempt: 1, early: false, confirmEarly: false, name: "", cls: CLASS_DEFAULT, cur: 0, started: null, finished: null, t: {}, d: {}, ord: {}, sel: {}, found: {}, forder: [], fmsg: "", res: {} }; }
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 1) return Object.assign(fresh(), o); } } catch (e) {} return null; }
@@ -810,7 +811,7 @@ const VIEWS = {
   sim() { return SIMDU.view(); },
   start() {
     return `<div class="hero"><div><p class="kicker">Informatika · Prima · domáca úloha k hodine 2.4</p><h1>Domáca úloha: Diskusné fóra</h1>
-      <p style="font-size:18.5px">Ahoj! Som <b>Fórik</b>, tučniak, ktorý sa na fórach vyzná ako nikto iný. Čaká nás <b>6 misií</b> a <b>15 úloh</b>: preskúmaš fórum, zistíš, kto je kto, opravíš neslušný príspevok, vyskúšaš si prácu moderátora, založíš tému a odhalíš hoaxy. Potrvá to asi <b>20 minút</b> (+ 🧪 bonusový simulátor bez bodov) a môžeš získať <b>${MAX} ⭐</b>.</p>
+      <p style="font-size:18.5px">Ahoj! Som <b>Fórik</b>, tučniak, ktorý sa na fórach vyzná ako nikto iný. Čaká nás <b>6 misií</b> a <b>15 úloh</b>: preskúmaš fórum, zistíš, kto je kto, opravíš neslušný príspevok, vyskúšaš si prácu moderátora, založíš tému a odhalíš hoaxy. Potrvá to asi <b>20 minút</b> (+ 🧪 bonusový simulátor bez bodov a 📒 poznámky do zošita) a môžeš získať <b>${MAX} ⭐</b>.</p>
       <div class="mlist">${STEPS.slice(1, -1).map((s, i) => `<div class="mcard" style="background:${s.col}">${s.ic} Misia ${i + 1}<small>${s.title}</small></div>`).join("")}</div></div>${HERO}</div>
       <div class="task" style="margin-top:16px"><label class="f" for="nm">Meno a priezvisko</label><input class="in" id="nm" data-field="name" value="${esc(S.name)}" autocomplete="name" placeholder="napr. Jana Nová">
       <label class="f">Trieda</label><div class="row" style="margin-top:0">${CLASSES.map(c => `<button class="ghost ${S.cls === c ? "on" : ""}" data-cls="${c}">${c}</button>`).join("")}</div>
@@ -925,7 +926,7 @@ const VIEWS = {
     const pct = Math.round(total() / MAX * 100), g = gr;
     return `<div class="result"><h2>🏆 Hotovo, ${esc(S.name.trim().split(" ")[0])}!</h2>${say(g <= 2 ? "Výborne! Na fóre sa vyznáš, poznáš netiketu, zvládneš moderovanie a hoax ťa nenachytá. 🐧💬" : "Dobrá práca! Pozri si vysvetlenia pri úlohách, kde si sa pomýlil. Na fóre sa vždy správaj tak, ako by si sa rozprával zoči-voči.", "wow")}
       <div class="bign"><span class="n">${total()}</span><span class="of">z ${MAX} ⭐ (${pct} %)</span><div class="grade"><b>${g}</b><span>známka</span></div></div>
-      <table class="res"><thead><tr><th>Misia</th><th>Body</th></tr></thead><tbody>${STEPS.slice(1, -1).filter(s => s.id !== "sim").map(s => { const ts = STEP_TASKS[s.id], a = ts.reduce((x, t) => x + S.t[t].score, 0), m = ts.reduce((x, t) => x + maxOf(TASKS[t]), 0); return `<tr><td>${s.ic} ${s.title}</td><td>${a} / ${m}</td></tr>`; }).join("")}</tbody></table>
+      <table class="res"><thead><tr><th>Misia</th><th>Body</th></tr></thead><tbody>${STEPS.slice(1, -1).filter(s => s.id !== "sim" && s.id !== "poz").map(s => { const ts = STEP_TASKS[s.id], a = ts.reduce((x, t) => x + S.t[t].score, 0), m = ts.reduce((x, t) => x + maxOf(TASKS[t]), 0); return `<tr><td>${s.ic} ${s.title}</td><td>${a} / ${m}</td></tr>`; }).join("")}</tbody></table>
       <div class="row">${sendResults()}</div>
       ${S.early ? `<p class="muted" style="margin-top:12px">Domácu úlohu si ukončil predčasne, nedokončené úlohy majú 0 ⭐.</p>` : ""}
       <div class="vedel" style="margin-top:16px;background:#EEF3FB;border-color:#B9C8EA;border-left-color:#2F5BEA;color:#16213A"><b>🔒 Domáca úloha je odoslaná a uzamknutá.</b> Platí známka z tohto pokusu, opakovať ju nie je možné. Svoje odpovede aj vysvetlenia si môžeš kedykoľvek pozrieť v jednotlivých misiách hore.</div></div>`;

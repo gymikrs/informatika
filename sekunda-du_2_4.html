@@ -460,7 +460,7 @@ table.sk{border-collapse:collapse;font-size:12.5px;background:#fff;color:#1B1B1F
 .cflock .checkbar,.cflock [data-check]{display:none!important}
 .cfmsg{margin-top:14px;padding:8px 14px;border-radius:10px;background:var(--amberSoft);font-weight:600;font-size:15.5px}
 .svd{color:#1E7B34;font-weight:600}
-</style><link rel="stylesheet" href="du-sablona.css"><link rel="stylesheet" href="sim.css"><script src="sim.js"></script>
+</style><link rel="stylesheet" href="du-sablona.css"><link rel="stylesheet" href="sim.css"><script src="sim.js"></script><script src="poz.js"></script>
 </head><body>
 <header class="top" id="top"></header><main id="main" tabindex="-1"></main>
 <script>
@@ -726,6 +726,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&a
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function maxOf(T) { return T.max || (T.qs ? T.qs.length : T.items ? T.items.length : 0); }
 SIMDU.install(STEPS, STEP_TASKS, TASKS, THEORY, { sims: [["s_schranka", "a"], ["s_obtekanie", "a"]] }); /* BONUSOVÉ SIMULÁTORY bez bodov (sim.js) */
+POZDU.install(STEPS, STEP_TASKS, TASKS, THEORY, {"title": "Objekty, kopírovanie, presúvanie", "lines": ["Text najprv <b>označím</b> (dvojklik = slovo, Ctrl + A = všetko).", "<b>Ctrl + C</b> kopírovať (originál zostane), <b>Ctrl + X</b> vystrihnúť (originál zmizne).", "<b>Ctrl + V</b> prilepí obsah <b>schránky</b>.", "Karta <b>Vložiť</b>: obrázky, tvary, ikony, SmartArt, graf, tabuľka, WordArt.", "Rohovým úchytom mením veľkosť obrázka <b>bez skreslenia</b>.", "<b>Obtekanie textu</b>: v riadku, štvorcové, tesné, za textom, pred textom.", "Obrázky z internetu len s <b>licenciou</b> a uvedeným zdrojom."]}); /* POZNÁMKY DO ZOŠITA – povinné, bez bodov (poz.js) */
 const MAX = Object.values(TASKS).reduce((a, T) => a + maxOf(T), 0);
 function fresh() { return { v: 1, attempt: 1, early: false, confirmEarly: false, name: "", cls: CLASS_DEFAULT, cur: 0, started: null, finished: null, t: {}, d: {}, ord: {}, sel: {}, sx: null, cx: null, cl: { P: CL0.map((p, i) => Object.assign({ u: i + 1 }, p)), sel: null, clip: null, hist: [], n: 50, msg: "" }, ui: UNDO.length - 1, ws: { w: "v riadku s textom", p: "vľavo" }, hz: [], tcur: "a", thv: [0, 0], scur: "1", hs: { slot: "e", open: 0, msg: "" } }; }
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 1) return Object.assign(fresh(), o); } } catch (e) {} return null; }
@@ -928,7 +929,7 @@ const VIEWS = {
   sim() { return SIMDU.view(); },
   start() {
     return `<div class="hero"><div><p class="kicker">Informatika · Sekunda · domáca úloha k hodine 2.4</p><h1>Domáca úloha: Schránka a objekty</h1>
-      <p style="font-size:18.5px">Ahoj! Som straka <b>Kopírka</b>. Zbieram všetko, čo sa leskne, a v dokumente zbieram text do schránky. 📋 Čaká nás <b>6 misií</b> a <b>15 úloh</b>: označovanie textu, kopírovanie a presúvanie, prilepenie a krok späť, obrázky a obtekanie, tabuľky a symboly a história schránky. Potrvá to asi <b>20 minút</b> (+ 🧪 bonusový simulátor bez bodov) a môžeš získať <b>${MAX} ⭐</b>.</p>
+      <p style="font-size:18.5px">Ahoj! Som straka <b>Kopírka</b>. Zbieram všetko, čo sa leskne, a v dokumente zbieram text do schránky. 📋 Čaká nás <b>6 misií</b> a <b>15 úloh</b>: označovanie textu, kopírovanie a presúvanie, prilepenie a krok späť, obrázky a obtekanie, tabuľky a symboly a história schránky. Potrvá to asi <b>20 minút</b> (+ 🧪 bonusový simulátor bez bodov a 📒 poznámky do zošita) a môžeš získať <b>${MAX} ⭐</b>.</p>
       <div class="mlist">${STEPS.slice(1, -1).map((s, i) => `<div class="mcard" style="background:${s.col}">${s.ic} Misia ${i + 1}<small>${s.title}</small></div>`).join("")}</div></div>${HERO}</div>
       <div class="task" style="margin-top:16px"><label class="f" for="nm">Meno a priezvisko</label><input class="in" id="nm" data-field="name" value="${esc(S.name)}" autocomplete="name" placeholder="napr. Jana Nová">
       <label class="f">Trieda</label><div class="row" style="margin-top:0">${CLASSES.map(c => `<button class="ghost ${S.cls === c ? "on" : ""}" data-cls="${c}">${c}</button>`).join("")}</div>
@@ -1041,7 +1042,7 @@ const VIEWS = {
     try { const old = doneRec(); if (!old || !old.at || old.at === S.finished || S.viewOnly) localStorage.setItem(DONE_KEY, JSON.stringify({ name: S.name, cls: S.cls, score: total(), max: MAX, at: S.finished, grade: g, attempts: S.attempt || 1, snap: Object.assign({}, S, { sending: false, viewOnly: true }) })); } catch (e) {}
     return `<div class="result"><h2>🏆 Hotovo, ${esc(S.name.trim().split(" ")[0])}!</h2>${say(g <= 2 ? "Výborne! S Ctrl + C a Ctrl + V si šikovnejší ako ja so zobákom. 🐦📋" : "Dobrá práca! Pozri si vysvetlenia pri úlohách, kde si sa pomýlil, a skratky si vyskúšaj aj doma vo Worde.", "wow")}
       <div class="bign"><span class="n">${total()}</span><span class="of">z ${MAX} ⭐ (${pct} %)</span><div class="grade"><b>${g}</b><span>známka</span></div></div>
-      <table class="res"><thead><tr><th>Misia</th><th>Body</th></tr></thead><tbody>${STEPS.slice(1, -1).filter(s => s.id !== "sim").map(s => { const ts = STEP_TASKS[s.id], a = ts.reduce((x, t) => x + (S.t[t] ? S.t[t].score : 0), 0), m = ts.reduce((x, t) => x + maxOf(TASKS[t]), 0); return `<tr><td>${s.ic} ${s.title}</td><td>${a} / ${m}</td></tr>`; }).join("")}</tbody></table>
+      <table class="res"><thead><tr><th>Misia</th><th>Body</th></tr></thead><tbody>${STEPS.slice(1, -1).filter(s => s.id !== "sim" && s.id !== "poz").map(s => { const ts = STEP_TASKS[s.id], a = ts.reduce((x, t) => x + (S.t[t] ? S.t[t].score : 0), 0), m = ts.reduce((x, t) => x + maxOf(TASKS[t]), 0); return `<tr><td>${s.ic} ${s.title}</td><td>${a} / ${m}</td></tr>`; }).join("")}</tbody></table>
       <div class="row">${sendResults()}</div>
       ${S.early ? `<p class="muted" style="margin-top:12px">Niektoré úlohy si nevyplnil, tie majú 0 ⭐.</p>` : ""}
       <div class="vedel" style="margin-top:16px;background:#EEF3FB;border-color:#B9C8EA;border-left-color:#2F5BEA;color:#16213A"><b>🔒 Domáca úloha je odoslaná a uzamknutá.</b> Platí známka z tohto pokusu, opakovať ju nie je možné. Teraz sa v misiách hore ukázali správne odpovede aj vysvetlenia, môžeš si ich kedykoľvek pozrieť.</div></div>`;
