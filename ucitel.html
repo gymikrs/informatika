@@ -43,6 +43,7 @@ tbody th{position:sticky;left:0;background:#fff;text-align:left;z-index:1;font-w
 thead th:first-child{left:0;z-index:3}
 tbody tr:hover td,tbody tr:hover th{background:#F7FAFF}
 .z{display:inline-flex;align-items:center;justify-content:center;width:30px;height:28px;border-radius:7px;font-weight:800;color:#fff;cursor:default;position:relative}
+.z.nw{background:#fff!important;color:#16213A;border:2px solid #16213A;font-weight:900;font-size:15px}
 .z1{background:var(--g1)}.z2{background:var(--g2)}.z3{background:var(--g3)}.z4{background:var(--g4)}.z5{background:var(--g5)}
 .z.r::after{content:attr(data-n);position:absolute;top:-6px;right:-7px;background:#16213A;color:#fff;border-radius:999px;font-size:10px;padding:0 4px;line-height:15px}
 .zr{display:inline-block;width:30px;height:28px;border-radius:7px;border:2px dashed #F2A516;background:#FFF8E5}
@@ -120,6 +121,8 @@ th.so{cursor:pointer;user-select:none}th.so:hover{color:var(--blue)}th.so .ar{fo
       <label>Hľadať žiaka / hodinu<input type="search" id="fQ" placeholder="napr. Novák alebo 3.2"></label>
       <label>Žiaci zoradení<select id="fZiaci"><option value="az">priezvisko A → Z</option><option value="za">priezvisko Z → A</option><option value="avg">vážený priemer (najlepší hore)</option><option value="new">posledné odovzdanie (najnovšie hore)</option></select></label>
       <label>Hodiny zoradené<select id="fHod"><option value="num">podľa čísla 1.2 → 9.9</option><option value="numd">podľa čísla 9.9 → 1.2</option><option value="date">podľa dátumu (najstaršie vľavo)</option><option value="dated">podľa dátumu (najnovšie vľavo)</option></select></label>
+      <label title="známky, ktoré pribudli alebo sa zmenili od tohto času, majú biele pozadie a tučné číslo">Nové známky od<input type="datetime-local" id="fNove" style="min-width:190px"></label>
+      <button class="btn" id="prepisane" title="všetky doterajšie známky budú brané ako prepísané do EduPage">✔ Prepísané do EduPage</button>
       <label>Pokusy<select id="fPokus"><option value="last">posledný pokus</option><option value="best">najlepší pokus</option></select></label>
       <span style="flex:1"></span>
       <button class="btn sec" id="csv">⬇ Export do Excelu</button>
@@ -132,6 +135,7 @@ th.so{cursor:pointer;user-select:none}th.so:hover{color:var(--blue)}th.so .ar{fo
       <button class="tab" data-t="roz">Rozpracované</button>
       <button class="tab" data-t="all">Všetky odovzdania</button>
       <button class="tab" data-t="chy">Chýbajúce úlohy</button>
+      <button class="tab" data-t="nov">🆕 Nové pre EduPage</button>
     </div>
     <div class="card" id="view"></div>
   </div>
@@ -299,6 +303,10 @@ const polRange = p => { const m = /^(\d{4})-([12])$/.exec(String(p || "")); if (
 const obdRange = () => [$("#fOd").value ? new Date($("#fOd").value).getTime() : 0, $("#fDo").value ? new Date($("#fDo").value).getTime() + 864e5 : Infinity];
 function cfgKeys(gid) { const [od, doT] = obdRange(), out = new Map(); STL.forEach(c => { if (gNorm(c.skupina) !== gNorm(gid)) return; const [a, b] = polRange(c.polrok); if (b <= od || a >= doT) return; (c.hodiny || []).forEach(n => { const k = lessonKey(String(n)); if (k) out.set(k, "h"); }); (c.du || []).forEach(n => { const k = lessonKey("DU " + n); if (k) out.set(k, "d"); }); }); TESTY_VSETKY.forEach(n => out.set("TEST " + n, "t")); return out; }
 const TESTY_VSETKY = [1, 2]; /* stĺpce TEST_1 a TEST_2 má každá skupina */
+/* „Nové známky od“ – čas posledného prepisu do EduPage (pamätá si ho tento prehliadač) */
+const NOVE_KEY = "ucitelNoveOd2", NOVE_DEF = new Date(2026, 11, 20, 15, 0).getTime();
+const isoLoc = t => { const d = new Date(t); return iso(d) + "T" + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+function noveOd() { const v = $("#fNove").value; const t = v ? new Date(v).getTime() : NaN; return isNaN(t) ? null : t; }
 function matrix(V) {
   const best = $("#fPokus").value === "best", S = new Map(), H = new Set(), t = $("#fTrieda").value, q = strip($("#fQ").value.trim());
   if (RAW.roster) (t === "*" ? RAW.RS.G : RAW.RS.G.filter(g => g.id === t)).forEach(g => g.st.forEach(s => { if (!q || strip(s.zobraz).includes(q) || V.some(v => v.st === s)) S.set(s.id, { meno: s.zobraz, st: s, sort: strip(s.pr + " " + s.me), cells: {} }); }));
@@ -312,7 +320,11 @@ function matrix(V) {
   canon.forEach(n => H.add(n));
   S.forEach((s, k) => { s.key = s.st ? s.st.id : "meno:" + k; Object.values(s.cells).forEach(c => { c.list.sort((a, b) => a.cas - b.cas); c.pick = best ? c.list.slice().sort((a, b) => (a.z || 9) - (b.z || 9) || (b.pct || 0) - (a.pct || 0))[0] : c.list[c.list.length - 1]; }); });
   OPM.forEach((o, key) => { const i = key.indexOf("||"), sk = key.slice(0, i), h = key.slice(i + 2); const s = [...S.values()].find(x => x.key === sk); if (!s || !o.z) return; if (!s.cells[h]) s.cells[h] = { list: [], pick: null }; H.add(h); });
-  S.forEach(s => Object.entries(s.cells).forEach(([h, c]) => { c.op = OPM.get(s.key + "||" + h) || null; c.z = c.op && c.op.z ? c.op.z : (c.pick ? c.pick.z : null); }));
+  const NOV = noveOd();
+  S.forEach(s => Object.entries(s.cells).forEach(([h, c]) => { c.op = OPM.get(s.key + "||" + h) || null; c.z = c.op && c.op.z ? c.op.z : (c.pick ? c.pick.z : null);
+    /* známka k času „Nové známky od“ – ak sa odvtedy objavila alebo zmenila, je nová (na prepis do EduPage) */
+    if (c.z && NOV) { const old = c.list.filter(v => (v.cas || 0) <= NOV), pk = old.length ? (best ? old.slice().sort((a, b) => (a.z || 9) - (b.z || 9) || (b.pct || 0) - (a.pct || 0))[0] : old[old.length - 1]) : null, opo = c.op && c.op.z && (c.op.kedy || 0) <= NOV ? c.op : null;
+      c.pred = opo ? opo.z : pk ? pk.z : null; c.nova = c.pred !== c.z; } }));
   const first = {}; V.forEach(v => { const hc = colOf(v.hod); if (!first[hc] || v.cas < first[hc]) first[hc] = v.cas; });
   const ho = $("#fHod").value, cmpH = ho === "num" ? hodSort : ho === "numd" ? (a, b) => hodSort(b, a) : ho === "date" ? (a, b) => (first[a] || 0) - (first[b] || 0) || hodSort(a, b) : (a, b) => (first[b] || 0) - (first[a] || 0) || hodSort(a, b);
   const all = [...H].sort(cmpH), hodL = all.filter(h => kindOf(h) === "h"), duL = all.filter(h => kindOf(h) === "d"), tsL = all.filter(h => kindOf(h) === "t").sort(hodSort);
@@ -335,7 +347,7 @@ function kpis(V, R, M) {
   const z = V.map(v => v.z).filter(Boolean), avg = z.length ? (z.reduce((a, b) => a + b, 0) / z.length) : null;
   const pct = V.map(v => v.pct).filter(x => x != null), pavg = pct.length ? Math.round(pct.reduce((a, b) => a + b, 0) / pct.length) : null;
   const nic = M.st.filter(s => !Object.keys(s.cells).length).length;
-  $("#kpis").innerHTML = [["Žiakov", M.st.length], ["Hodín", M.hod.length], ["Odovzdaní", V.length], ["Vážený priemer triedy", (() => { const w = M.st.map(s => s.w && s.w.v).filter(x => x != null); return w.length ? f2(w.reduce((a, b) => a + b, 0) / w.length) : "–"; })()], ["Priemerná úspešnosť", pavg != null ? pavg + " %" : "–"], ["Neodovzdali nič", nic]].map(([a, b]) => `<div class="kpi"><b>${b}</b><span>${a}</span></div>`).join("");
+  $("#kpis").innerHTML = [["Žiakov", M.st.length], ["Hodín", M.hod.length], ["Odovzdaní", V.length], ["Vážený priemer triedy", (() => { const w = M.st.map(s => s.w && s.w.v).filter(x => x != null); return w.length ? f2(w.reduce((a, b) => a + b, 0) / w.length) : "–"; })()], ["Priemerná úspešnosť", pavg != null ? pavg + " %" : "–"], ["Neodovzdali nič", nic], ["Nové známky na prepis", M.st.reduce((a, s) => a + Object.values(s.cells).filter(c => c.nova).length, 0)]].map(([a, b]) => `<div class="kpi"><b>${b}</b><span>${a}</span></div>`).join("");
 }
 function viewTab(V, R, M) {
   CELLS = new Map(); if (!M.st.length) return `<div class="empty">Pre zvolený filter nie sú žiadni žiaci ani výsledky.</div>`;
@@ -347,15 +359,15 @@ function viewTab(V, R, M) {
     <tr class="cols"><th class="l">Žiak</th>${GR.map(([k, L]) => L.map((x, i) => hd(x, i, k)).join("")).join("")}<th class="du1">Hodiny</th><th>DÚ</th><th>Testy</th><th>Vážený<br>priemer</th></tr></thead><tbody>`;
   const cell = (s, x, k, i) => { const sid = s.st ? s.st.id : menoKey(s.meno), c = s.cells[x], cls = (k === "d" ? "dcol" : k === "t" ? "tcol" : "") + fc(k, i), ed = `data-ed="${esc(s.key + "||" + x)}" data-who="${esc(s.meno)}"`;
     if (!c) { const num = (x.match(/^\d+(?:\.\d+)+/) || [""])[0]; return `<td class="${cls}">${k === "h" && num && roz.has(sid + "|" + num) ? `<span class="zr ce" ${ed} data-tip="rozpracovaná, ešte neodovzdaná – klikni pre zadanie známky"></span>` : `<span class="zn ce" ${ed} data-tip="${esc(s.meno)} – ${esc(disp(x))}: neodovzdané – klikni pre zadanie známky"></span>`}</td>`; }
-    CELLS.set(s.key + "||" + x, c); const p = c.pick, z = c.z, n = c.list.length;
+    CELLS.set(s.key + "||" + x, c); const p = c.pick, z = c.z, n = c.list.length, nw = !!c.nova;
     const dl = s.st ? termin(s.st.sk, lessonKey(x)) : null, f0 = n ? c.list[0].cas : 0, late = !c.op && n && dl != null && f0 > dl;
-    const tip = `${disp(x)}\n${p ? `${p.body} · známka ${p.z || "?"}` : "neodovzdané"}${c.op ? `\n✎ zmenené na ${c.op.z}${c.op.pozn ? ` (${c.op.pozn})` : ""}` : ""} · váha ${wtxt(W_OF[k])}${p ? `\n${fmt(p.cas)}` : ""}${p && p.meno !== s.meno ? `\nzapísal(a) sa ako: ${p.meno}, ${p.triedaZ}` : ""}${p && k === "t" && p.hod !== x ? `\n${p.hod}` : ""}${n > 1 ? `\npokusov: ${n} (${c.list.map(v => v.z || "?").join(", ")})` : ""}${late ? `\n⏰ dorobená chýbajúca úloha: ${fmt(f0)} (termín bol ${fmt(dl)})` : ""}\nklikni pre zmenu známky`;
-    return `<td class="${cls}"><span class="z z${z || 5} ce${n > 1 ? " r" : ""}${c.op ? " zo" : ""}" data-n="${n}" ${ed} data-orig="${p ? p.z || "" : ""}" data-tip="${esc(tip)}">${z || "?"}${late ? `<i class="lt">⏰</i>` : ""}</span></td>`; };
+    const tip = `${disp(x)}\n${p ? `${p.body} · známka ${p.z || "?"}` : "neodovzdané"}${c.op ? `\n✎ zmenené na ${c.op.z}${c.op.pozn ? ` (${c.op.pozn})` : ""}` : ""} · váha ${wtxt(W_OF[k])}${p ? `\n${fmt(p.cas)}` : ""}${p && p.meno !== s.meno ? `\nzapísal(a) sa ako: ${p.meno}, ${p.triedaZ}` : ""}${p && k === "t" && p.hod !== x ? `\n${p.hod}` : ""}${n > 1 ? `\npokusov: ${n} (${c.list.map(v => v.z || "?").join(", ")})` : ""}${late ? `\n⏰ dorobená chýbajúca úloha: ${fmt(f0)} (termín bol ${fmt(dl)})` : ""}${nw ? `\n🆕 nová známka na prepis do EduPage${c.pred ? ` (predtým ${c.pred})` : ""}` : ""}\nklikni pre zmenu známky`;
+    return `<td class="${cls}"><span class="z z${z || 5} ce${n > 1 ? " r" : ""}${c.op ? " zo" : ""}${nw ? " nw" : ""}" data-n="${n}" ${ed} data-orig="${p ? p.z || "" : ""}" data-tip="${esc(tip)}">${z || "?"}${late ? `<i class="lt">⏰</i>` : ""}</span></td>`; };
   const ma = (s, L) => L.filter(x => s.cells[x] && (s.cells[x].list.length || s.cells[x].z)).length;
   M.st.forEach(s => {
     h += `<tr><th class="l${s.st ? " ce" : ""}"${s.st ? ` data-st="${esc(s.st.id)}" title="klikni pre opravu mena"` : ""}>${esc(s.meno)}${s.st && s.st.km && s.st.km !== s.st.sk ? ` <span class="muted" style="font-weight:400;font-size:12px">${esc(s.st.km)}</span>` : ""}</th>` + GR.map(([k, L]) => L.map((x, i) => cell(s, x, k, i)).join("")).join("") +
       `<td class="du1">${ma(s, M.hodL)} / ${M.hodL.length}</td><td>${ma(s, M.duL)} / ${M.duL.length}</td><td>${ma(s, M.tsL)} / ${M.tsL.length}</td><td><b data-tip="${esc(`hodiny: ${s.w.nh} × váha ${wtxt(W_HOD)}, DÚ: ${s.w.nd} × váha ${wtxt(W_DU)}, testy: ${s.w.nt} × váha ${wtxt(W_TEST)}`)}">${f2(s.w.v)}</b></td></tr>`; });
-  h += `</tbody></table></div><div class="lg">${[1, 2, 3, 4, 5].map(z => `<span><i style="background:${COLS[z]}"></i>${z}</span>`).join("")}<span><i style="background:#F1F3F7"></i>neodovzdané</span><span><i style="background:#FFF8E5;border:2px dashed #F2A516"></i>rozpracovaná</span><span>malé číslo = počet pokusov</span><span>⏰ = dorobená chýbajúca úloha (hodina/test po 15:00 v deň hodiny, DÚ po 7 dňoch)</span><span><i style="background:#fff;box-shadow:0 0 0 2px #7A3FC2"></i>✎ známka zmenená tebou (klikni na ľubovoľné políčko)</span><span>Vážený priemer = (Σ známka × váha) / Σ váh; hodina 0,5, DÚ 0,25, test 1</span></div>`;
+  h += `</tbody></table></div><div class="lg">${[1, 2, 3, 4, 5].map(z => `<span><i style="background:${COLS[z]}"></i>${z}</span>`).join("")}<span><i style="background:#F1F3F7"></i>neodovzdané</span><span><i style="background:#FFF8E5;border:2px dashed #F2A516"></i>rozpracovaná</span><span>malé číslo = počet pokusov</span><span><i style="background:#fff;border:2px solid #16213A"></i><b>tučné na bielom</b> = nová známka od ${esc(fmt(noveOd()))} (na prepis do EduPage)</span><span>⏰ = dorobená chýbajúca úloha (hodina/test po 15:00 v deň hodiny, DÚ po 7 dňoch)</span><span><i style="background:#fff;box-shadow:0 0 0 2px #7A3FC2"></i>✎ známka zmenená tebou (klikni na ľubovoľné políčko)</span><span>Vážený priemer = (Σ známka × váha) / Σ váh; hodina 0,5, DÚ 0,25, test 1</span></div>`;
   return h;
 }
 function viewHod(V, R, M) {
@@ -440,7 +452,7 @@ function render() {
   document.querySelector("#tabs").style.display = t === "?" ? "none" : "";
   if (t === "?") { $("#kpis").innerHTML = ""; $("#view").innerHTML = viewNep(); return; }
   const { V, R } = filtered(), M = matrix(V); kpis(V, R, M);
-  $("#view").innerHTML = VIEW === "tab" ? viewTab(V, R, M) : VIEW === "hod" ? viewHod(V, R, M) : VIEW === "roz" ? viewRoz(V, R) : VIEW === "chy" ? viewChy(V, M) : viewAll(V);
+  $("#view").innerHTML = VIEW === "tab" ? viewTab(V, R, M) : VIEW === "hod" ? viewHod(V, R, M) : VIEW === "roz" ? viewRoz(V, R) : VIEW === "chy" ? viewChy(V, M) : VIEW === "nov" ? viewNov(M) : viewAll(V);
 }
 /* ---------- polroky: 1. polrok 1. 9. – 31. 1., 2. polrok 1. 2. – 30. 6. ---------- */
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -458,6 +470,10 @@ const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")
 ["#fZiaci", "#fHod"].forEach(s => { const v = localStorage.getItem("ucitel" + s); if (v) $(s).value = v; $(s).addEventListener("change", () => { localStorage.setItem("ucitel" + s, $(s).value); render(); }); });
 ["#fTrieda", "#fOd", "#fDo", "#fPokus"].forEach(s => $(s).addEventListener("change", () => { if (s === "#fTrieda") localStorage.setItem("ucitelTrieda", $(s).value); render(); }));
 $("#fQ").addEventListener("input", render);
+$("#fNove").value = isoLoc(Number(localStorage.getItem(NOVE_KEY)) || NOVE_DEF);
+$("#fNove").addEventListener("change", () => { const t = noveOd(); if (t) localStorage.setItem(NOVE_KEY, String(t)); render(); });
+$("#prepisane").onclick = () => { const b = $("#prepisane"); if (b.dataset.ok !== "1") { b.dataset.ok = "1"; b.textContent = "Naozaj? Klikni znova"; setTimeout(() => { b.dataset.ok = ""; b.textContent = "✔ Prepísané do EduPage"; }, 4000); return; }
+  b.dataset.ok = ""; const t = (RAW && RAW.cas) || Date.now(); localStorage.setItem(NOVE_KEY, String(t)); $("#fNove").value = isoLoc(t); b.textContent = "✔ Uložené"; setTimeout(() => b.textContent = "✔ Prepísané do EduPage", 1600); render(); };
 $("#tabs").addEventListener("click", e => { const b = e.target.closest(".tab"); if (!b) return; VIEW = b.dataset.t; document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === b)); render(); });
 
 /* ---------- export ---------- */
@@ -482,8 +498,8 @@ $("#prn").onclick = () => { const { V } = filtered(), M = matrix(V);
   const html = groups.map((g, gi) => { const st = g ? M.st.filter(s => s.st && s.st.sk === g) : M.st; if (!st.length) return "";
     const hd = (x, i, du) => `<th class="v${du && i === 0 ? " d1" : ""}"><div>${esc((x = disp(x)).length > 38 ? x.slice(0, 37) + "…" : x)}</div></th>`;
     return `<div style="${gi ? "break-before:page;" : ""}"><h2>Prehľad známok – ${esc(g || skupNazov())}</h2><div class="pm">Obdobie: ${esc(obdNazov())} · ${esc($("#fPokus").options[$("#fPokus").selectedIndex].text)} · váha: hodina 0,5, DÚ 0,25, test 1 · vytlačené ${esc(fmt(Date.now()))}</div>
-    <table><thead><tr><th>č.</th><th class="n">Žiak</th>${M.hodL.map((x, i) => hd(x, i, false)).join("")}${M.duL.map((x, i) => hd(x, i, true)).join("")}${M.tsL.map((x, i) => hd(x, i, true)).join("")}<th class="d1">Hod.</th><th>DÚ</th><th>Testy</th><th>Vážený<br>priemer</th></tr></thead><tbody>${st.map((s, i) => `<tr><td>${i + 1}</td><td class="n"><b>${esc(s.st ? s.st.pr + " " + s.st.me : s.meno)}</b></td>${M.hod.map((x, j) => { const c = s.cells[x]; return `<td${j === M.hodL.length || j === M.hodL.length + M.duL.length ? ' class="d1"' : ""}>${c && c.z ? c.z + (c.op ? "*" : "") : c && c.list.length ? "?" : "–"}</td>`; }).join("")}<td class="d1">${s.w.nh}/${M.hodL.length}</td><td>${s.w.nd}/${M.duL.length}</td><td>${s.w.nt}/${M.tsL.length}</td><td><b>${f2(s.w.v)}</b></td></tr>`).join("")}</tbody></table>
-    <div class="foot">– = neodovzdané · * = známka upravená učiteľom · Vážený priemer = Σ(známka × váha) / Σ váh</div></div>`; }).join("");
+    <table><thead><tr><th>č.</th><th class="n">Žiak</th>${M.hodL.map((x, i) => hd(x, i, false)).join("")}${M.duL.map((x, i) => hd(x, i, true)).join("")}${M.tsL.map((x, i) => hd(x, i, true)).join("")}<th class="d1">Hod.</th><th>DÚ</th><th>Testy</th><th>Vážený<br>priemer</th></tr></thead><tbody>${st.map((s, i) => `<tr><td>${i + 1}</td><td class="n"><b>${esc(s.st ? s.st.pr + " " + s.st.me : s.meno)}</b></td>${M.hod.map((x, j) => { const c = s.cells[x]; return `<td${j === M.hodL.length || j === M.hodL.length + M.duL.length ? ' class="d1"' : ""}>${c && c.z ? (c.nova ? `<b style="font-size:10.5pt">${c.z}</b>` : c.z) + (c.op ? "*" : "") : c && c.list.length ? "?" : "–"}</td>`; }).join("")}<td class="d1">${s.w.nh}/${M.hodL.length}</td><td>${s.w.nd}/${M.duL.length}</td><td>${s.w.nt}/${M.tsL.length}</td><td><b>${f2(s.w.v)}</b></td></tr>`).join("")}</tbody></table>
+    <div class="foot">– = neodovzdané · * = známka upravená učiteľom · <b>tučné</b> = nová známka od ${esc(fmt(noveOd()))} · Vážený priemer = Σ(známka × váha) / Σ váh</div></div>`; }).join("");
   tlacHTML(html || "<p>Žiadne údaje.</p>", "landscape"); };
 function tlacPiny() { const { V } = filtered(), M = matrix(V), st = M.st.filter(s => s.st); if (!st.some(s => s.st.pin)) { alert("PIN-y sa nenačítali. V Apps Scripte spusti funkciu doplnPiny a potom stránku obnov."); return; }
   tlacHTML(`<div class="slips">${st.map(s => `<div class="slip"><b>${esc(s.st.me + " " + s.st.pr)}</b> · ${esc(s.st.sk)}<br>Výsledky a chýbajúce úlohy: <b>gymrs.eu/student</b><br>Priezvisko: <b>${esc(s.st.pr)}</b><br>PIN: <span class="pin">${esc(s.st.pin || "—")}</span></div>`).join("")}</div>`, "portrait"); }
@@ -547,6 +563,30 @@ async function nmSave(reset) { if (!NM) return; const b = $("#nmOk"); $("#nmE").
 $("#nmOk").onclick = () => nmSave(false); $("#nmRe").onclick = () => nmSave(true); $("#nmNo").onclick = nmClose;
 $("#nmbox").addEventListener("keydown", e => { if (e.key === "Enter") nmSave(false); if (e.key === "Escape") nmClose(); });
 $("#view").addEventListener("click", e => { const rn = e.target.closest("[data-ren]"); if (rn) { openRen(rn.dataset.ren, rn); return; } const st = e.target.closest("[data-st]"); if (st) openSt(st.dataset.st, st); });
+
+/* ---------- nové známky na prepis do EduPage ---------- */
+const KNAZ = { h: "Hodina", d: "DÚ", t: "Test" };
+function noveZoznam(M) {
+  return M.st.map(s => ({ s, L: M.hod.filter(x => s.cells[x] && s.cells[x].nova).map(x => { const c = s.cells[x], k = kindOf(x), kedy = Math.max(c.op && c.op.z ? c.op.kedy || 0 : 0, c.pick ? c.pick.cas || 0 : 0);
+    return { x, k, nazov: disp(x), z: c.z, pred: c.pred, w: W_OF[k], kedy, rucne: !!(c.op && c.op.z) }; }) })).filter(r => r.L.length)
+    .sort((a, b) => { const gi = r => r.s.st ? RAW.RS.G.findIndex(g => g.id === r.s.st.sk) : 999; return gi(a) - gi(b) || a.s.sort.localeCompare(b.s.sort, "sk"); });
+}
+const novText = r => `${r.s.st ? r.s.st.pr + " " + r.s.st.me : r.s.meno}${r.s.st ? " (" + r.s.st.sk + ")" : ""}\n` + r.L.map(i => `  • ${KNAZ[i.k]}: ${i.nazov} – ${i.z}${i.pred ? ` (predtým ${i.pred})` : ""} · váha ${wtxt(i.w)}`).join("\n");
+let NOVL = [];
+function viewNov(M) {
+  NOVL = noveZoznam(M); const n = NOVL.reduce((a, r) => a + r.L.length, 0);
+  let h = `<div class="bar2"><button class="btn" data-novcopy>📋 Kopírovať zoznam</button><button class="btn sec" data-novprint>🖨 Tlačiť zoznam</button><span class="muted" style="font-size:13px">Známky, ktoré pribudli alebo sa zmenili od <b>${esc(fmt(noveOd()))}</b> (pole „Nové známky od“ hore). Spolu <b>${n}</b> ${n === 1 ? "známka" : n >= 2 && n <= 4 ? "známky" : "známok"} u <b>${NOVL.length}</b> žiakov. Po prepise klikni na „✔ Prepísané do EduPage“.</span></div>`;
+  if (!n) return h + `<div class="empty">Žiadne nové známky ✓</div>`;
+  h += `<div class="tw"><table><thead><tr><th class="l">Žiak</th><th>Skupina</th><th class="l">Hodina / DÚ / test</th><th>Známka</th><th>Predtým</th><th>Váha</th><th>Kedy</th><th></th></tr></thead><tbody>`;
+  NOVL.forEach((r, ri) => r.L.forEach((i, j) => { h += `<tr${j === 0 && ri ? ' style="border-top:2px solid #9AA7C4"' : ""}>${j === 0 ? `<th class="l" rowspan="${r.L.length}" style="vertical-align:top">${esc(r.s.st ? r.s.st.pr + " " + r.s.st.me : r.s.meno)}</th><td rowspan="${r.L.length}" style="vertical-align:top">${esc(r.s.st ? r.s.st.sk : "")}</td>` : ""}<td class="l"><span class="chip${i.k === "d" ? " du" : i.k === "t" ? " ts" : ""}">${i.k === "t" ? "📝" : i.k === "d" ? "🏠" : "📘"} ${esc(i.nazov)}</span></td><td><span class="z z${i.z}">${i.z}</span></td><td>${i.pred ? `<span class="z z${i.pred}" style="opacity:.55">${i.pred}</span>` : "–"}</td><td>${wtxt(i.w)}</td><td>${esc(fmt(i.kedy))}</td><td class="muted" style="font-size:12px">${i.rucne ? "✎ ručne" : ""}</td></tr>`; }));
+  return h + `</tbody></table></div>`;
+}
+function tlacNove() { const n = NOVL.reduce((a, r) => a + r.L.length, 0);
+  tlacHTML(`<h2>Nové známky na prepis do EduPage – ${esc(skupNazov())}</h2><div class="pm">od ${esc(fmt(noveOd()))} · ${n} známok · vytlačené ${esc(fmt(Date.now()))}</div><table><thead><tr><th class="n">Žiak</th><th>Skupina</th><th class="n">Hodina / DÚ / test</th><th>Známka</th><th>Predtým</th><th>Váha</th><th>✓</th></tr></thead><tbody>${NOVL.map(r => r.L.map((i, j) => `<tr>${j === 0 ? `<td class="n" rowspan="${r.L.length}"><b>${esc(r.s.st ? r.s.st.pr + " " + r.s.st.me : r.s.meno)}</b></td><td rowspan="${r.L.length}">${esc(r.s.st ? r.s.st.sk : "")}</td>` : ""}<td class="n">${esc(KNAZ[i.k] + ": " + i.nazov)}</td><td><b>${i.z}</b></td><td>${i.pred || "–"}</td><td>${wtxt(i.w)}</td><td style="width:8mm"></td></tr>`).join("")).join("")}</tbody></table>`, "portrait"); }
+$("#view").addEventListener("click", e => {
+  if (e.target.closest("[data-novcopy]")) { kopiruj(`Nové známky od ${fmt(noveOd())} – ${skupNazov()}\n\n` + NOVL.map(novText).join("\n\n"), e.target.closest("button")); return; }
+  if (e.target.closest("[data-novprint]")) tlacNove();
+});
 
 /* ---------- štart ---------- */
 if (window.__MOCK) { RAW = prepare(window.__MOCK); showApp(); }
