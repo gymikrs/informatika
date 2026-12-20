@@ -109,6 +109,15 @@ const kindOf = h => isTest(h) ? "t" : isDU(h) ? "d" : "h";
 const KIND_ORD = { h: 0, d: 1, t: 2 };
 const keyKind = k => String(k).startsWith("TEST ") ? "t" : String(k).startsWith("DU ") ? "d" : "h";
 const fbName = k => { const kd = keyKind(k); return kd === "t" ? "TEST_" + k.slice(5) : kd === "d" ? "DÚ " + k.slice(3) : "Hodina " + k; };
+/* termíny: hodina a test = deň, keď ich odovzdala väčšina skupiny, do 15:00; DÚ = do 7 dní od hodiny s rovnakým číslom (do konca dňa), bez hodiny 7 dní od prvého odovzdania */
+const dKey = t => { const d = new Date(t); return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); };
+function terminy(items) {
+  const by = new Map(); items.forEach(({ k, cas }) => { if (!k || !cas) return; if (!by.has(k)) by.set(k, []); by.get(k).push(cas); });
+  const T = new Map(), den = L => { const c = new Map(); L.forEach(t => { const d = dKey(t), e = c.get(d) || { n: 0, t }; e.n++; e.t = Math.min(e.t, t); c.set(d, e); }); return new Date([...c.values()].sort((a, b) => b.n - a.n || a.t - b.t)[0].t); };
+  by.forEach((L, k) => { if (keyKind(k) !== "d") { const d = den(L); d.setHours(15, 0, 0, 0); T.set(k, d.getTime()); } });
+  by.forEach((L, k) => { if (keyKind(k) === "d") { const h = T.get(k.slice(3)), d = new Date(h != null ? h : Math.min(...L)); d.setDate(d.getDate() + 7); d.setHours(23, 59, 59, 0); T.set(k, d.getTime()); } });
+  return T;
+}
 const lessonKey = h => { if (isTest(h)) return "TEST " + testNum(h); const t = String(h || ""), m = /(\d+)[._-](\d+)/.exec(t.replace(/^\d+rocnik/i, "")); if (!m) return null; return (/(^|[^a-z\u00C0-\u017F])d[uú]([^a-z\u00C0-\u017F]|$)|domáca úloha/i.test(t) ? "DU " : "") + (+m[1]) + "." + (+m[2]); };
 const keyNum = k => String(k || "").replace(/^[^\d]*/, "").split(".").map(Number);
 const keySort = (a, b) => { const x = keyNum(a), y = keyNum(b); return (x[0] - y[0]) || (x[1] - y[1]); };
@@ -185,7 +194,8 @@ function render() {
   const have = new Set(all.map(x => lessonKey(x.hod))); OP.forEach((op, h) => { if (op.z) have.add(lessonKey(h)); });
   const cd = new Map(); (D.trieda || []).forEach(r => { if (!inP(parseCas(r[0]))) return; const k = lessonKey(r[1]); if (k && !cd.has(k)) cd.set(k, hodKey(r[1])); });
   CFG.forEach(k => { if (!cd.has(k)) cd.set(k, fbName(k)); });
-  const miss = [...cd.entries()].filter(([k]) => !have.has(k)).map(([k, h]) => { const l = najdi(k, cls); const kd = keyKind(k), nazov = kd === "t" ? disp(fbName(k), l ? l.title : fbName(k)) : disp(h, l ? l.title : h), l2 = l || najdi(k, cls, nazov); return { k, kd, du: kd === "d", nazov, url: l2 ? l2.url : "" }; }).sort((a, b) => (KIND_ORD[a.kd] - KIND_ORD[b.kd]) || keySort(a.k, b.k));
+  const TT = terminy(all.map(x => ({ k: lessonKey(x.hod), cas: x.cas })).concat((D.trieda || []).map(r => ({ k: lessonKey(r[1]), cas: parseCas(r[0]) })))), jePo = k => { const d = TT.get(k); return d == null ? keyKind(k) !== "t" : Date.now() > d; };
+  const miss = [...cd.entries()].filter(([k]) => !have.has(k) && jePo(k)).map(([k, h]) => { const l = najdi(k, cls); const kd = keyKind(k), nazov = kd === "t" ? disp(fbName(k), l ? l.title : fbName(k)) : disp(h, l ? l.title : h), l2 = l || najdi(k, cls, nazov); return { k, kd, du: kd === "d", nazov, url: l2 ? l2.url : "" }; }).sort((a, b) => (KIND_ORD[a.kd] - KIND_ORD[b.kd]) || keySort(a.k, b.k));
 
   $("#kpis").innerHTML = [["Odovzdané hodiny", hod.filter(r => r.n).length], ["Odovzdané DÚ", du.filter(r => r.n).length], ["Testy", ts.filter(r => r.z).length], ["Chýbajúce úlohy", miss.length], ["Priemerná úspešnosť", (() => { const p = rows.map(r => r.last && r.last.p && r.last.p.pct).filter(x => x != null); return p.length ? Math.round(p.reduce((a, b) => a + b, 0) / p.length) + " %" : "–"; })()]].map(([a, b]) => `<div class="kpi"><b>${b}</b><span>${a}</span></div>`).join("");
 
