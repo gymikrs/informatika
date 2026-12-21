@@ -279,18 +279,6 @@ code{font-family:var(--mono);background:var(--surface2);border:1px solid var(--b
 .ptlock .ptsub,.ptlock .ptsub *{pointer-events:auto}
 @media (max-width:560px){div[style*="grid-template-columns:1fr 2"]{grid-template-columns:1fr!important}main select{max-width:100%}}
 .ptlock{pointer-events:none;opacity:.72;filter:grayscale(.25)}
-/* nové praktické úlohy */
-.nwsc{margin:0 0 12px}.nwsc svg{display:block;width:100%;height:auto;border:1.5px solid var(--border);border-radius:12px}
-.tmr{flex:0 0 auto;align-self:center;position:sticky;right:0;z-index:3;margin-left:10px;padding:6px 12px;border-radius:12px;background:#16307F;color:#fff;text-align:center;line-height:1.2;border:1.5px solid rgba(255,255,255,.45)}.tmr b{display:block;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}.tmr span{font-size:11.5px;opacity:.9;white-space:nowrap}.tmr.low{background:#FFD54F;color:#3A2E00;border-color:#FFD54F}.tmr.end{background:#fff;color:#1E3FA8}@media (max-width:760px){.tmr{position:fixed;right:10px;bottom:10px;margin:0;padding:4px 10px;box-shadow:0 4px 14px -4px rgba(10,20,60,.5)}.tmr b{font-size:15px}.tmr span{display:none}}
-.nwprog{margin:0 0 12px}
-.ztab button,.ptopts button,.nwk button,.ptpcs button,.ptsubbtn{transition:transform .18s,box-shadow .18s,background .2s,border-color .2s}.ztab button:hover,.ptopts button:hover:not(:disabled),.nwk button:hover:not(:disabled),.ptpcs button:hover:not(:disabled),.ptsubbtn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 7px 15px -8px rgba(22,33,58,.55)}
-.nwk button{cursor:grab;user-select:none;-webkit-user-select:none}
-.nwarm .hz,.nwdrag .nwsc[data-nid=p_zapoj] .hz{animation:nwGlow 1.2s ease-in-out infinite}@keyframes nwGlow{0%,100%{stroke:rgba(240,180,41,.25)}50%{stroke:#F0B429;fill:rgba(240,180,41,.18)}}
-.nwghost{position:fixed;z-index:9999;pointer-events:none;display:flex;align-items:center;gap:8px;background:#fff;color:#16213A;border:2px solid #2F5BEA;border-radius:10px;padding:5px 10px;font-size:14px;font-weight:600;box-shadow:0 14px 28px -10px rgba(10,20,60,.55);transform:rotate(-3deg)}.nwghost svg{width:46px}
-body.nwdrag,body.nwdrag *{cursor:grabbing!important}
-.nwl{font-weight:700;font-size:14px;margin:8px 0 6px}
-.nwk{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:10px}
-.nwk button{display:flex;align-items:center;gap:8px;border:1.5px solid var(--border);background:var(--surface);border-radius:10px;padding:6px 10px;font:inherit;font-size:14px;line-height:1.25;text-align:left;cursor:pointer;color:var(--ink)}.nwk button svg{width:48px;flex:0 0 auto}.nwk button.on{border-color:var(--acc);background:var(--accSoft);box-shadow:0 0 0 2px var(--acc)}.nwk button:disabled{cursor:default}
 .pxsol ul{margin:4px 0 0;padding-left:20px}.pxsol li{margin:3px 0}
 </style>
 
@@ -313,10 +301,13 @@ body.nwdrag,body.nwdrag *{cursor:grabbing!important}
 </style>
 <link rel="stylesheet" href="sablona.css">
 <link rel="stylesheet" href="anim.css">
+<link rel="stylesheet" href="durina.css">
 </head>
 <body>
 <header class="top" id="top"></header>
 <main id="main" tabindex="-1"></main>
+<script src="durina.js"></script>
+<script>if (typeof DURINA === "undefined") document.getElementById("main").innerHTML = "<p><b>Hodina sa nenačítala celá: chýba súbor durina.js.</b> Obnov stránku (Ctrl + F5) alebo to povedz pánovi učiteľovi.</p>";</script>
 <script>
 /* ===== LENKA: typografia a pomôcky ===== */
 const VEDEL = t => `<div class="vedel"><b>💡 Vedel si?</b> ${t}</div>`;
@@ -778,13 +769,13 @@ function ptScore(id) { const D = PTD[id], st = ptS(id);
 function ptFilled(id, i) { const D = PTD[id], st = ptS(id);
   if (D.type === "mark") return Object.values(st.m).some(Boolean);
   const z = D.zak[i], v = st.v[i]; if (D.type === "build") return v.length > 0;
-  return !!st.tz[i] && z.f.every(f => f.t === "pick" ? v[f.k] !== -1 : f.t === "opt" ? v[f.k] >= 0 : f.t === "multi" ? v[f.k].length > 0 : true); }
+  return !!st.tz[i] && z.f.every(f => f.t === "opt" ? v[f.k] >= 0 : f.t === "multi" ? v[f.k].length > 0 : true); }
 const ptZL = (id, i) => !!S.testLocked || (PTD[id].type === "mark" ? !!ptS(id).sub : !!ptS(id).sub[i]);
 function ptSol(id, i) { const D = PTD[id], z = D.zak[i]; if (z.sol) return z.sol;
   if (D.type === "build") { const a = z.acc[0]; return ptE(Array.isArray(a) ? a.join(z.sep == null ? " " : z.sep) : a); }
   return z.f.filter(f => z.a[f.k] !== undefined).map(f => { const a = z.a[f.k]; const val = f.t === "bits" ? a.toString(2).padStart(f.n, "0") : f.t === "multi" ? a.map(x => typeof x === "number" ? f.o[x] : x).join(", ") : f.t === "opt" ? (typeof a === "number" ? f.o[a] : a) : a + (f.u ? " " + f.u : "");
-    return `${f.l.replace(/^\d\. |\?$/g, "")}: <b>${val}</b>`; }).join(" · "); }
-function ptYou(id, i) { const D = PTD[id], z = D.zak[i], v = ptS(id).v[i]; if (!ptS(id).sub[i]) return "neodovzdané"; if (z.you) return z.you(v);
+    return `${f.l}: <b>${val}</b>`; }).join(" · "); }
+function ptYou(id, i) { const D = PTD[id], z = D.zak[i], v = ptS(id).v[i]; if (!ptS(id).sub[i]) return "neodovzdané";
   if (D.type === "build") return v.length ? ptE(v.map(k => z.pcs[k]).join(z.sep == null ? " " : z.sep)) : "nič";
   return z.f.map(f => { const x = v[f.k]; return f.t === "bits" ? x.join("") : f.t === "multi" ? (x.map(j => f.o[j]).join(", ") || "nič") : f.t === "opt" ? (x >= 0 ? f.o[x] : "nič") : x + (f.u ? " " + f.u : ""); }).join(", "); }
 const ptLocked = () => !!S.testLocked;
@@ -801,7 +792,7 @@ function ptField(id, i, f, v) { const L = ptZL(id, i), dis = L || f.lock ? "disa
   if (f.t === "bits") return `<div class="ptf"><label>${f.l}</label><div class="ptbits">${v.map((b, j) => `<button class="${b ? "on" : ""}" data-ptb="${key}|${j}" ${dis}>${b}${f.w ? `<small>${2 ** (f.n - 1 - j)}</small>` : ""}</button>`).join("")}</div></div>`;
   return ""; }
 function ptTabs(id) { const D = PTD[id], st = ptS(id);
-  return `<div class="ztab" id="ptt_${id}">${D.zak.map((z, i) => `<button class="${i === st.z ? "cur" : ""} ${st.sub[i] ? "sub" : ""}" data-ptz="${id}|${i}">${st.sub[i] ? "✔" : "⬜"} ${D.lab || "Zákazka"} ${i + 1}${st.sub[i] ? " · odovzdané" : ""}</button>`).join("")}</div>${S.testLocked ? "" : (n => `<div class="wprog nwprog ${n === D.zak.length ? "full" : ""}" data-nwp="${id}"><div class="wbar"><i style="width:${100 * n / D.zak.length}%"></i></div><span>${n === D.zak.length ? "✓ " : ""}Odovzdané ${n} / ${D.zak.length}</span></div>`)(st.sub.filter(Boolean).length)}`; }
+  return `<div class="ztab" id="ptt_${id}">${D.zak.map((z, i) => `<button class="${i === st.z ? "cur" : ""} ${st.sub[i] ? "sub" : ""}" data-ptz="${id}|${i}">${st.sub[i] ? "✔" : "⬜"} ${D.lab || "Zákazka"} ${i + 1}${st.sub[i] ? " · odovzdané" : ""}</button>`).join("")}</div>`; }
 function ptSubBar(id, i) { if (S.testLocked) return ""; const D = PTD[id], st = ptS(id), mark = D.type === "mark", sub = mark ? st.sub : st.sub[i], nm = mark ? "úlohu" : `– ${D.lab || "Zákazka"} ${i + 1}`;
   if (sub) return `<div class="ptsub"><span class="ptsubok">✔ ${mark ? "Úloha je odovzdaná" : `${D.lab || "Zákazka"} ${i + 1} · odovzdané`}</span><button class="ghost" data-pte="${id}|${mark ? 0 : i}">✏️ Upraviť</button></div>`;
   const ok = ptFilled(id, i); return `<div class="ptsub"><button class="ptsubbtn" data-pts="${id}|${mark ? 0 : i}" ${ok ? "" : "disabled"}>📤 Odovzdať ${nm}</button>${ok ? "" : `<span class="hint">${mark ? "Najprv označ miesta na obrázku." : "Najprv vyplň zákazku."}</span>`}</div>`; }
@@ -823,7 +814,7 @@ function ptHTML(id) { const D = PTD[id], st = ptS(id), L = ptZL(id, st.z || 0);
     body = `<div class="ptbuild ${z.ui ? "ui" : ""}"><div class="ptout">${z.pre || ""}${v.length ? v.map(k => `<span>${ptE(z.pcs[k])}</span>`).join(z.ui ? `<i>›</i>` : (sep.trim() ? `<i>${sep.trim()}</i>` : "")) : `<em>${z.ui ? "klikaj na tlačidlá v poradí, ako by si postupoval" : "klikaj na dieliky"}</em>`}${z.post || ""}</div>
       <div class="ptpcs${z.pcs.every(p => String(p).length === 1) ? " abc" : ""}">${order.map(k => `<button class="${z.ui ? "uib" : "sw"}" data-ptp="${id}|${st.z}|${k}" ${L || (!z.rep && v.includes(k)) ? "disabled" : ""}>${ptE(z.pcs[k])}</button>`).join("")}</div>
       <div class="row"><button class="ghost" data-ptu="${id}|${st.z}" ${L || !v.length ? "disabled" : ""}>⌫ Späť</button><button class="ghost" data-ptc="${id}|${st.z}" ${L || !v.length ? "disabled" : ""}>✕ Vymazať</button></div></div>`; }
-  else body = `${z.scene ? z.scene(v) : ""}<div class="ptfields">${z.f.map(f => ptField(id, st.z, f, v[f.k])).join("")}</div>${z.prev ? `<div class="ptprev">${z.prev(v)}</div>` : ""}`;
+  else body = `<div class="ptfields">${z.f.map(f => ptField(id, st.z, f, v[f.k])).join("")}</div>${z.prev ? `<div class="ptprev">${z.prev(v)}</div>` : ""}`;
   return `${ptTabs(id)}<div class="ptz"><div class="ptic">${z.ic || "📋"}</div><p class="zad" style="margin:0">${z.t}</p></div>${body}${ptSubBar(id, st.z)}${ptBar(id)}${ptSolBox(id)}`; }
 function ptTouch(id) { const st = ptS(id); st.tc = 1; save(); }
 const PTX = new Set(); function ptX(...ids) { ids.forEach(i => PTX.add(i)); }
@@ -850,7 +841,7 @@ document.addEventListener("click", e => { const b = e.target.closest && e.target
     if (d.ptc) v.length = 0; }
   ptTouch(id); ptRefresh(id); });
 document.addEventListener("input", e => { const d = e.target.dataset || {}; if (!d.ptr || S.testLocked) return; const [id, i, k] = d.ptr.split("|"), st = ptS(id); if (ptZL(id, +i)) return;
-  const was = ptFilled(id, +i); st.v[+i][k] = +e.target.value; st.tc = 1; st.tz[+i] = 1; save(); if (!was && ptFilled(id, +i)) { const sb = document.querySelector(`[data-pts="${id}|${i}"]`); if (sb) { sb.disabled = false; const h = sb.nextElementSibling; if (h && h.classList.contains("hint")) h.remove(); } } const box = e.target.closest(".ptf"); if (box) { const f = PTD[id].zak[+i].f.find(x => x.k === k), vb = box.querySelector(".ptv"); if (vb) vb.textContent = e.target.value + (f.u ? " " + f.u : ""); }
+  const was = ptFilled(id, +i); st.v[+i][k] = +e.target.value; st.tc = 1; st.tz[+i] = 1; save(); if (!was) { ptRefresh(id); return; } const box = e.target.closest(".ptf"); if (box) { const f = PTD[id].zak[+i].f.find(x => x.k === k), vb = box.querySelector(".ptv"); if (vb) vb.textContent = e.target.value + (f.u ? " " + f.u : ""); }
   });
 document.addEventListener("change", e => { const d = e.target.dataset || {}; if (d.ptr && !S.testLocked) ptRefresh(d.ptr.split("|")[0]); });
 /* odovzdanie pôvodných interaktívnych úloh hodiny (ako v 3. ročníku 2.6) */
@@ -894,52 +885,21 @@ ptDef("p_bq", { type: "build", lab: "Zákazka", zak: [
   { ic: "🔋", t: "Ideš na výlet a nepotrebuješ Bluetooth. Naklikaj, čo urobíš.", pcs: ["otvor rýchle nastavenia", "vypni Bluetooth", "zapni Bluetooth", "zapni hotspot"], ui: 1, acc: [["otvor rýchle nastavenia", "vypni Bluetooth"]] } ] }, ["bq"]);
 
 }
-/* ===== NOVÉ PRAKTICKÉ ÚLOHY (21. 12. 2026): zapoj učebňu, servis, dosah signálu, postav sieť, technik v teréne ===== */
-const NW = (() => {
-  const { TX, EM, SV } = HK, INK = "#16213A", MET = "#C9CDD6", MS = "#7D8596", BL = "#2F5BEA";
-  const bg = (w, h) => `<rect width="${w}" height="${h}" rx="12" fill="#F5F7FA"/>`;
-  const dots = (p, c) => `<circle r="4" fill="${c || "#F0B429"}"><animateMotion dur="2s" repeatCount="indefinite" path="${p}"/></circle>`;
-  /* tvar konektora / zásuvky so stredom v (x, y) */
-  const shape = (k, x, y, port) => { const f = port ? "#0E1526" : MET, s = port ? "#AEB7C8" : MS, a = `fill="${f}" stroke="${s}" stroke-width="2"`;
-    return { hdmi: `<path d="M${x - 24} ${y - 9} h48 v9 l-7 9 h-34 l-7 -9z" ${a}/><rect x="${x - 15}" y="${y - 4}" width="30" height="4" fill="${s}"/>`,
-      rj: `<path d="M${x - 17} ${y - 15} h34 v22 h-8 v8 h-18 v-8 h-8z" ${a}/>${[0, 1, 2, 3, 4, 5].map(i => `<line x1="${x - 11 + i * 4.4}" y1="${y - 13}" x2="${x - 11 + i * 4.4}" y2="${y - 6}" stroke="#C9A227" stroke-width="2"/>`).join("")}`,
-      jack: port ? `<circle cx="${x}" cy="${y}" r="13" fill="#3CA36B" stroke="${s}" stroke-width="2"/><circle cx="${x}" cy="${y}" r="5" fill="#0E1526"/>` : `<rect x="${x - 22}" y="${y - 8}" width="18" height="16" rx="3" fill="#3A3355"/><path d="M${x - 4} ${y - 4} h22 l5 4 l-5 4 h-22z" ${a}/><line x1="${x + 5}" y1="${y - 4}" x2="${x + 5}" y2="${y + 4}" stroke="${INK}" stroke-width="2"/><line x1="${x + 12}" y1="${y - 4}" x2="${x + 12}" y2="${y + 4}" stroke="${INK}" stroke-width="2"/>`,
-      usba: `<rect x="${x - 21}" y="${y - 9}" width="42" height="18" rx="2" ${a}/><rect x="${x - 15}" y="${y - 5}" width="30" height="6" fill="${port ? "#4C7DF0" : "#fff"}"/>`,
-      usbc: `<rect x="${x - 15}" y="${y - 7}" width="30" height="14" rx="7" ${a}/><rect x="${x - 8}" y="${y - 2}" width="16" height="4" rx="2" fill="${port ? s : "#fff"}"/>`,
-      pwr: `<path d="M${x - 20} ${y - 15} h40 v20 l-9 10 h-22 l-9 -10z" ${a}/>${[[-9, -2], [0, -8], [9, -2]].map(([dx, dy]) => `<rect x="${x + dx - 2}" y="${y + dy}" width="4" height="9" fill="${port ? s : INK}"/>`).join("")}` }[k]; };
-  const KN = { hdmi: "HDMI kábel", rj: "sieťový kábel RJ-45", jack: "kábel s 3,5 mm jackom", usba: "USB-A kábel", usbc: "USB-C kábel", pwr: "napájací kábel" };
-  const PN = { hdmi: "HDMI", rj: "RJ-45", jack: "3,5 mm jack", usba: "USB-A", usbc: "USB-C", pwr: "napájanie" };
-  const KC = { hdmi: "#6A3FD0", rj: "#1E6FD9", jack: "#12805A", usba: "#C2560C", usbc: "#C0392B", pwr: "#3A3355" };
-  /* klikateľné miesto v obrázku */
-  const spot = (id, i, k, val, x, y, w, h, on, lab) => `<rect class="hz ${on ? "hsel" : ""}" data-nw="${id}|${i}|${k}|${val}" x="${x}" y="${y}" width="${w}" height="${h}" rx="9" tabindex="0" role="button" aria-label="${lab}" aria-pressed="${!!on}"/>`;
-  const wrap = (svg, id, i) => `<div class="nwsc" data-nid="${id}" data-ni="${i}">${svg.replace(/(fill|stroke)="#([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})"/g, (_, a, x, y, z) => `${a}="rgb(${parseInt(x, 16)},${parseInt(y, 16)},${parseInt(z, 16)})"`)}</div>`;
-  /* skupina s menom: po zmene vyskočí (nová) alebo sa presunie (zmenila miesto) */
-  const G = (k, x, y, inner) => `<g data-k="${k}" data-x="${Math.round(x)}" data-y="${Math.round(y)}">${inner}</g>`;
-  const bob = (inner, d) => `<g>${inner}<animateTransform attributeName="transform" type="translate" values="0 0;0 ${-(d || 4)};0 0" dur="1.6s" repeatCount="indefinite"/></g>`;
-  const wave = (x, y, c) => [0, 1, 2].map(q => `<circle cx="${x}" cy="${y}" r="20" fill="none" stroke="${c}" stroke-width="2.5" opacity="0"><animate attributeName="r" values="20;66" dur="2.4s" begin="${q * .8}s" repeatCount="indefinite"/><animate attributeName="opacity" values=".7;0" dur="2.4s" begin="${q * .8}s" repeatCount="indefinite"/></circle>`).join("");
-  const blinkT = t => t.replace(/<\/text>$/, `<animate attributeName="opacity" values="1;1;.15;1" dur="1.5s" repeatCount="indefinite"/></text>`);
-
-  /* 1. zapoj učebňu */
-  const DEV = [["📽️", "projektor"], ["🌐", "router"], ["🔊", "reproduktory"], ["🖱️", "myš"], ["📱", "mobil"]];
-  const PORT = { usba: [470, 92], jack: [560, 92], rj: [650, 92], pwr: [470, 214], usbc: [560, 214], hdmi: [650, 214] };
-  function zapoj(i) { const id = "p_zapoj", V = ptS(id).v, v = V[i], L = ptZL(id, i);
-    const scene = SV(720, 330, `${bg(720, 330)}
-      <rect x="410" y="30" width="298" height="262" rx="12" fill="#34425F" stroke="${INK}" stroke-width="3"/>${TX(559, 316, "zadná strana počítača", { a: "middle", fs: 14, b: 1 })}
-      ${Object.entries(PORT).map(([k, [x, y]]) => `<rect x="${x - 38}" y="${y - 44}" width="76" height="88" rx="9" fill="#46557A"/>${shape(k, x, y, 1)}`).join("")}
-      ${DEV.map(([e, n], j) => { const y = 8 + j * 66; return G("d" + j, 0, 0, `<rect x="10" y="${y}" width="150" height="46" rx="9" fill="${j === i ? "#D5DFFB" : "#fff"}" stroke="${j === i ? BL : "#C9D1DF"}" stroke-width="${j === i ? 3 : 1.5}"/>${j === i && !L ? bob(EM(34, y + 31, e, 22), 5) : EM(34, y + 31, e, 22)}${TX(56, y + 29, n, { fs: 13.5, b: j === i })}`); }).join("")}
-      ${V.map((w, j) => { const y = 31 + j * 66, c = KC[w.c]; if (!c) return ""; const p = PORT[w.p], g = p ? (p[1] < 150 ? 142 : 264) + j * 3.6 : 0, d = p ? `M160 ${y} C290 ${y} 290 ${g} 400 ${g} H${p[0] - 8} Q${p[0]} ${g} ${p[0]} ${g - 8} V${p[1] + 14}` : `M160 ${y} C200 ${y} 210 ${y + 4} 250 ${y + 4}`;
-        return `<path data-ln="${j}:${w.c}:${w.p}" d="${d}" fill="none" stroke="${c}" stroke-width="${j === i ? 7 : 4}" stroke-linecap="round" opacity="${j === i ? 1 : .6}"/>${p ? `<g data-late="1">${dots(d)}</g>` : G("plug" + j + w.c, 0, 0, bob(shape(w.c, 276, y + 4), 3))}`; }).join("")}
-      ${Object.entries(PORT).map(([k, [x, y]], j) => spot(id, i, "p", k, x - 38, y - 44, 76, 88, v.p === k, "zásuvka " + (j + 1))).join("")}${v.p !== -1 && PORT[v.p] ? `<circle data-ring="${v.p}" cx="${PORT[v.p][0]}" cy="${PORT[v.p][1]}" r="24" fill="none" stroke="#F0B429" stroke-width="5" opacity="0"/>` : ""}`, "Zadná strana počítača so zásuvkami a zariadenia v učebni");
-    const ks = Object.keys(KN), O = PTO("p_zapoj:kab", ks);
-    return `<p class="nwl">1. Vyber kábel</p><div class="nwk">${O.map(j => { const k = ks[j]; return `<button class="${v.c === k ? "on" : ""}" data-nw="${id}|${i}|c|${k}" ${L ? "disabled" : ""}><svg viewBox="0 0 60 36" aria-hidden="true">${shape(k, 30, 18)}</svg>${KN[k]}</button>`; }).join("")}</div>
-      <p class="nwl">2. Klikni na zásuvku na počítači (alebo do nej kábel potiahni myšou)</p>${wrap(scene, id, i).replace('class="nwsc"', `class="nwsc${v.c !== -1 && v.p === -1 && !L ? " nwarm" : ""}"`)}`; }
-
-  /* 2. servis: scény s chybou */
-  const mon = (x, y, t, c) => `<rect x="${x}" y="${y}" width="150" height="96" rx="7" fill="${INK}"/><rect x="${x + 7}" y="${y + 7}" width="136" height="82" rx="3" fill="${c || "#22304F"}"/>${blinkT(TX(x + 75, y + 53, t, { a: "middle", fs: 13, b: 1, c: "#fff" }))}<rect x="${x + 62}" y="${y + 96}" width="26" height="14" fill="#566381"/><rect x="${x + 42}" y="${y + 110}" width="66" height="7" rx="3" fill="#566381"/>`;
+/* ===== DURINA: praktické úlohy hodiny 6.1 ===== */
+{ const { TX, EM, wire, blink, shape } = DURINA.H, INK = "#16213A", MET = "#C9CDD6";
+  ptDef("p_zapoj", { type: "cfg", lab: "Zákazka", zak: DURINA.plug("p_zapoj", { box: "zadná strana počítača", drop: "Klikni na zásuvku na počítači (alebo do nej kábel potiahni myšou)",
+    dev: [["📽️", "projektor"], ["🌐", "router"], ["🔊", "reproduktory"], ["🖱️", "myš"], ["📱", "mobil"]],
+    ports: { usba: { x: 462, y: 84, s: "usba", n: "USB-A" }, jack: { x: 554, y: 84, s: "jack", n: "3,5 mm jack" }, rj: { x: 646, y: 84, s: "rj", n: "RJ-45" }, pwr: { x: 462, y: 214, s: "pwr", n: "napájanie" }, usbc: { x: 554, y: 214, s: "usbc", n: "USB-C" }, hdmi: { x: 646, y: 214, s: "hdmi", n: "HDMI" } },
+    cables: { hdmi: ["HDMI kábel", "hdmi", "#6A3FD0"], rj: ["sieťový kábel RJ-45", "rj", "#1E6FD9"], jack: ["kábel s 3,5 mm jackom", "jack", "#12805A"], usba: ["USB-A kábel", "usba", "#C2560C"], usbc: ["USB-C kábel", "usbc", "#C0392B"], pwr: ["napájací kábel", "pwr", "#3A3355"] } }, [
+    { ic: "📽️", t: "<b>Projektor</b> má ukazovať obraz z počítača a prenášať aj zvuk.", c: "hdmi", p: "hdmi" },
+    { ic: "🌐", t: "Počítač má byť v školskej sieti. Pripoj ho káblom k <b>routeru</b>.", c: "rj", p: "rj" },
+    { ic: "🔊", t: "Staršie <b>reproduktory</b> s analógovým zvukom majú hrať z počítača.", c: "jack", p: "jack" },
+    { ic: "🖱️", t: "<b>Káblová myš</b> má plochý obdĺžnikový konektor, ktorý sa nedá zapojiť naopak.", c: "usba", p: "usba" },
+    { ic: "📱", t: "Nový <b>mobil</b> chceš nabíjať a kopírovať z neho fotky. Jeho konektor je obojstranný.", c: "usbc", p: "usbc" } ]) });
+  const mon = (x, y, t, c) => `<rect x="${x}" y="${y}" width="150" height="96" rx="7" fill="${INK}"/><rect x="${x + 7}" y="${y + 7}" width="136" height="82" rx="3" fill="${c || "#22304F"}"/>${blink(TX(x + 75, y + 53, t, { a: "middle", fs: 13, b: 1, c: "#fff" }))}<rect x="${x + 62}" y="${y + 96}" width="26" height="14" fill="#566381"/><rect x="${x + 42}" y="${y + 110}" width="66" height="7" rx="3" fill="#566381"/>`;
   const tower = (x, y) => `<rect x="${x}" y="${y}" width="84" height="140" rx="8" fill="#34425F" stroke="${INK}" stroke-width="2.5"/><circle cx="${x + 68}" cy="${y + 16}" r="5" fill="#3CCB8E"/>`;
   const sock = (x, y) => `<rect x="${x}" y="${y}" width="44" height="44" rx="7" fill="#fff" stroke="#9AA7C4" stroke-width="2"/><circle cx="${x + 22}" cy="${y + 22}" r="14" fill="#E9EDF3" stroke="#9AA7C4"/><circle cx="${x + 17}" cy="${y + 22}" r="2.5" fill="${INK}"/><circle cx="${x + 27}" cy="${y + 22}" r="2.5" fill="${INK}"/>`;
   const plugIn = (x, y) => `<rect x="${x + 8}" y="${y + 9}" width="28" height="26" rx="6" fill="#3A3355"/>`;
-  const wire = (d, c, w) => `<path d="${d}" fill="none" stroke="${c || "#3A3355"}" stroke-width="${w || 5}" stroke-linecap="round"/>`;
   const SC = [
     { draw: `${mon(60, 40, "Žiadny signál")}${tower(420, 60)}${sock(20, 220)}${wire("M42 230 C42 190 70 180 100 160")}${plugIn(20, 220)}
         <rect x="440" y="96" width="44" height="22" rx="4" fill="#46557A"/>${shape("hdmi", 462, 107, 1)}
@@ -961,139 +921,47 @@ const NW = (() => {
         ${wire("M190 190 C250 190 270 232 326 226", "#6A3FD0", 7)}${wire("M372 216 C430 206 440 160 520 160", "#6A3FD0", 7)}<path d="M326 226 l12 -8 M326 226 l13 0 M326 226 l11 9 M372 216 l-11 -8 M372 216 l-13 2 M372 216 l-10 9" stroke="#C9A227" stroke-width="2.5" fill="none"/>
         ${sock(640, 222)}${plugIn(640, 222)}${wire("M662 232 C662 210 650 200 650 184")}`,
       z: { a: [18, 102, 184, 124, "notebook"], b: [292, 190, 112, 66, "stred obrazového kábla"], c: [622, 188, 78, 86, "napájanie projektora"] } } ];
-  function servis(i) { const v = ptS("p_servis").v[i], s = SC[i];
-    return `<p class="nwl">1. Klikni na miesto, kde je chyba</p>${wrap(SV(720, 285, bg(720, 285) + G("sc" + i, 0, 0, s.draw) + Object.entries(s.z).map(([k, z]) => spot("p_servis", i, "m", k, z[0], z[1], z[2], z[3], v.m === k, z[4])).join("") + (s.z[v.m] ? (z => G("w" + v.m, 0, 0, `<g pointer-events="none"><circle cx="${z[0] + z[2] - 4}" cy="${z[1] + 4}" r="17" fill="#FFFFFF" stroke="${BL}" stroke-width="2.5"/>${EM(z[0] + z[2] - 4, z[1] + 11, "🔧", 19)}</g>`) + `<circle data-ring="${v.m}" cx="${z[0] + z[2] / 2}" cy="${z[1] + z[3] / 2}" r="30" fill="none" stroke="${BL}" stroke-width="5" opacity="0"/>`)(s.z[v.m]) : ""), "Zapojenie s chybou"), "p_servis", i)}`; }
-
-  /* 3. dosah signálu */
-  function dosah(i) { const D = NWD[i], v = ptS("p_dosah").v[i], x0 = 120, x = x0 + 70 + (v.d / D.max) * 440, te = v.s >= 0 ? PTD.p_dosah.zak[i].f[1].o[v.s] : "";
-    const room = D.k === "byt" ? `<rect x="20" y="24" width="680" height="170" rx="6" fill="#fff" stroke="${INK}" stroke-width="4"/>${[250, 470].map(q => `<path d="M${q} 24 v52 M${q} 142 v52" stroke="${INK}" stroke-width="4"/>`).join("")}${[["obývačka", 135], ["chodba", 360], ["izba", 585]].map(([n, q]) => TX(q, 46, n, { a: "middle", fs: 12.5, c: "#566381" })).join("")}`
-      : D.k === "obchod" ? `<rect x="20" y="24" width="680" height="170" rx="6" fill="#FFF8E1" stroke="#E0A526" stroke-width="2"/><rect x="60" y="150" width="600" height="24" rx="6" fill="#C9A47E"/>${TX(360, 46, "pokladňa v obchode", { a: "middle", fs: 12.5, c: "#566381" })}`
-      : `<rect x="20" y="24" width="680" height="170" rx="6" fill="#E6F4EE" stroke="#9CCBB2" stroke-width="2"/><rect x="20" y="126" width="680" height="34" fill="#566381"/><path d="M30 143 h660" stroke="#fff" stroke-width="3" stroke-dasharray="18 14"/>${TX(360, 46, "cesta mimo mesta", { a: "middle", fs: 12.5, c: "#566381" })}`;
-    return wrap(SV(720, 256, `${bg(720, 256)}${room}
-      ${wave(x0, 112, BL)}${te ? `<path data-ln="${te}" d="M${x0} 92 Q${(x0 + x) / 2} 50 ${x} 92" fill="none" stroke="${BL}" stroke-width="4" stroke-linecap="round"/>${[0, .7, 1.4].map(q => `<circle r="5" fill="#F0B429"><animateMotion dur="2.1s" begin="-${q}s" repeatCount="indefinite" path="M${x0} 92 Q${(x0 + x) / 2} 50 ${x} 92"/></circle>`).join("")}${G("te" + te, (x0 + x) / 2, 0, `<rect x="${(x0 + x) / 2 - 58}" y="54" width="116" height="25" rx="12.5" fill="#FFF3CF" stroke="#E0A526" stroke-width="1.5"/>${TX((x0 + x) / 2, 71, te, { a: "middle", fs: 13, b: 1 })}`)}` : ""}
-      ${G("a", x0, 0, EM(x0, 126, D.a[0], 40))}${G("b", x, 0, bob(EM(x, 126, D.b[0], 40), 3))}
-      <path d="M${x0} 214 H${x}" stroke="${BL}" stroke-width="3"/><path d="M${x0} 207 v14 M${x} 207 v14" stroke="${BL}" stroke-width="3"/>
-      ${TX(x0, 243, D.a[1], { a: "middle", fs: 12.5, b: 1 })}${G("bl", x, 0, TX(x, 243, D.b[1], { a: "middle", fs: 12.5, b: 1 }))}
-      ${G("pill", (x0 + x) / 2, 0, `<rect x="${(x0 + x) / 2 - 32}" y="203" width="64" height="22" rx="11" fill="${BL}"/>${TX((x0 + x) / 2, 219, v.d + " " + D.u, { a: "middle", fs: 13, b: 1, c: "#fff" })}`)}`, "Vzdialenosť dvoch zariadení"), "p_dosah", i); }
-  const NWD = [
-    { k: "byt", a: ["📱", "mobil"], b: ["🎧", "slúchadlá"], max: 30, u: "m" },
-    { k: "obchod", a: ["📱", "mobil"], b: ["💳", "terminál"], max: 30, u: "cm" },
-    { k: "byt", a: ["📶", "router"], b: ["💻", "notebook"], max: 30, u: "m" },
-    { k: "cesta", a: ["🏠", "dom"], b: ["🚗", "auto"], max: 30, u: "km" },
-    { k: "byt", a: ["📱", "mobil"], b: ["🔊", "reproduktor"], max: 30, u: "m" } ];
-
-  /* 4. postav sieť */
-  function siet(i) { const z = PTD.p_siet.zak[i], v = ptS("p_siet").v[i], f = z.f[0], n = v.d.length, cx = 360, cy = 130;
-    return wrap(SV(720, 262, `${bg(720, 262)}${n ? "" : TX(cx, cy + 62, "Pridaj do siete zariadenia tlačidlami nižšie.", { a: "middle", fs: 14, c: "#566381" })}
-      ${v.d.map((j, q) => { const an = -Math.PI / 2 + q * 2 * Math.PI / n + (n === 2 ? Math.PI / 2 : 0), x = cx + 250 * Math.cos(an), y = cy + 84 * Math.sin(an), p = f.o[j].split(" "), e = p[0], t = p.slice(1).join(" ");
-        const pt = `M${x.toFixed(0)} ${y.toFixed(0)} L${cx} ${cy}`; return { l: `<path d="${pt}" stroke="#9AA7C4" stroke-width="3" stroke-dasharray="7 5"/>${dots(pt, BL)}`, b: G("n" + j, x, y, `<rect x="${(x - 80).toFixed(0)}" y="${(y - 32).toFixed(0)}" width="160" height="64" rx="11" fill="#fff" stroke="${BL}" stroke-width="2"/>${EM(x, y + 1, e, 26)}${TX(x, y + 22, t, { a: "middle", fs: 12, b: 1 })}`) }; }).reduce((a, o) => [a[0] + o.l, a[1] + o.b], ["", ""]).join("")}
-      ${G("t" + v.t, 0, 0, `<circle cx="${cx}" cy="${cy}" r="36" fill="#D5DFFB" stroke="${BL}" stroke-width="3"><animate attributeName="r" values="36;39;36" dur="1.8s" repeatCount="indefinite"/></circle>${TX(cx, cy + 6, v.t >= 0 ? z.f[1].o[v.t] : "sieť ?", { a: "middle", fs: v.t >= 0 ? 17 : 14, b: 1 })}`)}`, "Zostavená sieť"), "p_siet", i); }
-
-  /* 5. technik v teréne */
-  const TI = { "router": "🌐", "projektor": "📽️", "reproduktor": "🔊", "mobil": "📱", "notebook": "💻" };
-  function technik(i) { const z = PTD.p_technik.zak[i], v = ptS("p_technik").v[i], ty = z.f[0].o[v.ty], sp = z.f[1].o[v.sp], za = z.f[2].o[v.za], P = "M170 96 C280 96 430 96 550 96";
-    const card = (x, e, t) => `<rect x="${x}" y="40" width="150" height="112" rx="14" fill="#fff" stroke="#9AA7C4" stroke-width="2"/>${EM(x + 75, 102, e, 44)}${TX(x + 75, 138, t, { a: "middle", fs: 13.5, b: 1 })}`;
-    return wrap(SV(720, 190, `${bg(720, 190)}${ty ? `<path data-ln="${ty}" d="${P}" fill="none" stroke="${BL}" stroke-width="${ty === "káblom" ? 7 : 4}" ${ty === "káblom" ? "" : 'stroke-dasharray="3 12" stroke-linecap="round"'}/>${dots(P)}` : bob(TX(360, 102, "?", { a: "middle", fs: 30, b: 1, c: "#9AA7C4" }), 6)}
-      ${G("src", 0, 0, card(20, z.src[0], z.src[1]))}${G("za" + za, 0, 0, card(550, za ? TI[za] : "❔", za || "prepojíš s čím?"))}${sp ? G("sp" + sp, 0, 0, `<rect x="255" y="46" width="210" height="28" rx="14" fill="#D5DFFB"/>${TX(360, 65, sp, { a: "middle", fs: 13.5, b: 1 })}`) : ""}`, "Prepojenie u zákazníka"), "p_technik", i); }
-  return { KN, PN, SC, zapoj, servis, dosah, siet, technik }; })();
-
-{
-  const zp = (ic, t, k) => ({ ic, t, f: [{ k: "c", l: "Kábel", t: "pick" }, { k: "p", l: "Zásuvka", t: "pick" }], a: { c: k, p: k }, sol: `<b>${NW.KN[k]}</b> do zásuvky <b>${NW.PN[k]}</b>`, you: v => `${NW.KN[v.c] || "nič"} do zásuvky ${NW.PN[v.p] || "nič"}` });
-  const Z = [
-    zp("📽️", "<b>Projektor</b> má ukazovať obraz z počítača a prenášať aj zvuk.", "hdmi"),
-    zp("🌐", "Počítač má byť v školskej sieti. Pripoj ho káblom k <b>routeru</b>.", "rj"),
-    zp("🔊", "Staršie <b>reproduktory</b> s analógovým zvukom majú hrať z počítača.", "jack"),
-    zp("🖱️", "<b>Káblová myš</b> má plochý obdĺžnikový konektor, ktorý sa nedá zapojiť naopak.", "usba"),
-    zp("📱", "Nový <b>mobil</b> chceš nabíjať a kopírovať z neho fotky. Jeho konektor je obojstranný.", "usbc") ];
-  Z.forEach((z, i) => { z.scene = () => NW.zapoj(i); });
-  ptDef("p_zapoj", { type: "cfg", lab: "Zákazka", zak: Z });
-
-  const sv = (i, ic, t, o, m) => ({ ic, t, scene: () => NW.servis(i), f: [{ k: "m", l: "Miesto", t: "pick" }, { k: "r", l: "2. Vyber opravu", t: "opt", o }], a: { m, r: o[0] },
-    sol: `chyba: <b>${NW.SC[i].z[m][4]}</b>, oprava: <b>${o[0]}</b>`, you: v => `${v.m === -1 ? "nič" : NW.SC[i].z[v.m][4]}, ${v.r >= 0 ? o[v.r] : "nič"}` });
-  ptDef("p_servis", { type: "cfg", lab: "Porucha", zak: [
+  const sv = (i, ic, t, o, m) => ({ ic, t, o, m, draw: () => SC[i].draw, spots: SC[i].z });
+  ptDef("p_servis", { type: "cfg", lab: "Porucha", zak: DURINA.fault("p_servis", [
     sv(0, "🖥️", "Počítač beží, ale monitor píše <b>Žiadny signál</b>. Kde je chyba?", ["zapojiť obrazový kábel do počítača", "zapojiť obrazový kábel do klávesnice", "vymeniť napájací kábel monitora", "vymeniť kábel klávesnice"], "b"),
     sv(1, "🌐", "Počítač funguje, ale <b>nemá internet</b>. Kde je chyba?", ["zapojiť napájanie routera do zásuvky", "zapojiť napájanie počítača do zásuvky", "vymeniť sieťový kábel za HDMI kábel", "zapojiť sieťový kábel do monitora"], "c"),
     sv(2, "🎧", "V slúchadlách <b>nič nepočuť</b>, hoci v počítači hrá hudba. Kde je chyba?", ["prepojiť slúchadlá do zásuvky so znakom slúchadiel", "prepojiť slúchadlá do zásuvky, kde je teraz myš", "prepojiť myš do zásuvky so znakom mikrofónu", "vymeniť slúchadlá za nové s dlhším káblom"], "a"),
-    sv(3, "📽️", "Projektor svieti, ale prezentáciu z notebooku <b>neukazuje</b>. Kde je chyba?", ["vymeniť obrazový kábel za nový", "vymeniť obrazový kábel za sieťový", "vymeniť napájací kábel projektora", "vymeniť notebook za stolový počítač"], "b") ] });
+    sv(3, "📽️", "Projektor svieti, ale prezentáciu z notebooku <b>neukazuje</b>. Kde je chyba?", ["vymeniť obrazový kábel za nový", "vymeniť obrazový kábel za sieťový", "vymeniť napájací kábel projektora", "vymeniť notebook za stolový počítač"], "b") ]) });
 
   const TE = ["Bluetooth", "Wi-Fi", "NFC", "mobilné dáta"], d1 = ptR(4, [3, 5, 7]), d2 = ptR(5, [2, 3, 4]), d3 = ptR(6, [15, 18, 22]), d4 = ptR(7, [12, 17, 24]);
-  const ds = (i, ic, t, u, d, te) => ({ ic, t, scene: () => NW.dosah(i), f: [{ k: "d", l: "1. Nastav vzdialenosť zo zadania", t: "num", min: 0, max: 30, st: [5, 1], v0: 0, u }, { k: "s", l: "2. Vyber bezdrôtové spojenie", t: "opt", o: TE }], a: { d, s: te } });
-  ptDef("p_dosah", { type: "cfg", lab: "Zákazka", zak: [
-    ds(0, "🎧", `Slúchadlá sú <b>${d1} m</b> od mobilu. Chceš v nich počúvať hudbu priamo z mobilu.`, "m", d1, "Bluetooth"),
-    ds(1, "💳", `Platíš mobilom. Priložíš ho na <b>${d2} cm</b> k terminálu.`, "cm", d2, "NFC"),
-    ds(2, "💻", `Notebook je doma <b>${d3} m</b> od routera. Chceš pozerať film z internetu.`, "m", d3, "Wi-Fi"),
-    ds(3, "🚗", `Auto je <b>${d4} km</b> od domu. Navigácia potrebuje internet.`, "km", d4, "mobilné dáta"),
-    { ic: "🔊", t: "Reproduktor je 25 m od mobilu a <b>Bluetooth</b> vypadáva. Presuň ho tak, aby bol v bežnom dosahu Bluetooth.", scene: () => NW.dosah(4), f: [{ k: "d", l: "Presuň reproduktor", t: "num", min: 1, max: 30, st: [5, 1], v0: 25, u: "m" }], a: {}, ok: v => v.d <= 10, sol: "Vzdialenosť: <b>najviac 10 m</b>" } ] });
+  const M = ["📱", "mobil"], BG = { byt: `<rect x="20" y="24" width="680" height="170" rx="6" fill="#fff" stroke="${INK}" stroke-width="4"/>${[250, 470].map(q => `<path d="M${q} 24 v52 M${q} 142 v52" stroke="${INK}" stroke-width="4"/>`).join("")}${[["obývačka", 135], ["chodba", 360], ["izba", 585]].map(([n, q]) => TX(q, 46, n, { a: "middle", fs: 12.5, c: "#566381" })).join("")}`,
+    obchod: `<rect x="20" y="24" width="680" height="170" rx="6" fill="#FFF8E1" stroke="#E0A526" stroke-width="2"/><rect x="60" y="150" width="600" height="24" rx="6" fill="#C9A47E"/>${TX(360, 46, "pokladňa v obchode", { a: "middle", fs: 12.5, c: "#566381" })}`,
+    cesta: `<rect x="20" y="24" width="680" height="170" rx="6" fill="#E6F4EE" stroke="#9CCBB2" stroke-width="2"/><rect x="20" y="126" width="680" height="34" fill="#566381"/><path d="M30 143 h660" stroke="#fff" stroke-width="3" stroke-dasharray="18 14"/>${TX(360, 46, "cesta mimo mesta", { a: "middle", fs: 12.5, c: "#566381" })}` };
+  const ds = (bg, a, b, ic, t, u, d, s) => ({ ic, t, bg: BG[bg], a, b, u, d, s, o: TE, max: 30, l2: "Vyber bezdrôtové spojenie" });
+  ptDef("p_dosah", { type: "cfg", lab: "Zákazka", zak: DURINA.range("p_dosah", [
+    ds("byt", M, ["🎧", "slúchadlá"], "🎧", `Slúchadlá sú <b>${d1} m</b> od mobilu. Chceš v nich počúvať hudbu priamo z mobilu.`, "m", d1, "Bluetooth"),
+    ds("obchod", M, ["💳", "terminál"], "💳", `Platíš mobilom. Priložíš ho na <b>${d2} cm</b> k terminálu.`, "cm", d2, "NFC"),
+    ds("byt", ["📶", "router"], ["💻", "notebook"], "💻", `Notebook je doma <b>${d3} m</b> od routera. Chceš pozerať film z internetu.`, "m", d3, "Wi-Fi"),
+    ds("cesta", ["🏠", "dom"], ["🚗", "auto"], "🚗", `Auto je <b>${d4} km</b> od domu. Navigácia potrebuje internet.`, "km", d4, "mobilné dáta"),
+    { ic: "🔊", t: "Reproduktor je 25 m od mobilu a <b>Bluetooth</b> vypadáva. Presuň ho tak, aby bol v bežnom dosahu Bluetooth.", bg: BG.byt, a: M, b: ["🔊", "reproduktor"], max: 30, u: "m", only: { l: "Presuň reproduktor", v0: 25, min: 1, ok: d => d <= 10, sol: "Vzdialenosť: <b>najviac 10 m</b>" } } ]) });
 
   const NT = ["PAN", "LAN", "WAN"];
-  const nt = (i, ic, t, o, n, ty) => ({ ic, t, scene: () => NW.siet(i), f: [{ k: "d", l: "1. Pridaj do siete všetko potrebné", t: "multi", o }, { k: "t", l: "2. Aký typ siete si postavil?", t: "opt", o: NT }], a: { d: Array.from({ length: n }, (_, j) => j), t: ty } });
-  ptDef("p_siet", { type: "cfg", lab: "Zákazník", zak: [
+  const nt = (i, ic, t, o, n, ty) => ({ ic, t, o, n, ty });
+  ptDef("p_siet", { type: "cfg", lab: "Zákazník", zak: DURINA.network("p_siet", NT, [
     nt(0, "🏃", "<b>Športovec Peter</b> chce pri behu počúvať hudbu z mobilu a sledovať tep na ruke.", ["📱 mobil", "🎧 slúchadlá", "⌚ smart hodinky", "🖨️ tlačiareň", "🖥️ stolový počítač", "📺 smart TV"], 3, "PAN"),
     nt(1, "🏠", "<b>Rodina</b> chce mať doma na internete cez jednu Wi-Fi notebook aj televízor.", ["🌐 router", "💻 notebook", "📺 smart TV", "💳 platobný terminál", "🏢 pobočka Košice", "🔌 HDMI kábel"], 3, "LAN"),
     nt(2, "🏫", "<b>Škola</b> chce v učebni spojiť káblom počítače a spoločnú tlačiareň cez router.", ["🌐 router", "🖥️ počítače žiakov", "🖨️ sieťová tlačiareň", "🔗 káble RJ-45", "🎧 slúchadlá", "⌚ smart hodinky"], 4, "LAN"),
     nt(3, "🏦", "<b>Banka</b> chce spojiť svoje pobočky v troch mestách do jednej siete.", ["🏢 pobočka Bratislava", "🏢 pobočka Košice", "🏢 pobočka Praha", "🎧 slúchadlá", "⌚ smart hodinky", "🔊 reproduktor"], 3, "WAN"),
-    nt(4, "👩‍🎨", "<b>Grafička Eva</b> chce mať na stole notebook s bezdrôtovou myšou a klávesnicou.", ["💻 notebook", "🖱️ bezdrôtová myš", "⌨️ klávesnica", "📺 smart TV", "🏢 pobočka Praha", "🔗 káble RJ-45"], 3, "PAN") ] });
+    nt(4, "👩‍🎨", "<b>Grafička Eva</b> chce mať na stole notebook s bezdrôtovou myšou a klávesnicou.", ["💻 notebook", "🖱️ bezdrôtová myš", "⌨️ klávesnica", "📺 smart TV", "🏢 pobočka Praha", "🔗 káble RJ-45"], 3, "PAN") ]) });
 
-  const TY = ["káblom", "bezdrôtovo"], SP = ["HDMI", "sieťový kábel RJ-45", "USB-C", "Wi-Fi", "Bluetooth", "hotspot (mobilné dáta)"], ZA = ["router", "projektor", "reproduktor", "mobil", "notebook"];
-  const tc = (i, ic, src, t, ty, s, z) => ({ ic, src, t, scene: () => NW.technik(i), f: [{ k: "ty", l: "1. Typ prepojenia", t: "opt", o: TY }, { k: "sp", l: "2. Kábel alebo technológia", t: "opt", o: SP }, { k: "za", l: "3. Prepojíš s čím?", t: "opt", o: ZA }], a: { ty, sp: s, za: z } });
-  ptDef("p_technik", { type: "cfg", lab: "Zákazník", zak: [
+  const TY = ["káblom", "bezdrôtovo"], SP = ["HDMI", "sieťový kábel RJ-45", "USB-C", "Wi-Fi", "Bluetooth", "hotspot (mobilné dáta)"], ZA = { router: "🌐", projektor: "📽️", reproduktor: "🔊", mobil: "📱", notebook: "💻" };
+  const tc = (i, ic, src, t, ty, sp, za) => ({ ic, src, t, ty, sp, za });
+  ptDef("p_technik", { type: "cfg", lab: "Zákazník", zak: DURINA.connect("p_technik", { ty: TY, sp: SP, za: ZA }, [
     tc(0, "🎮", ["🖥️", "herný počítač"], "<b>Herňa:</b> online hra na stolovom počítači seká. Majiteľ chce čo najstabilnejší internet.", "káblom", SP[1], "router"),
     tc(1, "☕", ["🙋", "hostia"], "<b>Kaviareň:</b> hostia chcú mať pri stoloch internet v mobiloch aj notebookoch.", "bezdrôtovo", "Wi-Fi", "router"),
     tc(2, "🏫", ["💻", "notebook"], "<b>Škola:</b> učiteľ chce premietať video z notebooku na plátno, s obrazom aj zvukom a bez výpadkov. Zariadenie pri plátne nemá USB.", "káblom", "HDMI", "projektor"),
     tc(3, "👵", ["📱", "mobil"], "<b>Babka:</b> chce v kuchyni hlasno počúvať rádio z mobilu. Káble v kuchyni nechce.", "bezdrôtovo", "Bluetooth", "reproduktor"),
-    tc(4, "🍦", ["💻", "notebook"], "<b>Stánok na jarmoku:</b> predavač potrebuje internet v notebooku. Router tam nie je, má iba telefón s dátami.", "bezdrôtovo", SP[5], "mobil") ] });
+    tc(4, "🍦", ["💻", "notebook"], "<b>Stánok na jarmoku:</b> predavač potrebuje internet v notebooku. Router tam nie je, má iba telefón s dátami.", "bezdrôtovo", SP[5], "mobil") ]) });
 }
-/* klik, klávesnica a ťahanie v obrázkoch nových úloh */
-function nwSet(el, extra) { if (S.testLocked) return; const [id, i, k, val] = el.dataset.nw.split("|"), st = ptS(id); if (ptZL(id, +i)) return;
-  const v = st.v[+i]; v[k] = !extra && v[k] === val ? -1 : val; if (extra) v.c = extra; st.tz[+i] = 1; ptTouch(id); ptRefresh(id); }
-document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-nw]"); if (!b) return; e.stopImmediatePropagation(); nwSet(b); }, true);
-
-/* ===== ANIMÁCIE PRAKTICKÝCH ÚLOH (iba vzhľad; neprezrádzajú, či je odpoveď správna) ===== */
-{ const RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches, SPR = "cubic-bezier(.34,1.56,.64,1)", EAS = "cubic-bezier(.2,.8,.2,1)";
-  const mn = document.getElementById("main"), subs = {}, intro = new Set(); let last = null, curStop = -1;
-  const an = (el, kf, o) => { if (!RM && el && el.animate) return el.animate(kf, Object.assign({ duration: 450, easing: EAS, fill: "backwards" }, o)); };
-  const pop = (el, d) => { if (!el) return; if (el.ownerSVGElement) { el.style.transformBox = "fill-box"; el.style.transformOrigin = "center"; } an(el, [{ transform: "scale(.3)", opacity: 0 }, { transform: "scale(1.12)", opacity: 1, offset: .65 }, { transform: "scale(1)", opacity: 1 }], { duration: 480, delay: d || 0 }); };
-  const draw = (p, d) => { if (RM) return; let L = 0; try { L = p.getTotalLength(); } catch (e) {} if (!L) return;
-    if (p.getAttribute("stroke-dasharray")) return an(p, [{ opacity: 0 }, { opacity: 1 }], { duration: 600, delay: d || 0 });
-    p.style.strokeDasharray = L; const a = an(p, [{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: 750, delay: d || 0, easing: "ease-in-out" }); if (a) a.onfinish = () => { p.style.strokeDasharray = ""; }; };
-  const ring = (r, d) => { r.style.transformBox = "fill-box"; r.style.transformOrigin = "center"; an(r, [{ transform: "scale(.4)", opacity: 0 }, { transform: "scale(.6)", opacity: 1, offset: .1 }, { transform: "scale(2)", opacity: 0 }], { duration: 650, delay: d || 0 }); };
-  const boxes = () => { const o = {}; mn.querySelectorAll(".nwsc").forEach(b => { o[b.dataset.nid] = { i: b.dataset.ni, k: new Map([...b.querySelectorAll("[data-k]")].map(g => [g.dataset.k, [+g.dataset.x, +g.dataset.y]])), l: new Set([...b.querySelectorAll("[data-ln]")].map(p => p.dataset.ln)), r: new Set([...b.querySelectorAll("[data-ring]")].map(p => p.dataset.ring)) }; }); return o; };
-  const play = b => { [...b.querySelectorAll("[data-k]")].forEach((g, q) => pop(g, 60 + q * 70)); b.querySelectorAll("[data-ln]").forEach(p => draw(p, 350)); };
-  function diff(old) { mn.querySelectorAll(".nwsc").forEach(b => { const o = old[b.dataset.nid]; if (!o) return;
-      if (o.i !== b.dataset.ni) { intro.add(b.dataset.nid); b.style.opacity = ""; an(b, [{ transform: "translateX(40px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 380 }); const z = b.closest(".task") && b.closest(".task").querySelector(".ptz"); an(z, [{ transform: "translateX(40px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 380 }); return play(b); }
-      let nl = false; b.querySelectorAll("[data-ln]").forEach(p => { if (!o.l.has(p.dataset.ln)) { nl = true; draw(p); } });
-      b.querySelectorAll("[data-k]").forEach(g => { const w = o.k.get(g.dataset.k); if (!w) return pop(g); const dx = w[0] - +g.dataset.x, dy = w[1] - +g.dataset.y; if (Math.abs(dx) + Math.abs(dy) > 1) an(g, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: "translate(0,0)" }], { duration: 480 }); });
-      b.querySelectorAll("[data-ring]").forEach(r => { if (!o.r.has(r.dataset.ring)) ring(r, nl ? 620 : 0); }); }); }
-  function stamp(id) { const D = PTD[id], st = ptS(id), n = st.sub.filter(Boolean).length, w = subs[id]; subs[id] = n; const bar = mn.querySelector(`[data-nwp="${id}"] i`), N = D.zak.length;
-    if (w === undefined || w === n) return; if (bar) an(bar, [{ width: 100 * w / N + "%" }, { width: 100 * n / N + "%" }], { duration: 650 }); if (n < w) return;
-    const tab = mn.querySelector(`[data-ptz="${id}|${st.z}"]`); an(tab, [{ transform: "scale(.85)" }, { transform: "scale(1.12)", offset: .55 }, { transform: "none" }], { duration: 500 }); const blk = tab && (tab.closest(".ublock") || tab.closest(".task")); if (!blk || RM) return;
-    const d = document.createElement("div"); d.className = "wstamp"; d.innerHTML = `ODOVZDANÉ<small>${(D.lab || "Zákazka").toLowerCase()} ${st.z + 1}</small>`; blk.appendChild(d); blk.classList.add("stamped"); setTimeout(() => { d.remove(); blk.classList.remove("stamped"); }, 2400); }
-  const PR0 = ptRefresh; ptRefresh = function (id) { const old = boxes(), l = last; last = null; PR0(id); if (id && PTD[id] && PTD[id].type !== "mark") stamp(id); diff(old);
-    if (l) { const el = [...mn.querySelectorAll(`[${l[0]}]`)].find(x => x.getAttribute(l[0]) === l[1]); if (el && el.tagName === "BUTTON" && l[0] !== "data-pts") an(el, [{ transform: "scale(.9)" }, { transform: "scale(1.08)", offset: .55 }, { transform: "none" }], { duration: 380 });
-      if (l[0] === "data-ptp" && el) { const t = el.closest(".ptbuild").querySelectorAll(".ptout span"); pop(t[t.length - 1]); }
-      if (l[0] === "data-ptn" && el) { const v = el.closest(".ptf").querySelector(".ptv"); if (v) { v.style.display = "inline-block"; pop(v); } } } };
-  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("#main button,#main [data-nw]"), a = b && [...b.attributes].find(x => /^data-(pt|nw)/.test(x.name)); last = a ? [a.name, a.value] : null; }, true);
-  /* prvé zobrazenie: scéna sa poskladá, keď k nej žiak príde */
-  const io = !RM && "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(x => { if (!x.isIntersecting) return; io.unobserve(x.target); if (intro.has(x.target.dataset.nid)) return; intro.add(x.target.dataset.nid); x.target.style.opacity = ""; play(x.target); }), { threshold: .3 }) : null;
-  const scan = () => { if (S.cur !== curStop) { curStop = S.cur; intro.clear(); } Object.keys(PTD).forEach(id => { if (subs[id] === undefined && PTD[id].type !== "mark") subs[id] = ptS(id).sub.filter(Boolean).length; }); if (io) mn.querySelectorAll(".nwsc").forEach(b => { if (intro.has(b.dataset.nid)) return; b.style.opacity = "0"; io.observe(b); }); };
-  new MutationObserver(scan).observe(mn, { childList: true });
-  /* posuvník: zariadenie sa hýbe hneď počas ťahania */
-  document.addEventListener("input", e => { const d = e.target.dataset || {}; if (!d.ptr || d.ptr.indexOf("p_dosah|") || S.testLocked) return; const b = mn.querySelector('.nwsc[data-nid="p_dosah"]'); if (b) { intro.add("p_dosah"); b.outerHTML = NW.dosah(+d.ptr.split("|")[1]); } });
-  /* ťahanie kábla myšou do zásuvky */
-  let dg = null; const stop = () => { if (dg && dg.g) { dg.g.remove(); dg.p.remove(); } document.body.classList.remove("nwdrag"); dg = null; };
-  document.addEventListener("pointerdown", e => { const b = e.target.closest && e.target.closest(".nwk button"); if (!b || b.disabled || S.testLocked || e.pointerType === "touch" || e.button) return; e.preventDefault(); dg = { b, x: e.clientX, y: e.clientY }; });
-  document.addEventListener("pointermove", e => { if (!dg) return; if (!dg.g) { if (Math.hypot(e.clientX - dg.x, e.clientY - dg.y) < 6) return; const sv = mn.querySelector('.nwsc[data-nid="p_zapoj"] svg'); if (!sv) return stop();
-      dg.g = document.createElement("div"); dg.g.className = "nwghost"; dg.g.innerHTML = dg.b.innerHTML; document.body.appendChild(dg.g); dg.sv = sv; dg.p = document.createElementNS("http://www.w3.org/2000/svg", "path"); Object.entries({ fill: "none", stroke: "rgb(47,91,234)", "stroke-width": 6, "stroke-linecap": "round", "stroke-dasharray": "10 8", "pointer-events": "none" }).forEach(([k, v]) => dg.p.setAttribute(k, v)); sv.appendChild(dg.p); document.body.classList.add("nwdrag"); }
-    dg.g.style.left = e.clientX + 12 + "px"; dg.g.style.top = e.clientY + 10 + "px"; const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(dg.sv.getScreenCTM().inverse()), y = 31 + 66 * dg.b.dataset.nw.split("|")[1]; dg.p.setAttribute("d", `M160 ${y} C260 ${y} ${q.x - 80} ${q.y} ${q.x} ${q.y}`); });
-  document.addEventListener("pointerup", e => { if (!dg) return; const was = dg; stop(); if (!was.g) return; const t = document.elementFromPoint(e.clientX, e.clientY), h = t && t.closest('.hz[data-nw^="p_zapoj|"]'); if (h) { last = null; nwSet(h, was.b.dataset.nw.split("|")[3]); const kill = x => { x.stopImmediatePropagation(); x.preventDefault(); }; window.addEventListener("click", kill, { capture: true, once: true }); setTimeout(() => window.removeEventListener("click", kill, true), 50); } });
-  document.addEventListener("pointercancel", stop);
-}
+DURINA.install({ min: 30 });
 const MAX = Object.values(TASKS).reduce((a, T) => a + maxOf(T), 0);
 function fresh() { return Object.assign({ v: 1, name: "", cls: CLASS_DEFAULT, guess: null, cur: 0, started: null, finished: null, testLocked: false, tconfirm: false, econfirm: false, revealed: false, t: {}, d: {}, ord: {} }, typeof EXTRA_STATE === "function" ? EXTRA_STATE() : {}); }
-/* hodiny uložené pred zmenou úloh: body za zrušené úlohy sa nepočítajú a odoslaný výsledok sa neposiela znova */
-function oldFix(o) { const gone = Object.keys(o.t || {}).filter(k => !TASKS[k]); if (!gone.length) return o; gone.forEach(k => delete o.t[k]);
-  if (o.sentKey) o.sentKey = [o.name.trim(), o.cls.trim(), Object.values(o.t).reduce((a, x) => a + x.score, 0), o.finished].join("|"); return o; }
-function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 1) return oldFix(Object.assign(fresh(), o)); } } catch (e) {} return null; }
+function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 1) return Object.assign(fresh(), o); } } catch (e) {} return null; }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} if (typeof clQueue === "function") clQueue(); }
 /* ===== POKRAČOVANIE: rozpracovaná hodina sa ukladá aj do Google tabuľky učiteľa –
    žiak pokračuje na inom počítači alebo doma (rovnaké meno, trieda a PIN) ===== */
@@ -1113,7 +981,7 @@ function clInfo() {
   const st = S.t.test ? (S.sentKey ? "hotové – výsledok odoslaný" : "hotové") : S.testLocked ? "píše záverečný test" : "rozpracované";
   return { stav: st, zast: (STEPS[S.cur] || {}).title || "", body: total() + "/" + MAX };
 }
-function clData() { const o = Object.assign({}, S); delete o.sending; o.pseed = PTSEED; o.rn = (typeof RN !== "undefined" && typeof RN !== "function") ? RN : undefined; return JSON.stringify(o); }
+function clData() { const o = Object.assign({}, S); delete o.sending; o.rn = (typeof RN !== "undefined" && typeof RN !== "function") ? RN : undefined; return JSON.stringify(o); }
 function clRaw() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 function clTime(ms) { const d = ms ? new Date(ms) : null; return d ? d.toLocaleDateString("sk-SK", { day: "numeric", month: "numeric" }).replace(/\s/g, "\u00a0") + "\u00a0o\u00a0" + d.toLocaleTimeString("sk-SK", { hour: "2-digit", minute: "2-digit" }) : ""; }
 
@@ -1160,9 +1028,9 @@ function clBeacon() {
 function clApply(r, msg) {
   let o = null; try { o = JSON.parse(r.data); } catch (e) {}
   if (!o) return false;
-  const rn = o.rn, ps = o.pseed; delete o.rn; delete o.pseed;
+  const rn = o.rn; delete o.rn;
   Object.assign(o, { sending: false, cloudOk: true, crev: r.rev, pin: CL.pin || S.pin });
-  try { localStorage.setItem(KEY, JSON.stringify(o)); if (rn) localStorage.setItem(KEY + "-rn", JSON.stringify(rn)); if (ps) localStorage.setItem("pt_seed:" + location.pathname, String(ps)); sessionStorage.setItem(KEY + ":ok", "1"); } catch (e) {}
+  try { localStorage.setItem(KEY, JSON.stringify(o)); if (rn) localStorage.setItem(KEY + "-rn", JSON.stringify(rn)); sessionStorage.setItem(KEY + ":ok", "1"); } catch (e) {}
   clBox(`<b>${msg}</b>`); CL.blocked = true;
   setTimeout(() => location.reload(), 900); return true;
 }
@@ -1272,20 +1140,9 @@ function nextBar() { return memoHTML() + nextBar0(); }
 function nextBar0() { if (S.cur >= STEPS.length - 1) return ""; const n = STEPS[S.cur + 1]; if (n.id === "vysledok" || (n.id === "test" && S.testLocked)) return ""; return `<div class="next"><button class="primary" data-go="${S.cur + 1}">Ďalšia zastávka: ${n.title} ▶</button></div>`; }
 function parseNum(v) { const m = String(v).replace(/\s/g, "").replace(",", ".").match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; }
 
-/* ===== orientačné odpočítavanie 30 minút (iba informácia: nič nezamyká, neukladá ani neboduje) ===== */
-const TMR_MIN = 30; let TMR = null; try { TMR = JSON.parse(sessionStorage.getItem(KEY + ":tmr")); } catch (e) {}
-const tmrWho = () => S.name.trim() + "|" + S.cls;
-function tmrSet(v) { TMR = v; try { if (v) sessionStorage.setItem(KEY + ":tmr", JSON.stringify(v)); else sessionStorage.removeItem(KEY + ":tmr"); } catch (e) {} }
-function tmrLeft() { return TMR && TMR.w === tmrWho() ? Math.max(0, TMR_MIN * 60 - Math.floor((Date.now() - TMR.t) / 1000)) : TMR_MIN * 60; }
-const tmrTxt = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-const tmrCls = s => "tmr" + (s <= 0 ? " end" : s <= 300 ? " low" : "");
-const tmrNote = s => s <= 0 ? "pokojne dokonči" : "orientačný čas";
-function tmrHTML() { if (SHOWPTS()) return ""; const s = tmrLeft(); return `<div class="${tmrCls(s)}" id="tmr" role="timer" aria-live="off" title="Čas je iba orientačný, po jeho skončení môžeš pokračovať."><b>⏳ ${tmrTxt(s)}</b><span>${tmrNote(s)}</span></div>`; }
-setInterval(() => { const el = document.getElementById("tmr"); if (!el) return; const s = tmrLeft(); el.className = tmrCls(s); el.firstChild.textContent = "⏳ " + tmrTxt(s); el.lastChild.textContent = tmrNote(s); }, 1000);
-
 function renderTop() {
   const testI = STEPS.findIndex(x => x.id === "test");
-  document.getElementById("top").innerHTML = `<nav class="line" aria-label="Zastávky hodiny">${STEPS.map((s, i) => { const lockedBack = S.testLocked && !S.t.test && i < testI; return `<button class="stn ${i === S.cur ? "cur" : ""} ${stepDone(i) ? "done" : ""} ${i <= S.cur || stepDone(i) ? "reached" : ""}" data-go="${i}" ${(!S.started && i > 0) || lockedBack ? "disabled" : ""} ${lockedBack ? 'title="Po spustení záverečného testu sú zastávky uzamknuté."' : ""} ${i === S.cur ? 'aria-current="step"' : ""}><span class="c">${stepDone(i) ? "✓" : ""}</span><span class="l">${s.title}</span><span class="m">${s.min ? s.min + " min" : "cieľ"}</span></button>`; }).join("")}${tmrHTML()}</nav>${typeof SHOWPTS !== "function" || SHOWPTS() ? `<div class="pts" aria-live="polite">⭐ <b>${total()}</b> z ${MAX}</div>` : ""}`;
+  document.getElementById("top").innerHTML = `<nav class="line" aria-label="Zastávky hodiny">${STEPS.map((s, i) => { const lockedBack = S.testLocked && !S.t.test && i < testI; return `<button class="stn ${i === S.cur ? "cur" : ""} ${stepDone(i) ? "done" : ""} ${i <= S.cur || stepDone(i) ? "reached" : ""}" data-go="${i}" ${(!S.started && i > 0) || lockedBack ? "disabled" : ""} ${lockedBack ? 'title="Po spustení záverečného testu sú zastávky uzamknuté."' : ""} ${i === S.cur ? 'aria-current="step"' : ""}><span class="c">${stepDone(i) ? "✓" : ""}</span><span class="l">${s.title}</span><span class="m">${s.min ? s.min + " min" : "cieľ"}</span></button>`; }).join("")}</nav>${typeof SHOWPTS !== "function" || SHOWPTS() ? `<div class="pts" aria-live="polite">⭐ <b>${total()}</b> z ${MAX}</div>` : ""}`;
 }
 
 /* ---------- úlohy v zastávkach ---------- */
@@ -1507,7 +1364,6 @@ function go(i) {
   const testI = STEPS.findIndex(x => x.id === "test");
   if (S.testLocked && !S.t.test && i < testI) return;
   if (STEPS[i].id === "vysledok" && !S.t.test) { if (S.testLocked) { S.cur = STEPS.findIndex(x => x.id === "test"); S.econfirm = true; save(); render(true); const c = document.querySelector("[data-teyes]"); if (c) c.scrollIntoView({ block: "center" }); return; } if (S.started) { S.cur = i; S.econfirm = false; save(); render(true); } return; }
-  if (i > 0 && !(TMR && TMR.w === tmrWho())) tmrSet({ w: tmrWho(), t: Date.now() });
   S.cur = i; SEL = null; TSEL = null; S.tconfirm = false; S.econfirm = false; save(); render(true);
 }
 function placeSel(t, b) { if (!SEL || SEL.t !== t || S.t[t] || RO()) return; const d = S.d[t] = S.d[t] || {}; if (b) d[SEL.i] = b; else delete d[SEL.i]; SEL = null; save(); render(false); }
@@ -1530,7 +1386,7 @@ document.addEventListener("click", e => {
   if (ds.go !== undefined) return go(+ds.go);
   if (ds.rreset !== undefined) { S.rconfirm = true; save(); return render(false); }
   if (ds.rno !== undefined) { S.rconfirm = false; save(); return render(false); }
-  if (ds.ryes !== undefined) { tmrSet(null); const keep = { cls: S.cls, name: CL.on ? S.name : "", cloudOk: S.cloudOk, cidName: S.cidName, cidCls: S.cidCls, pin: S.pin, crev: S.crev }; try { localStorage.removeItem(KEY); } catch (e) {} S = Object.assign(fresh(), keep); SEL = null; if (typeof TSEL !== "undefined") TSEL = null; save(); window.scrollTo(0, 0); return render(true); }
+  if (ds.ryes !== undefined) { const keep = { cls: S.cls, name: CL.on ? S.name : "", cloudOk: S.cloudOk, cidName: S.cidName, cidCls: S.cidCls, pin: S.pin, crev: S.crev }; try { localStorage.removeItem(KEY); } catch (e) {} S = Object.assign(fresh(), keep); SEL = null; if (typeof TSEL !== "undefined") TSEL = null; save(); window.scrollTo(0, 0); return render(true); }
   if (ds.reset !== undefined) {
     if (S.testLocked) return;
     if (!resetArmed) { el.classList.add("arm"); el.textContent = "Naozaj? Klikni znova"; resetArmed = setTimeout(() => { resetArmed = null; el.classList.remove("arm"); el.textContent = "↺ Začať odznova"; }, 3000); return; }
