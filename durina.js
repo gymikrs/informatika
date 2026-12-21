@@ -1,0 +1,149 @@
+/* ===== DURINA – spoločný súbor praktických úloh (gymrs.eu/durina.js), v1.0 =====
+   Stavebnica úloh, ich animácie, orientačné odpočítavanie a opravy PIN-u a posuvníkov.
+   Hodina ho načíta riadkom <script src="durina.js"></script> PRED svojím skriptom, úlohy definuje cez ptDef a DURINA.…
+   a tesne pred výpočtom bodov (const MAX) zavolá DURINA.install({ min: 30 }).
+   Stavebnica: plug (zapoj kábel do zásuvky), fault (nájdi chybu a oprav), list (vyber zo zoznamu sietí),
+   screens (klikaj v zariadení), call (poraď zákazníkovi). */
+const DURINA = (() => {
+  const INK = "#16213A", BL = "#2F5BEA", MET = "#C9CDD6", MS = "#7D8596";
+  const TX = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.fs || 13}" ${o.a ? `text-anchor="${o.a}"` : ""} fill="${o.c || INK}" font-weight="${o.b ? 700 : 400}"${o.mono ? ` font-family="Consolas,monospace"` : ""}>${s}</text>`;
+  const EM = (x, y, e, fs) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${fs || 26}">${e}</text>`;
+  const RC = (x, y, w, h, f, s, r, sw) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r == null ? 8 : r}" fill="${f}"${s ? ` stroke="${s}" stroke-width="${sw || 2}"` : ""}/>`;
+  const wire = (d, c, w) => `<path d="${d}" fill="none" stroke="${c || "#3A3355"}" stroke-width="${w || 5}" stroke-linecap="round"/>`;
+  const dots = (p, c) => `<circle r="4" fill="${c || "#F0B429"}"><animateMotion dur="2s" repeatCount="indefinite" path="${p}"/></circle>`;
+  const bob = (inner, d) => `<g>${inner}<animateTransform attributeName="transform" type="translate" values="0 0;0 ${-(d || 4)};0 0" dur="1.6s" repeatCount="indefinite"/></g>`;
+  const blink = t => t.replace(/<\/text>$/, `<animate attributeName="opacity" values="1;1;.15;1" dur="1.5s" repeatCount="indefinite"/></text>`);
+  const wave = (x, y, c, r1) => [0, 1, 2].map(q => `<circle cx="${x}" cy="${y}" r="20" fill="none" stroke="${c || BL}" stroke-width="2.5" opacity="0"><animate attributeName="r" values="20;${r1 || 60}" dur="2.4s" begin="${q * .8}s" repeatCount="indefinite"/><animate attributeName="opacity" values=".7;0" dur="2.4s" begin="${q * .8}s" repeatCount="indefinite"/></circle>`).join("");
+  const G = (k, x, y, inner) => `<g data-k="${k}" data-x="${Math.round(x)}" data-y="${Math.round(y)}">${inner}</g>`;   /* nová skupina vyskočí, presunutá sa posunie */
+  const sbars = (x, y, n, c) => [0, 1, 2, 3].map(i => RC(x + i * 9, y - 7 - i * 5, 7, 7 + i * 5, i < n ? (c || BL) : "#D6DCE6", null, 1)).join("");
+  /* farby ako rgb(): anim.js inak berie obrázky ako grafy */
+  const rgb = s => s.replace(/(fill|stroke)="#([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})([0-9A-Fa-f]{2})"/g, (_, a, x, y, z) => `${a}="rgb(${parseInt(x, 16)},${parseInt(y, 16)},${parseInt(z, 16)})"`);
+  const svg = (w, h, body, label) => `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${label}" font-family="Rubik,Segoe UI,Arial,sans-serif">${RC(0, 0, w, h, "#F5F7FA", null, 12)}${body}</svg>`;
+  const wrap = (inner, id, i, cl) => `<div class="nwsc ${cl || ""}" data-nid="${id}" data-ni="${i}">${rgb(inner)}</div>`;
+  const spot = (id, i, k, val, [x, y, w, h], on, lab) => `<rect class="hz ${on ? "hsel" : ""}" data-nw="${id}|${i}|${k}|${val}" x="${x}" y="${y}" width="${w}" height="${h}" rx="9" tabindex="0" role="button" aria-label="${lab}" aria-pressed="${!!on}"/>`;
+  const ring = (k, x, y, c) => `<circle data-ring="${k}" cx="${x}" cy="${y}" r="26" fill="none" stroke="${c || "#F0B429"}" stroke-width="5" opacity="0"/>`;
+  /* tvary konektorov a zásuviek */
+  const shape = (k, x, y, port) => { const f = port ? "#0E1526" : MET, s = port ? "#AEB7C8" : MS, a = `fill="${f}" stroke="${s}" stroke-width="2"`;
+    return ({ hdmi: `<path d="M${x - 24} ${y - 9} h48 v9 l-7 9 h-34 l-7 -9z" ${a}/><rect x="${x - 15}" y="${y - 4}" width="30" height="4" fill="${s}"/>`,
+      rj: `<path d="M${x - 17} ${y - 15} h34 v22 h-8 v8 h-18 v-8 h-8z" ${a}/>${[0, 1, 2, 3, 4, 5].map(i => `<line x1="${x - 11 + i * 4.4}" y1="${y - 13}" x2="${x - 11 + i * 4.4}" y2="${y - 6}" stroke="#C9A227" stroke-width="2"/>`).join("")}`,
+      jack: port ? `<circle cx="${x}" cy="${y}" r="13" fill="#3CA36B" stroke="${s}" stroke-width="2"/><circle cx="${x}" cy="${y}" r="5" fill="#0E1526"/>` : `<rect x="${x - 22}" y="${y - 8}" width="18" height="16" rx="3" fill="#3A3355"/><path d="M${x - 4} ${y - 4} h22 l5 4 l-5 4 h-22z" ${a}/>`,
+      usba: `<rect x="${x - 21}" y="${y - 9}" width="42" height="18" rx="2" ${a}/><rect x="${x - 15}" y="${y - 5}" width="30" height="6" fill="${port ? "#4C7DF0" : "#fff"}"/>`,
+      usbc: `<rect x="${x - 15}" y="${y - 7}" width="30" height="14" rx="7" ${a}/><rect x="${x - 8}" y="${y - 2}" width="16" height="4" rx="2" fill="${port ? s : "#fff"}"/>`,
+      pwr: `<path d="M${x - 20} ${y - 15} h40 v20 l-9 10 h-22 l-9 -10z" ${a}/>${[[-9, -2], [0, -8], [9, -2]].map(([dx, dy]) => `<rect x="${x + dx - 2}" y="${y + dy}" width="4" height="9" fill="${port ? s : INK}"/>`).join("")}`,
+      dc: port ? `<circle cx="${x}" cy="${y}" r="12" ${a}/><circle cx="${x}" cy="${y}" r="3.5" fill="${s}"/>` : `<rect x="${x - 22}" y="${y - 7}" width="24" height="14" rx="4" fill="#3A3355"/><rect x="${x + 2}" y="${y - 4}" width="18" height="8" rx="2" ${a}/>`,
+      wifi: `<circle cx="${x}" cy="${y + 9}" r="3.5" fill="${port ? "#8EC5F2" : BL}"/>${[8, 15].map(r => `<path d="M${x - r} ${y + 9 - r * .8} Q${x} ${y + 3 - r * 1.35} ${x + r} ${y + 9 - r * .8}" fill="none" stroke="${port ? "#8EC5F2" : BL}" stroke-width="3" stroke-linecap="round"/>`).join("")}` })[k]; };
+  const V = (id, i) => ptS(id).v[i], LK = (id, i) => ptZL(id, i);
+
+  /* --- ZAPOJ: c = { dev: [[emoji, názov]…], ports: { k: { x, y, s, l } }, cables: { k: [názov, tvar, farba] }, box: "nápis na zariadení" }; zákazka i patrí zariadeniu i --- */
+  function plug(id, c, zaks) { const PK = Object.keys(c.ports), step = 312 / c.dev.length, DY = j => 8 + step * j, W = c.w || [400, 308];
+    const scene = i => () => { const st = ptS(id), v = st.v[i], L = LK(id, i), ks = Object.keys(c.cables);
+      const body = `${RC(W[0], 24, W[1], 270, "#34425F", INK, 12, 3)}${TX(W[0] + W[1] / 2, 318, c.box, { a: "middle", fs: 14, b: 1 })}
+        ${PK.map(k => { const p = c.ports[k]; return RC(p.x - 40, p.y - 40, 80, 92, p.f || "#46557A", null, 9) + shape(p.s, p.x, p.y, 1) + TX(p.x, p.y + 43, p.l, { a: "middle", fs: 11.5, b: 1, c: "#fff" }); }).join("")}
+        ${c.dev.map(([e, n], j) => { const y = DY(j); return G("d" + j, 0, 0, RC(10, y, 156, 46, j === i ? "#D5DFFB" : "#fff", j === i ? BL : "#C9D1DF", 9, j === i ? 3 : 1.5) + (j === i && !L ? bob(EM(34, y + 31, e, 22), 5) : EM(34, y + 31, e, 22)) + TX(56, y + 29, n, { fs: 13, b: j === i })); }).join("")}
+        ${st.v.map((w, j) => { const y = DY(j) + 23, cb = c.cables[w.c]; if (!cb) return ""; const p = c.ports[w.p], air = cb[1] === "wifi", g = p ? (p.y < 150 ? 146 : 268) + j * 3.6 : 0;
+          const d = !p ? `M166 ${y} C200 ${y} 210 ${y + 4} 250 ${y + 4}` : `M166 ${y} C${W[0] - 110} ${y} ${W[0] - 110} ${g} ${W[0] - 6} ${g} H${p.x - 8} Q${p.x} ${g} ${p.x} ${g - 8} V${p.y + 14}`;
+          return `<path data-ln="${j}:${w.c}:${w.p}" d="${d}" fill="none" stroke="${cb[2]}" stroke-width="${j === i ? 7 : 4}" ${air ? 'stroke-dasharray="2 13"' : ""} stroke-linecap="round" opacity="${j === i ? 1 : .6}"/>${p ? dots(d) : G("plug" + j + w.c, 0, 0, bob(shape(cb[1], 276, y + 4), 3))}`; }).join("")}
+        ${PK.map(k => spot(id, i, "p", k, [c.ports[k].x - 40, c.ports[k].y - 40, 80, 92], v.p === k, c.ports[k].l)).join("")}${c.ports[v.p] ? ring(v.p, c.ports[v.p].x, c.ports[v.p].y) : ""}`;
+      return `<p class="nwl">1. ${c.pick || "Vyber kábel"}</p><div class="nwk">${PTO(id + ":kab", ks).map(j => { const k = ks[j]; return `<button class="${v.c === k ? "on" : ""}" data-nw="${id}|${i}|c|${k}" ${L ? "disabled" : ""}><svg viewBox="0 0 60 36" aria-hidden="true">${rgb(shape(c.cables[k][1], 30, 18))}</svg>${c.cables[k][0]}</button>`; }).join("")}</div>
+        <p class="nwl">2. ${c.drop || "Klikni na zásuvku (alebo do nej kábel potiahni myšou)"}</p>${wrap(svg(720, 330, body, c.box), id, i, "nwplug" + (v.c !== -1 && v.p === -1 && !L ? " nwarm" : ""))}`; };
+    plug.y = plug.y || {}; plug.y[id] = j => DY(j) + 23;
+    return zaks.map((z, i) => Object.assign({ f: [{ k: "c", l: "Kábel", t: "pick" }, { k: "p", l: "Zásuvka", t: "pick" }], a: {}, scene: scene(i), ok: v => v.c === z.c && [].concat(z.p).includes(v.p),
+      sol: `<b>${c.cables[z.c][0]}</b> → <b>${z.pl || c.ports[[].concat(z.p)[0]].l}</b>`, you: v => `${c.cables[v.c] ? c.cables[v.c][0] : "nič"} → ${c.ports[v.p] ? c.ports[v.p].l : "nič"}` }, { ic: z.ic, t: z.t })); }
+
+  /* --- NÁJDI CHYBU: { ic, t, h?, draw, spots: { k: [x, y, w, h, názov] }, m: správne miesto, o: [správna oprava, …] } --- */
+  function fault(id, zaks) { return zaks.map((z, i) => ({ ic: z.ic, t: z.t, f: [{ k: "m", l: "Miesto", t: "pick" }, { k: "r", l: "2. Vyber opravu", t: "opt", o: z.o }], a: { m: z.m, r: z.o[0] },
+    sol: `chyba: <b>${z.spots[z.m][4]}</b>, oprava: <b>${z.o[0]}</b>`, you: v => `${v.m === -1 ? "nič" : z.spots[v.m][4]}, ${v.r >= 0 ? z.o[v.r] : "nič"}`,
+    scene: () => { const v = V(id, i), s = z.spots[v.m]; return `<p class="nwl">1. Klikni na miesto, kde je chyba</p>${wrap(svg(720, z.h || 285, G("sc" + i, 0, 0, z.draw()) + Object.entries(z.spots).map(([k, q]) => spot(id, i, "m", k, q, v.m === k, q[4])).join("") + (s ? G("w" + v.m, 0, 0, `<g pointer-events="none"><circle cx="${s[0] + s[2] - 4}" cy="${s[1] + 6}" r="17" fill="#FFFFFF" stroke="${BL}" stroke-width="2.5"/>${EM(s[0] + s[2] - 4, s[1] + 13, "🔧", 19)}</g>`) + ring(v.m, s[0] + s[2] / 2, s[1] + s[3] / 2, BL) : ""), "Obrázok s chybou"), id, i)}`; } })); }
+
+  const bars = n => `<span class="nwbars" aria-label="signál ${n} zo 4">${[0, 1, 2, 3].map(i => `<i class="${i < n ? "f" : ""}" style="height:${5 + i * 3.5}px"></i>`).join("")}</span>`;
+  const device = (kind, title, body, key) => `<div class="nwph ${kind || ""}"><div class="nwin"><div class="nwbar"><span>10:15</span><span>🔋 78 %</span></div><div data-scr="${key}"><div class="nwtit">${title}</div><div class="nwbody">${body}</div></div></div></div>`;
+  /* --- VYBER SIEŤ: { ic, t, note?, nets: [[názov, zámok?, signál]…], a: index správnej, why } --- */
+  function list(id, zaks) { return zaks.map((z, i) => ({ ic: z.ic, t: z.t, f: [{ k: "n", l: "Sieť", t: "pick" }], a: {}, ok: v => +v.n === z.a && v.n !== -1, sol: `<b>${z.nets[z.a][0]}</b>${z.nets[z.a][1] ? " 🔒" : ""} – ${z.why}`, you: v => v.n === -1 ? "nič" : z.nets[+v.n][0] + (z.nets[+v.n][1] ? " 🔒" : " (otvorená)"),
+    scene: () => { const v = V(id, i), rv = REVEAL(); return wrap(`<div class="nwdev">${z.note ? `<div class="nwnote">${z.note}</div>` : ""}${device("", "📶 Wi-Fi siete v dosahu", PTO(`${id}:n${i}`, z.nets).map(j => { const [n, l, s] = z.nets[j]; return `<button class="nwrow ${v.n === String(j) ? "on" : ""} ${rv && j === z.a ? "best" : ""}" data-nw="${id}|${i}|n|${j}" ${LK(id, i) ? "disabled" : ""}>${bars(s)}<b class="asc">${n}</b><small>${l ? "🔒 s heslom" : "otvorená"}</small></button>`; }).join(""), "s" + i)}</div>`, id, i); } })); }
+
+  /* --- KLIKAJ V ZARIADENÍ: { ic, t, note?, kind: ""|"tab"|"win", scr: { home: { t, app?, it: [[ikona, text, ďalšia obrazovka, značka?]…] } … }, a: [značky v poradí], sol }
+         obrazovka "end" = koniec; stav je zoznam kliknutí, preto sa dá vrátiť o krok späť --- */
+  function screens(id, zaks) { const walk = (z, s) => { let at = "home"; const tk = [], lb = []; (s === -1 || !s ? "" : s).split(".").filter(x => x !== "").forEach(x => { const it = z.scr[at] && z.scr[at].it[+x]; if (!it) return; at = it[2]; lb.push(it[1]); if (it[3]) tk.push(it[3]); }); return { at, tk, lb }; };
+    return zaks.map((z, i) => ({ ic: z.ic, t: z.t, f: [{ k: "s", l: "Postup", t: "pick" }], a: {}, ready: v => walk(z, v.s).at === "end", ok: v => { const w = walk(z, v.s); return w.at === "end" && w.tk.join() === z.a.join(); }, sol: z.sol, you: v => walk(z, v.s).lb.join(" › ") || "nič",
+      scene: () => { const v = V(id, i), s = v.s === -1 ? "" : v.s, w = walk(z, s), sc = z.scr[w.at], L = LK(id, i), dis = L ? "disabled" : "", nx = x => `data-nw="${id}|${i}|s|${s === "" ? "" : s + "."}${x}"`;
+        const body = w.at === "end" ? `<div style="text-align:center;padding:34px 8px"><div style="font-size:44px">🏁</div><p style="margin:8px 0 0"><b>Nastavenie je dokončené.</b><br>Ak si si istý, odovzdaj zákazku.</p></div>`
+          : sc.app ? `<div class="nwapps">${sc.it.map((q, j) => `<button class="nwapp" ${nx(j)} ${dis}><i>${q[0]}</i>${q[1]}</button>`).join("")}</div>`
+          : (sc.p ? `<p style="margin:2px 0 6px;font-size:14px">${sc.p}</p>` : "") + sc.it.map((q, j) => `<button class="nwrow" ${nx(j)} ${dis}><span>${q[0]}</span><b class="asc">${q[1]}</b>${q[4] ? `<small>${q[4]}</small>` : ""}</button>`).join("");
+        return wrap(`<div class="nwdev">${z.note ? `<div class="nwnote">${z.note}</div>` : ""}<div>${device(z.kind, w.at === "end" ? "✔ Hotovo" : sc.t, body, "k" + s)}<div class="nwctl"><button class="ghost" data-nw="${id}|${i}|s|${s.split(".").slice(0, -1).join(".") || "@"}" ${L || s === "" ? "disabled" : ""}>← Späť</button><button class="ghost" data-nw="${id}|${i}|s|@" ${L || s === "" ? "disabled" : ""}>↺ Od začiatku</button></div></div></div>`, id, i); } })); }
+
+  /* --- PORAĎ ZÁKAZNÍKOVI: lv = [[emoji, úroveň]…], adv = [rada…]; zákazka { ic, t, l: index úrovne, r: index rady } --- */
+  const wr = (s, n) => { const L = []; let l = ""; s.split(" ").forEach(w => { if ((l + " " + w).trim().length > n) { L.push(l); l = w; } else l = (l + " " + w).trim(); }); L.push(l); return L; };
+  function call(id, lv, adv, zaks) { return zaks.map((z, i) => ({ ic: z.ic, t: z.t, f: [{ k: "l", l: "1. Kde je problém?", t: "opt", o: lv.map(x => x[1]) }, { k: "r", l: "2. Čo mu poradíš?", t: "opt", o: adv }], a: { l: z.l, r: z.r },
+    scene: () => { const v = V(id, i), T = v.r >= 0 ? wr(adv[v.r], 30) : null, cw = 700 / lv.length;
+      return wrap(svg(720, 262, `${G("cu" + i, 0, 0, `<circle cx="70" cy="70" r="46" fill="#FFF3CF" stroke="#E0A526" stroke-width="3"/>${bob(EM(70, 88, z.ic, 50), 3)}`)}${EM(152, 82, "📞", 30)}${EM(576, 82, "📞", 30)}<path d="M176 72 H552" stroke="#9AA7C4" stroke-width="3" stroke-dasharray="4 9" stroke-linecap="round"/>${T ? "" : dots("M176 72 H552")}
+        <circle cx="650" cy="70" r="46" fill="#D5DFFB" stroke="${BL}" stroke-width="3"/>${EM(650, 88, "🧑‍🔧", 50)}
+        ${T ? G("ad" + v.r, 0, 0, RC(214, 72 - 14 - T.length * 10, 300, 24 + T.length * 20, "#fff", BL, 14) + T.map((t, q) => TX(364, 72 - T.length * 10 + 13 + q * 20, t, { a: "middle", fs: 14.5, b: 1 })).join("")) : ""}
+        ${lv.map(([e, n], j) => { const x = 10 + j * cw, on = v.l === j; return (j ? `<path d="M${x - 5} 196 h10" stroke="#9AA7C4" stroke-width="3"/>` : "") + G("lv" + j + (on ? "on" : ""), 0, 0, RC(x + 5, 146, cw - 10, 98, on ? "#D5DFFB" : "#fff", on ? BL : "#C9D1DF", 12, on ? 4 : 1.5) + EM(x + cw / 2, 192, e, 32) + TX(x + cw / 2, 226, n, { a: "middle", fs: 13, b: on })); }).join("")}`, "Telefonát so zákazníkom"), id, i); } })); }
+
+  /* ================= správanie ================= */
+  function install(o) { o = o || {}; const MIN = o.min || 30;
+    const RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches, SEEDK = "pt_seed:" + location.pathname, mn = document.getElementById("main");
+    const cfg = (id, i) => PTD[id] && PTD[id].zak ? PTD[id].zak[i] : null;
+    /* jadro úloh: scéna nad poľami, vlastné „odovzdateľné“, popis odpovede, pruh postupu */
+    { const f = ptFilled; ptFilled = function (id, i) { const z = cfg(id, i), D = PTD[id]; if (!z || D.type !== "cfg") return f(id, i); const v = ptS(id).v[i]; if (z.ready) return z.ready(v); return f(id, i) && z.f.every(q => q.t !== "pick" || v[q.k] !== -1); }; }
+    { const f = ptYou; ptYou = function (id, i) { const z = cfg(id, i); return z && z.you && ptS(id).sub[i] ? z.you(ptS(id).v[i]) : f(id, i); }; }
+    { const f = ptSol; ptSol = function (id, i) { return f(id, i).replace(/(^| · )\d\. /g, "$1").replace(/\?: /g, ": "); }; }
+    { const f = ptHTML; ptHTML = function (id) { const h = f(id), D = PTD[id]; if (D.type !== "cfg") return h; const z = D.zak[ptS(id).z]; return z.scene ? h.replace('<div class="ptfields">', () => z.scene() + '<div class="ptfields">') : h; }; }
+    { const f = ptTabs; ptTabs = function (id) { const h = f(id); if (S.testLocked) return h; const N = PTD[id].zak.length, n = ptS(id).sub.filter(Boolean).length; return h + `<div class="wprog nwprog ${n === N ? "full" : ""}" data-nwp="${id}"><div class="wbar"><i style="width:${100 * n / N}%"></i></div><span>${n === N ? "✓ " : ""}Odovzdané ${n} / ${N}</span></div>`; }; }
+    /* uložené hodiny spred zmeny úloh: body za zrušené úlohy sa nepočítajú, odoslaný výsledok sa neposiela znova */
+    { const f = load; load = function () { const s = f(); if (!s) return s; const gone = Object.keys(s.t || {}).filter(k => !TASKS[k]); if (!gone.length) return s; gone.forEach(k => delete s.t[k]); if (s.sentKey) s.sentKey = [s.name.trim(), s.cls.trim(), Object.values(s.t).reduce((a, x) => a + x.score, 0), s.finished].join("|"); return s; }; }
+    /* PIN: s hodinou sa uloží aj semienko náhodných čísel, na inom počítači ostanú rovnaké */
+    { const f = clData; clData = function () { const d = JSON.parse(f()); d.pseed = PTSEED; return JSON.stringify(d); }; }
+    { const f = clApply; clApply = function (r, m) { try { const d = JSON.parse(r.data); if (d && d.pseed) localStorage.setItem(SEEDK, String(d.pseed)); } catch (e) {} return f(r, m); }; }
+    /* posuvník sa pri ťahaní neprekresľuje */
+    document.addEventListener("input", e => { const d = e.target.dataset || {}; if (!d.ptr || S.testLocked) return; e.stopImmediatePropagation(); const [id, i, k] = d.ptr.split("|"), st = ptS(id); if (ptZL(id, +i)) return; st.v[+i][k] = +e.target.value; st.tc = 1; st.tz[+i] = 1; save();
+      const b = e.target.closest(".ptf"), q = PTD[id].zak[+i].f.find(x => x.k === k), vb = b && b.querySelector(".ptv"); if (vb) vb.textContent = e.target.value + (q.u ? " " + q.u : ""); const sb = mn.querySelector(`[data-pts="${id}|${i}"]`); if (sb && sb.disabled && ptFilled(id, +i)) { sb.disabled = false; const h = sb.nextElementSibling; if (h && h.classList.contains("hint")) h.remove(); } }, true);
+
+    /* orientačné odpočítavanie: nič nezamyká, neukladá na server ani neboduje */
+    let TM = null; const TK = KEY + ":tmr"; try { TM = JSON.parse(sessionStorage.getItem(TK)); } catch (e) {}
+    const who = () => S.name.trim() + "|" + S.cls, tset = v => { TM = v; try { if (v) sessionStorage.setItem(TK, JSON.stringify(v)); else sessionStorage.removeItem(TK); } catch (e) {} };
+    const left = () => TM && TM.w === who() ? Math.max(0, MIN * 60 - Math.floor((Date.now() - TM.t) / 1000)) : MIN * 60, tt = s => "⏳ " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"), tc = s => "tmr" + (s <= 0 ? " end" : s <= 300 ? " low" : ""), tn = s => s <= 0 ? "pokojne dokonči" : "orientačný čas";
+    { const f = renderTop; renderTop = function () { f(); if (SHOWPTS()) return; const n = document.querySelector("#top .line"), s = left(); if (n) n.insertAdjacentHTML("beforeend", `<div class="${tc(s)}" id="tmr" role="timer" aria-live="off" title="Čas je iba orientačný, po jeho skončení môžeš pokračovať."><b>${tt(s)}</b><span>${tn(s)}</span></div>`); }; }
+    setInterval(() => { const el = document.getElementById("tmr"); if (!el) return; const s = left(); el.className = tc(s); el.firstChild.textContent = tt(s); el.lastChild.textContent = tn(s); }, 1000);
+    { const f = go; go = function (i) { if (i > 0 && S.started && !clGate() && !(TM && TM.w === who())) tset({ w: who(), t: Date.now() }); return f(i); }; }
+
+    /* ----- animácie (neprezrádzajú, či je odpoveď správna) ----- */
+    const subs = {}, intro = new Set(); let last = null, curStop = -1;
+    const an = (el, kf, q) => { if (!RM && el && el.animate) return el.animate(kf, Object.assign({ duration: 450, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" }, q)); };
+    const pop = (el, d) => { if (!el) return; if (el.ownerSVGElement) { el.style.transformBox = "fill-box"; el.style.transformOrigin = "center"; } an(el, [{ transform: "scale(.3)", opacity: 0 }, { transform: "scale(1.12)", opacity: 1, offset: .65 }, { transform: "scale(1)", opacity: 1 }], { duration: 480, delay: d || 0 }); };
+    const slide = (el, dx) => an(el, [{ transform: `translateX(${dx || 40}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 340 });
+    const draw = (p, d) => { if (RM) return; let L = 0; try { L = p.getTotalLength(); } catch (e) {} if (!L) return; if (p.getAttribute("stroke-dasharray")) return an(p, [{ opacity: 0 }, { opacity: 1 }], { duration: 600, delay: d || 0 });
+      p.style.strokeDasharray = L; const a = an(p, [{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: 750, delay: d || 0, easing: "ease-in-out" }); if (a) a.onfinish = () => { p.style.strokeDasharray = ""; }; };
+    const rng = (r, d) => { r.style.transformBox = "fill-box"; r.style.transformOrigin = "center"; an(r, [{ transform: "scale(.4)", opacity: 0 }, { transform: "scale(.6)", opacity: 1, offset: .1 }, { transform: "scale(2)", opacity: 0 }], { duration: 650, delay: d || 0 }); };
+    const all = (b, s) => [...b.querySelectorAll(s)];
+    const snap = () => { const r = {}; all(mn, ".nwsc").forEach(b => { r[b.dataset.nid] = { i: b.dataset.ni, k: new Map(all(b, "[data-k]").map(g => [g.dataset.k, [+g.dataset.x, +g.dataset.y]])), l: new Set(all(b, "[data-ln]").map(p => p.dataset.ln)), r: new Set(all(b, "[data-ring]").map(p => p.dataset.ring)), s: (b.querySelector("[data-scr]") || { dataset: {} }).dataset.scr }; }); return r; };
+    const play = b => { all(b, "[data-k]").forEach((g, q) => pop(g, 60 + q * 70)); all(b, "[data-ln]").forEach(p => draw(p, 350)); all(b, ".nwrow,.nwapp").forEach((x, q) => an(x, [{ transform: "translateY(14px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 320, delay: 80 + q * 60 })); };
+    function diff(old) { all(mn, ".nwsc").forEach(b => { const q = old[b.dataset.nid]; if (!q) return;
+        if (q.i !== b.dataset.ni) { intro.add(b.dataset.nid); b.style.opacity = ""; slide(b); slide(b.closest(".task") && b.closest(".task").querySelector(".ptz")); return play(b); }
+        let nl = false; all(b, "[data-ln]").forEach(p => { if (!q.l.has(p.dataset.ln)) { nl = true; draw(p); } });
+        all(b, "[data-k]").forEach(g => { const w = q.k.get(g.dataset.k); if (!w) return pop(g); const dx = w[0] - +g.dataset.x, dy = w[1] - +g.dataset.y; if (Math.abs(dx) + Math.abs(dy) > 1) an(g, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: "translate(0,0)" }], { duration: 480 }); });
+        all(b, "[data-ring]").forEach(r => { if (!q.r.has(r.dataset.ring)) rng(r, nl ? 620 : 0); });
+        const sc = b.querySelector("[data-scr]"); if (sc && q.s !== sc.dataset.scr) slide(sc, sc.dataset.scr.length < (q.s || "").length ? -60 : 60); }); }
+    function stamp(id) { const D = PTD[id], st = ptS(id), n = st.sub.filter(Boolean).length, w = subs[id], N = D.zak.length; subs[id] = n; if (w === undefined || w === n) return; an(mn.querySelector(`[data-nwp="${id}"] i`), [{ width: 100 * w / N + "%" }, { width: 100 * n / N + "%" }], { duration: 650 }); if (n < w) return;
+      const tab = mn.querySelector(`[data-ptz="${id}|${st.z}"]`); an(tab, [{ transform: "scale(.85)" }, { transform: "scale(1.12)", offset: .55 }, { transform: "none" }], { duration: 500 }); const blk = tab && (tab.closest(".ublock") || tab.closest(".task")); if (!blk || RM) return;
+      const d = document.createElement("div"); d.className = "wstamp"; d.innerHTML = `ODOVZDANÉ<small>${(D.lab || "Zákazka").toLowerCase()} ${st.z + 1}</small>`; blk.appendChild(d); blk.classList.add("stamped"); setTimeout(() => { d.remove(); blk.classList.remove("stamped"); }, 2400); }
+    { const f = ptRefresh; ptRefresh = function (id) { const old = snap(), l = last; last = null; f(id); if (id && PTD[id] && PTD[id].type !== "mark") stamp(id); diff(old); if (!l) return;
+        const el = all(mn, `[${l[0]}]`).find(x => x.getAttribute(l[0]) === l[1]); if (!el || el.tagName !== "BUTTON" || l[0] === "data-pts") return; an(el, [{ transform: "scale(.9)" }, { transform: "scale(1.08)", offset: .55 }, { transform: "none" }], { duration: 380 });
+        if (l[0] === "data-ptp") { const t = el.closest(".ptbuild").querySelectorAll(".ptout span"); pop(t[t.length - 1]); } if (l[0] === "data-ptn") { const v = el.closest(".ptf").querySelector(".ptv"); if (v) { v.style.display = "inline-block"; pop(v); } } }; }
+    document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-ryes]")) tset(null); const b = e.target.closest && e.target.closest("#main button,#main [data-nw]"), a = b && [...b.attributes].find(x => /^data-(pt|nw)/.test(x.name)); last = a ? [a.name, a.value] : null; }, true);
+    /* scéna sa poskladá, keď k nej žiak príde */
+    const io = !RM && "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(x => { if (!x.isIntersecting) return; io.unobserve(x.target); if (intro.has(x.target.dataset.nid)) return; intro.add(x.target.dataset.nid); x.target.style.opacity = ""; play(x.target); }), { threshold: .3 }) : null;
+    new MutationObserver(() => { if (S.cur !== curStop) { curStop = S.cur; intro.clear(); } Object.keys(PTD).forEach(id => { if (subs[id] === undefined && PTD[id].type !== "mark") subs[id] = ptS(id).sub.filter(Boolean).length; }); if (io) all(mn, ".nwsc").forEach(b => { if (intro.has(b.dataset.nid)) return; b.style.opacity = "0"; io.observe(b); }); }).observe(mn, { childList: true });
+
+    /* ----- klik, klávesnica a ťahanie v scénach ----- */
+    function set(el, extra) { if (S.testLocked) return; const [id, i, k, v0] = el.dataset.nw.split("|"), val = v0 === "@" ? -1 : v0, st = ptS(id); if (ptZL(id, +i)) return; const v = st.v[+i]; v[k] = !extra && v[k] === val ? -1 : val; if (extra) v.c = extra; st.tz[+i] = 1; ptTouch(id); ptRefresh(id); }
+    document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-nw]"); if (!b || b.disabled) return; e.stopImmediatePropagation(); set(b); }, true);
+    let dg = null; const stop = () => { if (dg && dg.g) { dg.g.remove(); dg.p.remove(); } document.body.classList.remove("nwdrag"); dg = null; };
+    document.addEventListener("pointerdown", e => { const b = e.target.closest && e.target.closest(".nwk button"); if (!b || b.disabled || S.testLocked || e.pointerType === "touch" || e.button) return; e.preventDefault(); dg = { b, x: e.clientX, y: e.clientY }; });
+    document.addEventListener("pointermove", e => { if (!dg) return; const [id, i] = dg.b.dataset.nw.split("|"); if (!dg.g) { if (Math.hypot(e.clientX - dg.x, e.clientY - dg.y) < 6) return; const sv = mn.querySelector(`.nwsc[data-nid="${id}"] svg`); if (!sv) return stop();
+        dg.g = document.createElement("div"); dg.g.className = "nwghost"; dg.g.innerHTML = dg.b.innerHTML; document.body.appendChild(dg.g); dg.sv = sv; dg.p = document.createElementNS("http://www.w3.org/2000/svg", "path"); Object.entries({ fill: "none", stroke: "rgb(47,91,234)", "stroke-width": 6, "stroke-linecap": "round", "stroke-dasharray": "10 8", "pointer-events": "none" }).forEach(([k, v]) => dg.p.setAttribute(k, v)); sv.appendChild(dg.p); document.body.classList.add("nwdrag"); }
+      dg.g.style.left = e.clientX + 12 + "px"; dg.g.style.top = e.clientY + 10 + "px"; const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(dg.sv.getScreenCTM().inverse()), y = plug.y[id](+i); dg.p.setAttribute("d", `M166 ${y} C260 ${y} ${q.x - 80} ${q.y} ${q.x} ${q.y}`); });
+    document.addEventListener("pointerup", e => { if (!dg) return; const w = dg; stop(); if (!w.g) return; const [id, , , c] = w.b.dataset.nw.split("|"), t = document.elementFromPoint(e.clientX, e.clientY), h = t && t.closest(`.hz[data-nw^="${id}|"]`); const kill = x => { x.stopImmediatePropagation(); x.preventDefault(); }; window.addEventListener("click", kill, { capture: true, once: true }); setTimeout(() => window.removeEventListener("click", kill, true), 50); if (h) { last = null; set(h, c); } });
+    document.addEventListener("pointercancel", stop); }
+  return { ver: "1.0", install, plug, fault, list, screens, call, H: { TX, EM, RC, wire, dots, bob, blink, wave, shape, sbars, G } };
+})();
