@@ -1102,12 +1102,22 @@ const say = (html, mood) => `<div class="say">${MASCOT(mood)}<div class="bubble"
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function maxOf(T) { return T.max || (T.qs ? T.qs.length : T.panels ? T.panels.filter(p => p.q).length : T.items ? T.items.length : 0); }
+/* 22. 12. 2026: DÚ skrátená o 2 programy (w2, w6) – 13 úloh, 25 ⭐. Kto ju predtým odoslal alebo začal, má ďalej pôvodnú verziu (15 úloh, 30 ⭐). */
+const DU_FULL = (() => { const g = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }; const o = g("du-k229-v1-w");
+  return ["du-k229-done-v1"].map(g).some(d => d && !(d.snap && d.snap.rules === 3)) || !!(o && o.started && o.rules !== 3); })();
+const DU_CUT = DU_FULL ? [] : ["w2", "w6"];
+if (!DU_FULL) { const mins = {"m1": 4, "m2": 1, "m3": 4, "m4": 4, "m5": 4, "m6": 2};
+  DU_CUT.forEach(k => Object.defineProperty(TASKS, k, { value: TASKS[k], enumerable: false, configurable: true })); /* mimo počtu úloh aj bodov */
+  STEPS.forEach(s => { if (mins[s.id]) s.min = mins[s.id]; if (STEP_TASKS[s.id]) STEP_TASKS[s.id] = STEP_TASKS[s.id].filter(k => !DU_CUT.includes(k)); if (typeof DU !== "undefined" && DU.views && DU.views[s.id]) DU.views[s.id].tasks = DU.views[s.id].tasks.filter(t => !DU_CUT.includes(t[3])); }); }
+const DU_NUM = (n, id) => DU_FULL ? n : Object.values(STEP_TASKS).flat().indexOf(id) + 1;
+const DU_TXT = t => DU_FULL ? t : t.replace(/<b>15 (úloh|zákaziek|výziev|stôp|zastávok|staníc)<\/b>/, "<b>13 $1</b>").replace(/V (každ\S+ \S+ napíšeš|\S+ úlohách doplníš) program/, "V štyroch úlohách napíšeš alebo opravíš program");
 const MAX = Object.values(TASKS).reduce((a, T) => a + maxOf(T), 0);
 function fresh() { const o = { v: 1, attempt: 1, early: false, confirmEarly: false, name: "", cls: CLASS_DEFAULT, cur: 0, started: null, finished: null, t: {}, d: {}, ord: {}, sel: {}, x: {} };
   Object.values(TASKS).forEach(T => { if (T.init) o.x[T.id] = T.init(); }); return o; }
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 1) { const f = fresh(); o.x = Object.assign(f.x, o.x || {}); return Object.assign(f, o); } } } catch (e) {} return null; }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 let S = load() || fresh();
+S.rules = DU_FULL ? (S.rules === 2 ? 2 : 1) : 3;
 if (S && !S.finished) { S.early = false; S.confirmEarly = false; save(); } /* MILOSKO: kým nie je DÚ ukončená, nič nie je ohodnotené ani zamknuté */
 function ord(key, ids) { if (!S.ord[key] || S.ord[key].length !== ids.length) { let o = ids.slice(), n = 0; do { shuffle(o); n++; } while (n < 10 && o.length > 1 && o.every((x, i) => x === ids[i])); S.ord[key] = o; save(); } return S.ord[key]; }
 const total = () => Object.values(S.t).reduce((a, x) => a + x.score, 0);
@@ -1129,7 +1139,7 @@ const HIDE = { on: false, bak: null };
 function hideStart() { const sid = STEPS[S.cur].id; if (REVEAL() || HIDE.on || sid === "start" || sid === "vysledok") return; HIDE.bak = S.t; S.t = {}; HIDE.on = true; }
 function hideEnd(m) { if (!HIDE.on) return; S.t = HIDE.bak; HIDE.bak = null; HIDE.on = false; save();
   if (m) m.querySelectorAll("h3[data-tid]").forEach(h => { if (!S.t[h.dataset.tid]) return; const t = h.nextElementSibling; if (!t || !t.classList.contains("task")) return; t.classList.add("cflock"); t.setAttribute("inert", ""); t.insertAdjacentHTML("beforeend", CFMSG); }); }
-const H3 = (n, ic, t, id) => `<h3 data-tid="${id}">${ic} Úloha ${n}: ${t} (${maxOf(TASKS[id])} ⭐)</h3>`;
+const H3 = (n, ic, t, id) => `<h3 data-tid="${id}">${ic} Úloha ${DU_NUM(n, id)}: ${t} (${maxOf(TASKS[id])} ⭐)</h3>`;
 const setD = (t, k, v) => { (S.d[t] = S.d[t] || {})[k] = v; };
 const X = id => S.x[id];
 
@@ -1448,7 +1458,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-chk]
     const nav = top.querySelector("nav.line"); if (nav) nav.setAttribute("aria-label", "Levely výpravy");
     top.querySelectorAll(".stn").forEach((el, i) => { const m = el.querySelector(".m"); if (!m) return; m.textContent = i === 0 ? W.start : i === STEPS.length - 1 ? END_E : stop(i - 1) === STEPS[i].title ? "" : stop(i - 1);
       const l = el.querySelector(".l"); if (l && i === STEPS.length - 1) l.textContent = G.endLabel || "Poklad"; }); };
-  function startWrap(html) {
+  function startWrap(html) { html = DU_TXT(html);
     const legend = `<div class="legend"><b>Ako sa hrá:</b> ${W.story} Na každom leveli si prečítaš kúsok teórie a vyriešiš úlohy. ${G.legend || "Za každú úlohu získaš poklad:"}<div class="lrow"><span>${IF[0]} ${IF[2]}, keď je úloha celá správne</span><span>${IP[0]} ${IP[2]}, keď je správne len časť</span><span>${W.empty[0]} ${W.empty[1].toLowerCase()}, keď nič</span></div></div>
       `;
     const _dir = W.dir; W.dir = "right"; const rmap = `<div class="wmap">${route(640, 230, 0, false)}</div>`; W.dir = _dir;
