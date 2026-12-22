@@ -401,10 +401,13 @@ code{font-family:var(--mono);background:var(--surface2);border:1px solid var(--b
 </style>
 <link rel="stylesheet" href="sablona.css">
 <link rel="stylesheet" href="anim.css">
+<link rel="stylesheet" href="durina.css">
 </head>
 <body>
 <header class="top" id="top"></header>
 <main id="main" tabindex="-1"></main>
+<script src="durina.js"></script>
+<script>if (typeof DURINA === "undefined") document.getElementById("main").innerHTML = "<p><b>Hodina sa nenačítala celá: chýba súbor durina.js.</b> Obnov stránku (Ctrl + F5) alebo to povedz pánovi učiteľovi.</p>";</script>
 <script>
 const GLI = (ok, t) => REVEAL() ? `<li class="${ok ? "gok" : "gbad"}"><span class="gi">${ok ? "✅" : "❌"}</span> ${t}${ok ? "" : " <b>– nesplnené</b>"}</li>` : `<li>• ${t}</li>`; /* ciele: po odoslaní výsledku ✅/❌ pri každom */
 /* ===== LENKA: typografia a pomôcky ===== */
@@ -604,21 +607,21 @@ const HK = (() => {
 function awardP(id, n, of) { const m = maxOf(TASKS[id]), s = n >= of ? m : Math.floor(n * m / of); if (!S.t[id] || S.t[id].score < s) award(id, s); }
 
 const STEPS = [
-  { id: "start", title: "Štart", min: 3 },
-  { id: "wysiwyg", title: "Čo je WYSIWYG", min: 8 },
-  { id: "editor", title: "Pracuj v editore", min: 15 },
-  { id: "kod", title: "Čo sa deje v kóde", min: 8 },
-  { id: "precvic", title: "Precvičovanie: ktoré tlačidlo?", min: 5 },
-  { id: "test", title: "Záverečný test", min: 6 },
+  { id: "start", title: "Štart", min: 2 },
+  { id: "wysiwyg", title: "Čo je WYSIWYG", min: 5 },
+  { id: "editor", title: "Pracuj v editore", min: 8 },
+  { id: "kod", title: "Čo sa deje v kóde", min: 6 },
+  { id: "precvic", title: "Precvičovanie: uprav stránku", min: 4 },
+  { id: "test", title: "Záverečný test", min: 5 },
   { id: "vysledok", title: "Výsledok", min: 0 }
 ];
-const STEP_TASKS = { wysiwyg: ["ksort", "nq"], editor: ["g_wy"], kod: ["codeq", "order"], precvic: ["px"], test: ["test"] };
+const STEP_TASKS = { wysiwyg: ["ksort", "p_wor"], editor: ["g_wy"], kod: ["p_kod", "order", "p_res"], precvic: ["p_tla"], test: ["test"] };
 
 /* ===== SABLONA: motív z DÚ (makak Vizuálik) ===== */
 const PST_SVG = { "": "<svg viewBox=\"0 0 104 98\" role=\"img\" aria-label=\"Makak Vizuálik\" font-family=\"Rubik,Segoe UI,Arial,sans-serif\"><g transform=\"translate(0,0) scale(1)\">\n    <ellipse cx=\"52\" cy=\"95\" rx=\"34\" ry=\"3.6\" fill=\"#000\" opacity=\".12\"/>\n    <path d=\"M24 94 Q20 62 52 60 Q84 62 80 94 Z\" fill=\"#B8A088\" stroke=\"#16213A\" stroke-width=\"2.4\"/><path d=\"M36 94 Q36 72 52 70 Q68 72 68 94 Z\" fill=\"#E8D8C4\"/>\n    <circle cx=\"30\" cy=\"22\" r=\"11\" fill=\"#8A7058\" stroke=\"#16213A\" stroke-width=\"2.2\"/><circle cx=\"74\" cy=\"22\" r=\"11\" fill=\"#8A7058\" stroke=\"#16213A\" stroke-width=\"2.2\"/><circle cx=\"30\" cy=\"22\" r=\"5\" fill=\"#E8A8A0\"/><circle cx=\"74\" cy=\"22\" r=\"5\" fill=\"#E8A8A0\"/><circle cx=\"52\" cy=\"44\" r=\"27\" fill=\"#B8A088\" stroke=\"#16213A\" stroke-width=\"2.5\"/>\n    <ellipse cx=\"52\" cy=\"56\" rx=\"14\" ry=\"10\" fill=\"#F0B0A8\"/><ellipse cx=\"52\" cy=\"52\" rx=\"4.6\" ry=\"3.4\" fill=\"#6A3A30\"/>\n    <circle cx=\"33\" cy=\"56\" r=\"3.4\" fill=\"#F4B6C2\" opacity=\".85\"/><circle cx=\"71\" cy=\"56\" r=\"3.4\" fill=\"#F4B6C2\" opacity=\".85\"/><circle cx=\"42\" cy=\"44\" r=\"4.6\" fill=\"#16213A\"/><circle cx=\"43.5\" cy=\"42.5\" r=\"1.5\" fill=\"#fff\"/><circle cx=\"62\" cy=\"44\" r=\"4.6\" fill=\"#16213A\"/><circle cx=\"63.5\" cy=\"42.5\" r=\"1.5\" fill=\"#fff\"/><path d=\"M45 60 Q52 66 59 60\" fill=\"none\" stroke=\"#16213A\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <circle cx=\"42\" cy=\"44\" r=\"10\" fill=\"none\" stroke=\"#16213A\" stroke-width=\"2.2\"/><circle cx=\"62\" cy=\"44\" r=\"10\" fill=\"none\" stroke=\"#16213A\" stroke-width=\"2.2\"/><line x1=\"52\" y1=\"44\" x2=\"52\" y2=\"44\" stroke=\"#16213A\" stroke-width=\"2\"/><path d=\"M51 43 h2\" stroke=\"#16213A\" stroke-width=\"2\"/></g></svg>", wow: "<svg viewBox=\"0 0 104 98\" role=\"img\" aria-label=\"Makak Vizuálik\" font-family=\"Rubik,Segoe UI,Arial,sans-serif\"><g transform=\"translate(0,0) scale(1)\">\n    <ellipse cx=\"52\" cy=\"95\" rx=\"34\" ry=\"3.6\" fill=\"#000\" opacity=\".12\"/>\n    <path d=\"M24 94 Q20 62 52 60 Q84 62 80 94 Z\" fill=\"#B8A088\" stroke=\"#16213A\" stroke-width=\"2.4\"/><path d=\"M36 94 Q36 72 52 70 Q68 72 68 94 Z\" fill=\"#E8D8C4\"/>\n    <circle cx=\"30\" cy=\"22\" r=\"11\" fill=\"#8A7058\" stroke=\"#16213A\" stroke-width=\"2.2\"/><circle cx=\"74\" cy=\"22\" r=\"11\" fill=\"#8A7058\" stroke=\"#16213A\" stroke-width=\"2.2\"/><circle cx=\"30\" cy=\"22\" r=\"5\" fill=\"#E8A8A0\"/><circle cx=\"74\" cy=\"22\" r=\"5\" fill=\"#E8A8A0\"/><circle cx=\"52\" cy=\"44\" r=\"27\" fill=\"#B8A088\" stroke=\"#16213A\" stroke-width=\"2.5\"/>\n    <ellipse cx=\"52\" cy=\"56\" rx=\"14\" ry=\"10\" fill=\"#F0B0A8\"/><ellipse cx=\"52\" cy=\"52\" rx=\"4.6\" ry=\"3.4\" fill=\"#6A3A30\"/>\n    <circle cx=\"33\" cy=\"56\" r=\"3.4\" fill=\"#F4B6C2\" opacity=\".85\"/><circle cx=\"71\" cy=\"56\" r=\"3.4\" fill=\"#F4B6C2\" opacity=\".85\"/><circle cx=\"42\" cy=\"44\" r=\"8\" fill=\"#fff\" stroke=\"#16213A\" stroke-width=\"1.5\"/><circle cx=\"43\" cy=\"45\" r=\"4.4\" fill=\"#16213A\"/><circle cx=\"62\" cy=\"44\" r=\"8\" fill=\"#fff\" stroke=\"#16213A\" stroke-width=\"1.5\"/><circle cx=\"63\" cy=\"45\" r=\"4.4\" fill=\"#16213A\"/><ellipse cx=\"52\" cy=\"62\" rx=\"4\" ry=\"4.5\" fill=\"#7A1F3A\"/>\n    <circle cx=\"42\" cy=\"44\" r=\"10\" fill=\"none\" stroke=\"#16213A\" stroke-width=\"2.2\"/><circle cx=\"62\" cy=\"44\" r=\"10\" fill=\"none\" stroke=\"#16213A\" stroke-width=\"2.2\"/><line x1=\"52\" y1=\"44\" x2=\"52\" y2=\"44\" stroke=\"#16213A\" stroke-width=\"2\"/><path d=\"M51 43 h2\" stroke=\"#16213A\" stroke-width=\"2\"/></g></svg>" };
 const PST = mood => PST_SVG[mood === "wow" ? "wow" : ""];
 const pstSay = (html, mood) => `<div class="say">${PST(mood)}<div class="pbub">${html}</div></div>`;
-const PST_LINES = {"wysiwyg": "Ahoj, som makak Vizuálik! 🐒 Celou hodinou ťa budem sprevádzať. <b>Čo je WYSIWYG</b>?", "editor": "<b>Pracuj v editore</b>.", "kod": "<b>Čo sa deje v kóde</b>?", "precvic": "<b>Ktoré tlačidlo</b>?", "test": "Posledná zastávka! Ukáž, čo si sa dnes naučil. Držím ti palce. 🍀"};
+const PST_LINES = {"wysiwyg": "Ahoj, som makak Vizuálik! 🐒 Celou hodinou ťa budem sprevádzať. <b>Čo je WYSIWYG</b>?", "editor": "<b>Pracuj v editore</b>.", "kod": "<b>Čo sa deje v kóde</b>?", "precvic": "<b>Uprav</b> stránku.", "test": "Posledná zastávka! Ukáž, čo si sa dnes naučil. Držím ti palce. 🍀"};
 const PST_SUB = {"wysiwyg": "Čo vidíš, to dostaneš.", "editor": "Úprava stránky klikaním.", "kod": "Kód za tlačidlami.", "precvic": "Správne tlačidlo na úlohu.", "test": "Zopakuj si všetko z dnešnej hodiny."};
 const PST_ICONS = {"wysiwyg": "👀", "editor": "🖱️", "kod": "🧩", "precvic": "🎯", "test": "📝"};
 const PST_COLS = ["linear-gradient(120deg,#2F5BEA,#5B8CFF)", "linear-gradient(120deg,#0E8A6A,#2FC39A)", "linear-gradient(120deg,#8A5A00,#E0A526)", "linear-gradient(120deg,#6A3FD0,#A07BFF)", "linear-gradient(120deg,#C2560C,#F08A3C)", "linear-gradient(120deg,#C0392B,#F06A5A)", "linear-gradient(120deg,#0F6E8C,#2FB2D6)"];
@@ -690,18 +693,19 @@ const VIEWS = {
     ${ltfigs(TF2.cms, NFG.dvapohlady)}
     ${VEDEL("Prvý WYSIWYG editor webu vytvoril sám Tim Berners-Lee. Jeho prvý prehliadač WorldWideWeb vedel stránky aj upravovať.")}
     <h3>Úloha 1: WYSIWYG, alebo editor kódu?</h3><div class="task"><div class="ins">Klikni na kartičku a potom na kôš.</div>${taskHTML("ksort")}</div>
-    <h3>Úloha 2: rozhodni v praxi</h3><div class="task"><div class="ins">Pri každej zákazke vyber, čo urobíš alebo čo platí. Riešenie odovzdaj tlačidlom 📤 Odovzdať.</div>${ptHTML("p_nq")}</div>` + nextBar(),
+    <h3>Úloha 2: pracuj vo WordPresse</h3><div class="task"><div class="ins">Klikaj priamo v administrácii webu, kým zákazku nedokončíš.</div>${ptHTML("p_wor")}</div>` + nextBar(),
   editor: () => head() + `<h2>Pracuj v editore</h2>
     <div class="theory tsplit"><div><p>Píš do editora vľavo. Text označ myšou a klikni na tlačidlo. Na odkaz napíš adresu do políčka a klikni na 🔗 Odkaz (text musí byť označený). Obrázok sa vloží tam, kde máš kurzor. Vpravo sleduj, aký kód editor vytvára. Posledný cieľ splníš iba ručnou úpravou kódu.</p></div><div>${TF2.tlac}</div></div>
-    <div class="task" id="wgoals">${goalsHTML(wGoals(), "g_wy")}</div><div class="tool">${ptWrap("g_wy", wHTML())}</div>${ptSubT("g_wy", "úlohu", "Najprv úlohu vyrieš.")}` + nextBar(),
+    <h3>Úloha: vytvor stránku v editore</h3><div class="task" id="wgoals">${goalsHTML(wGoals(), "g_wy")}</div><div class="tool">${ptWrap("g_wy", wHTML())}</div>${ptSubT("g_wy", "úlohu", "Najprv úlohu vyrieš.")}` + nextBar(),
   kod: () => head() + `<h2>Čo sa deje v kóde</h2>
     <div class="theory tsplit"><div><p>Každé tlačidlo editora zapíše do kódu značku: B → <code>&lt;b&gt;</code>, I → <code>&lt;i&gt;</code>, Nadpis → <code>&lt;h1&gt;</code>, Odrážky → <code>&lt;ul&gt;&lt;li&gt;</code>, Číslovanie → <code>&lt;ol&gt;&lt;li&gt;</code>, Odkaz → <code>&lt;a href&gt;</code>, Obrázok → <code>&lt;img src alt&gt;</code>, zarovnanie → atribút <code>style</code> so štýlom CSS.</p></div><div>${TF2.prevod}</div></div>
     ${ltfigs(TF2.vyvoj, NFG.tlacidla)}
-    <h3>Úloha 1: aký kód vznikne?</h3><div class="task"><div class="ins">Pri každej zákazke vyber, čo urobíš alebo čo platí. Riešenie odovzdaj tlačidlom 📤 Odovzdať.</div>${ptHTML("p_codeq")}</div>
-    <h3>Úloha 2: zoraď postup tvorby webu</h3><div class="task">${taskHTML("order")}</div>` + nextBar(),
-  precvic: () => head() + `<h2>Precvičovanie: ktoré tlačidlo?</h2>
-    <div class="theory tsplit"><div><p>Ku každej úprave vyber tlačidlo WYSIWYG editora.</p></div><div>${TF2.vyber}</div></div>
-    <div class="task">${ptWrap("px", selBlock("pxs", PX, PXO))}${ptSubT("px", "odpovede", "Najprv vyber aspoň jednu odpoveď.")}${S.t.px && !REVEAL() ? `<div class="checkbar">${S.t.px.skip ? `<span class="score part">Úlohu si pred testom nevyriešil.</span>` : SUBMITTED}</div>` : S.t.px ? `<div class="checkbar"><span class="score ${S.t.px.score < 6 ? "part" : ""}">Správne: ${S.t.px.score} zo 6</span></div>` : ""}</div>` + nextBar(),
+    <h3>Úloha 1: ktoré tlačidlo to zapísalo?</h3><div class="task"><div class="ins">Prečítaj si kód, klikni na tlačidlo a vyber, čo uvidíš na stránke.</div>${ptHTML("p_kod")}</div>
+    <h3>Úloha 2: zoraď postup tvorby webu</h3><div class="task">${taskHTML("order")}</div>
+    <h3>Úloha 3: prispôsob web obrazovke</h3><div class="task"><div class="ins">Nastav počet kariet vedľa seba a sleduj šírku jednej karty.</div>${ptHTML("p_res")}</div>` + nextBar(),
+  precvic: () => head() + `<h2>Precvičovanie: uprav stránku</h2>
+    <div class="theory tsplit"><div><p>V editore treba najprv <b>označiť</b>, čo chceš zmeniť, a až potom kliknúť na <b>tlačidlo</b>. Pri vkladaní obrázka stačí postaviť kurzor.</p></div><div>${TF2.vyber}</div></div>
+    <h3>Úloha: uprav stránku</h3><div class="task"><div class="ins">Klikni na tlačidlo editora a vyber, čo predtým označíš.</div>${ptHTML("p_tla")}</div>` + nextBar(),
   test: () => head() + `<h2>Záverečný test</h2><div class="task">${taskHTML("test")}</div>` + nextBar()
 };
 let wRange = null;
@@ -712,7 +716,7 @@ function wSync(fromCode) { const ed = document.getElementById("wed"), tc = docum
   if (fromCode) { ed.innerHTML = toView(S.wy); } else { S.wy = toCode(ed.innerHTML); if (tc) tc.value = S.wy; }
   const up = goalAward("g_wy", wGoals()), g = document.getElementById("wgoals"); if (g) g.innerHTML = goalsHTML(wGoals(), "g_wy"); if (up) renderTop(); save(); }
 function wRestore() { const ed = document.getElementById("wed"); ed.focus(); if (wRange) { const s = document.getSelection(); s.removeAllRanges(); s.addRange(wRange); } }
-function CUSTOM_CLICK(e) { if (WPclick(e)) return true; if (selClick(e, { pxs: [PX, "px"] })) return true; const b = e.target.closest && e.target.closest("[data-wx]"); if (!b) return false;
+function CUSTOM_CLICK(e) { if (WPclick(e)) return true; if (selClick(e, { })) return true; const b = e.target.closest && e.target.closest("[data-wx]"); if (!b) return false;
   const k = b.dataset.wx, ed = document.getElementById("wed"); if (!ed) return true; wRestore();
   if (k === "link") { const u = S.wurl.trim(); const s = document.getSelection(); if (!s.toString().trim()) { MSG("Najprv v editore označ text, z ktorého bude odkaz."); return true; } document.execCommand("createLink", false, u); }
   else if (k === "img") { const alt = S.walt.trim().replace(/"/g, ""); document.execCommand("insertHTML", false, `<img src="${KOCKA}" alt="${alt}">`); }
@@ -931,7 +935,73 @@ document.addEventListener("click", e => { const t = e.target; if (!t.closest || 
 ptDef("p_nq", {"type": "cfg", "lab": "Zákazka", "zak": [{"ic": "🧩", "t": "WYSIWYG znamená:", "f": [{"k": "o", "l": "Tvoja voľba", "t": "opt", "o": ["čo pošleš, to dostaneš", "čo uložíš, to uvidíš", "čo napíšeš, to uložíš", "čo vidíš, to dostaneš"]}], "a": {"o": "čo vidíš, to dostaneš"}}, {"ic": "💡", "t": "Ktorý nástroj je WYSIWYG na tvorbu webu?", "f": [{"k": "o", "l": "Tvoja voľba", "t": "opt", "o": ["Poznámkový blok", "Príkazový riadok", "Google Sites", "Kalkulačka"]}], "a": {"o": "Google Sites"}}, {"ic": "🔎", "t": "Hlavná výhoda WYSIWYG editora:", "f": [{"k": "o", "l": "Tvoja voľba", "t": "opt", "o": ["web vytvorí aj človek bez znalosti HTML", "web netreba nikde nahrávať", "web funguje aj bez prehliadača", "kód webu je vždy najkratší možný"]}], "a": {"o": "web vytvorí aj človek bez znalosti HTML"}}, {"ic": "🛠️", "t": "Častá nevýhoda WYSIWYG editora:", "f": [{"k": "o", "l": "Tvoja voľba", "t": "opt", "o": ["nevie vložiť obrázok ani odkaz", "generuje najkratší kód, ale nevie písať text", "neukazuje výsledok, iba kód", "generuje zbytočný kód a dáva menšiu kontrolu nad ním"]}], "a": {"o": "generuje zbytočný kód a dáva menšiu kontrolu nad ním"}}, {"ic": "📌", "t": "Prečo nie je dobré ukladať web priamo z Wordu ako HTML?", "f": [{"k": "o", "l": "Tvoja voľba", "t": "opt", "o": ["vznikne veľa zbytočného kódu, ktorý sa zobrazuje rôzne", "Word to vôbec neumožňuje", "zmaže sa všetka diakritika", "vznikne prázdny súbor bez textu"]}], "a": {"o": "vznikne veľa zbytočného kódu, ktorý sa zobrazuje rôzne"}}, {"ic": "🎯", "t": "Ako sa hotový web dostane na internet?", "f": [{"k": "o", "l": "Tvoja voľba", "t": "opt", "o": ["vytlačí sa a naskenuje", "uloží sa na plochu počítača", "nahrá sa na webhosting (napr. cez FTP alebo GitHub Pages)", "pošle sa e-mailom spoločnosti Google"]}], "a": {"o": "nahrá sa na webhosting (napr. cez FTP alebo GitHub Pages)"}}, {"ic": "🗂️", "t": "Responzívny web:", "f": [{"k": "o", "l": "Tvoja voľba", "t": "opt", "o": ["prispôsobí rozloženie veľkosti obrazovky", "prispôsobí farby dennej dobe", "odpovedá na e-maily návštevníkov", "funguje iba v jednom prehliadači"]}], "a": {"o": "prispôsobí rozloženie veľkosti obrazovky"}}]}, ["nq"]);
 ptDef("p_codeq", {"type": "cfg", "lab": "Zákazka", "zak": [{"ic": "💡", "t": "Označíš slovo ahoj a klikneš na B. Aký kód vznikne?", "f": [{"k": "o", "l": "Tvoja voľba", "t": "opt", "o": ["&lt;h1&gt;ahoj&lt;/h1&gt;", "&lt;p&gt;ahoj&lt;/p&gt;", "&lt;b&gt;ahoj&lt;/b&gt;", "&lt;i&gt;ahoj&lt;/i&gt;"]}], "a": {"o": "&lt;b&gt;ahoj&lt;/b&gt;"}}, {"ic": "🔎", "t": "Klikneš na Odrážky. Aký kód vznikne?", "f": [{"k": "o", "l": "Tvoja voľba", "t": "opt", "o": ["&lt;ol&gt;&lt;li&gt;…&lt;/li&gt;&lt;/ol&gt;", "&lt;ul&gt;&lt;li&gt;…&lt;/li&gt;&lt;/ul&gt;", "&lt;table&gt;…&lt;/table&gt;", "&lt;br&gt;"]}], "a": {"o": "&lt;ul&gt;&lt;li&gt;…&lt;/li&gt;&lt;/ul&gt;"}}, {"ic": "🛠️", "t": "Klikneš na Na stred. Čo pribudne v kóde?", "f": [{"k": "o", "l": "Tvoja voľba", "t": "opt", "o": ["style=\"text-align: left\"", "style=\"text-align: center\"", "class=\"center-text\"", "align=\"stred\""]}], "a": {"o": "style=\"text-align: center\""}}, {"ic": "📌", "t": "Vložíš obrázok s popisom. Aký kód vznikne?", "f": [{"k": "o", "l": "Tvoja voľba", "t": "opt", "o": ["&lt;img src=\"kocka.svg\" alt=\"popis\"&gt;", "&lt;img href=\"kocka.svg\" alt=\"popis\"&gt;", "&lt;a href=\"kocka.svg\"&gt;popis&lt;/a&gt;", "&lt;image src=\"kocka.svg\"&gt;"]}], "a": {"o": "&lt;img src=\"kocka.svg\" alt=\"popis\"&gt;"}}, {"ic": "🎯", "t": "Tlačidlo Na stred zapíše do kódu:", "f": [{"k": "o", "l": "Tvoja voľba", "t": "opt", "o": ["značku &lt;center-text&gt;", "atribút align=\"stred\"", "atribút style s text-align: left", "atribút style s text-align: center"]}], "a": {"o": "atribút style s text-align: center"}}]}, ["codeq"]);
 }
-ptX("g_wy", "px");
+ptX("g_wy");
+/* ===== DURINA: pomôcky na obrázky v tejto hodine ===== */
+const DQ = (() => { const { TX, RC, EM, bob } = DURINA.H, BL = "#2F5BEA", K = "abcdefgh";
+  /* vloží hotový obrázok hodiny do scény (bez klikania) */
+  const img = (s, x, y, w, h) => s.replace(/ (data-(zone|ctx|cz|hz|hctx)|tabindex|role|aria-label)="[^"]*"/g, "").replace(/class="zone[^"]*"/g, "").replace(/<rect class="hit"[^>]*>|<circle class="hit"[^>]*>|<text class="silk"[^>]*>[^<]*<\/text>/g, "").replace(/^\s*<svg[^>]*?viewBox="([^"]*)"[^>]*>/, `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="$1">`);
+  const wr = (s, n) => { const L = []; let l = ""; String(s).split(" ").forEach(w => { if (l && (l + " " + w).length > n) { L.push(l); l = w; } else l = (l + " " + w).trim(); }); L.push(l); return L; };
+  const card = (c, x, y, w, h, on) => { const n = Math.floor((w - 12) / 8.2), t = wr(c[1], n), u = c[2] ? wr(c[2], Math.floor((w - 12) / 7.2)) : [], pic = c[0].startsWith("<svg") ? img(c[0], x + 6, y + 8, w - 12, h - 26 - t.length * 18 - u.length * 16) : EM(x + w / 2, y + (h - t.length * 18 - u.length * 16) / 2 + 14, c[0], Math.min(52, h * .36));
+    return RC(x, y, w, h, on ? "#D5DFFB" : "#fff", on ? BL : "#9AA7C4", 12, on ? 4 : 1.8) + pic + t.map((q, i) => TX(x + w / 2, y + h - 12 - u.length * 16 - (t.length - 1 - i) * 18, q, { a: "middle", fs: 14.5, b: 1 })).join("") + u.map((q, i) => TX(x + w / 2, y + h - 10 - (u.length - 1 - i) * 16, q, { a: "middle", fs: 13, c: "#3A4A6B" })).join(""); };
+  const pos = (n, i, h, cols) => { cols = cols || n; const w = 700 / cols; return [14 + (i % cols) * w, 12 + Math.floor(i / cols) * (h + 10), w - 8, h]; };
+  /* polica s tovarom: klikateľné kartičky [obrázok, názov, údaj] */
+  const shelf = (cs, h, cols) => { h = h || 170; const R = Math.ceil(cs.length / (cols || cs.length)); return { h: R * (h + 10) + 16, spots: Object.fromEntries(cs.map((c, i) => [K[i], [...pos(cs.length, i, h, cols), c[1]]])), draw: () => cs.map((c, i) => card(c, ...pos(cs.length, i, h, cols))).join("") }; };
+  /* dlaždice s možnosťami, vybraná sa zvýrazní; zákazky preberie z existujúcej úlohy */
+  const tiles = (id, ics, zaks) => DURINA.pic(id, zaks.map(z => { const f = z.f[0], cols = 3, H = 92; return Object.assign({}, z, { h: 18 + Math.ceil(f.o.length / cols) * (H + 10), al: "Prehľad možností", draw: v => f.o.map((t, i) => { const on = v[f.k] === i, p = pos(0, i, H, cols), c = card([ics[i], t], ...p, on); return on ? bob(c, 4) : c; }).join("") }); }));
+  /* riadky s mierkou vyťaženia: [emoji, názov, percentá] */
+  const load = (title, rows) => ({ h: 58 + rows.length * 44, spots: Object.fromEntries(rows.map((w, q) => [K[q], [26, 48 + q * 44, 668, 40, w[1]]])), draw: () => RC(14, 8, 692, 42 + rows.length * 44, "#fff", "#9AA7C4", 12) + RC(14, 8, 692, 34, "#E9EDF3", null, 12) + TX(32, 30, title, { fs: 14.5, b: 1 }) + rows.map((w, q) => { const y = 48 + q * 44; return EM(52, y + 28, w[0], 22) + TX(78, y + 26, w[1], { fs: 16, b: 1 }) + RC(290, y + 9, 320, 22, "#EEF1F6", "#C9D1DF", 6, 1) + RC(291, y + 10, 318 * w[2] / 100, 20, w[2] > 89 ? "#C0392B" : "#5E9C76", null, 5) + TX(680, y + 26, w[2] + " %", { a: "end", fs: 16, b: 1 }); }).join("") });
+  const fault = (id, z, lb) => DURINA.fault(id, z, lb);
+  const Z = (scene, ic, t, m, o) => Object.assign({}, scene, { ic, t, m, o });
+  return { img, shelf, tiles, load, fault, Z, card }; })();
+/* okno s riadkami (e-mail, SMS, chat) a skratky pre klikacie zariadenia */
+const MW = (() => { const { TX, RC, EM } = DURINA.H, K = "abcdefgh";
+  const rows = (L, title, lw, c) => ({ h: 54 + L.length * 38, spots: Object.fromEntries(L.map((s, i) => [K[i], [20, 42 + i * 38, 680, 36, s[2] || "riadok " + (i + 1)]])), draw: () => RC(12, 6, 696, 42 + L.length * 38, "#fff", "#9AA7C4", 10, 1.8) + RC(12, 6, 696, 30, c || "#2F5BEA", null, 10) + TX(28, 27, title, { fs: 14, b: 1, c: "#fff" }) + L.map(([a, b], i) => TX(32, 66 + i * 38, a, { fs: 14.5, c: "#3A4A6B" }) + TX(lw || 128, 66 + i * 38, b, { fs: 16 })).join("") });
+  const chat = L => ({ h: 20 + L.length * 62, spots: Object.fromEntries(L.map((s, i) => [K[i], [70, 10 + i * 62, 560, 54, "správa: " + s[1]]])), draw: () => L.map(([e, n, t, h], i) => EM(40, 48 + i * 62, e, 32) + RC(76, 12 + i * 62, 548, 50, "#fff", "#9AA7C4", 14, 1.6) + TX(92, 31 + i * 62, n + (h ? " · " + h : ""), { fs: 13, b: 1, c: "#1E3FA8" }) + TX(92, 52 + i * 62, t, { fs: 16 })).join("") });
+  const E = (e, t, k, s) => [e, t, "end", k, s];
+  const S = (W, kind) => (ic, t, a, sol) => ({ ic, t, kind: kind == null ? "win" : kind, scr: W, a: [a], sol });
+  return { rows, chat, E, S }; })();
+/* okno s kódom a okno prehliadača */
+const HW = (() => { const { TX, RC, EM } = DURINA.H, es = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const mono = (x, y, s, fs, c) => `<text x="${x}" y="${y}" font-size="${fs || 16}" font-family="Consolas,Menlo,monospace" xml:space="preserve" style="white-space:pre" fill="${c || "#F3F1FA"}">${es(s)}</text>`;
+  const code = (x, y, w, L, t, fs) => RC(x, y, w, 40 + L.length * 32, "#1E1B2E", null, 12) + TX(x + 16, y + 22, "📄 " + (t || "index.html"), { fs: 13.5, c: "#B9B4D0" }) + L.map((s, i) => mono(x + 16, y + 54 + i * 32, i + 1, 13, "#7D7899") + mono(x + 44, y + 54 + i * 32, s, fs)).join("");
+  const spots = (x, y, w, L) => Object.fromEntries(L.map((_, i) => ["abcdefgh"[i], [x + 8, y + 34 + i * 32, w - 16, 31, "riadok " + (i + 1)]]));
+  const F = (L, ic, t, m, o, fs) => ({ ic, t, m: "abcdefgh"[m - 1], o, h: 56 + L.length * 32, spots: spots(30, 8, 660, L), draw: () => code(30, 8, 660, L, "", fs) });
+  const br = (x, y, w, h, t) => RC(x, y, w, h, "#fff", "#9AA7C4", 10, 2) + RC(x, y, w, 30, "#E9EDF3", null, 10) + RC(x + 10, y + 6, 150, 24, "#fff", null, 6) + TX(x + 20, y + 23, t || "Moja stránka", { fs: 13 });
+  const tx = (x, y, s, fs, o) => `<text x="${x}" y="${y}" font-size="${fs}" fill="${(o && o.c) || "#16213A"}" font-weight="${o && o.b ? 700 : 400}"${o && o.i ? ' font-style="italic"' : ""}${o && o.u ? ' text-decoration="underline"' : ""}>${es(s)}</text>`;
+  return { es, mono, code, F, br, tx }; })();
+/* ===== DURINA: praktické úlohy hodiny 8.2 ===== */
+{ const E = MW.E, Z = MW.S({ home: { t: "🧱 WordPress: web školského časopisu", app: 1, it: [["📝", "Články", "cl"], ["📄", "Stránky", "st"], ["🖼️", "Médiá", "me"], ["🎨", "Vzhľad", "vz"], ["👥", "Používatelia", "po"]] },
+    cl: { t: "📝 Články › Nový článok", it: [E("💾", "Uložiť koncept", "kon"), E("🚀", "Publikovať", "pub")] }, st: { t: "📄 Stránky", it: [E("➕", "Nová stránka", "nst"), E("🗑️", "Zmazať úvodnú stránku", "zma")] }, me: { t: "🖼️ Médiá", it: [E("⬆️", "Nahrať fotku", "nah"), E("✏️", "Doplniť popis (alt)", "alt")] },
+    vz: { t: "🎨 Vzhľad", it: [E("🎨", "Téma: farby a písmo webu", "tem"), E("☰", "Menu", "men")] }, po: { t: "👥 Používatelia › Ema", it: [E("✍️", "Autor", "aut", "píše svoje články"), E("🛠️", "Administrátor", "adm", "mení celý web")] } });
+  ptDef("p_wor", { type: "cfg", lab: "Zákazka", zak: DURINA.screens("p_wor", [
+    Z("🤫", "Napíš novinku o turnaji. Zatiaľ ju <b>nemá vidieť nikto</b> z čitateľov.", "kon", "Články › <b>Uložiť koncept</b>"), Z("🎨", "Zmeň farby a písmo <b>celého webu naraz</b>.", "tem", "Vzhľad › <b>Téma</b>"),
+    Z("✍️", "Ema má písať články, ale <b>nesmie meniť nastavenia</b> webu.", "aut", "Používatelia › <b>Autor</b>"), Z("🦯", "Fotka je na webe, no nevidiaci čitateľ <b>nevie, čo na nej je</b>.", "alt", "Médiá › <b>Doplniť popis (alt)</b>") ]) }); }
+/* panel nástrojov editora */
+const TB8 = (() => { const { TX, RC } = DURINA.H, B = [["a", "Nadpis", 82, "Nadpis"], ["b", "B", 44, "B"], ["c", "I", 44, "I"], ["d", "• Odrážky", 104, "Odrážky"], ["e", "1. Číslovanie", 122, "Číslovanie"], ["f", "≡ Na stred", 104, "Na stred"], ["g", "🔗", 48, "Odkaz"], ["h", "🖼️", 48, "Obrázok"]];
+  let x = 24; const P = B.map(b => { const r = [b[0], b[1], x, b[2], b[3]]; x += b[2] + 10; return r; });
+  return { spots: Object.fromEntries(P.map(p => [p[0], [p[2], 13, p[3], 51, "tlačidlo " + p[4]]])), draw: () => RC(12, 4, 696, 64, "#E9EDF3", "#C9D1DF", 10, 1.5) + P.map(p => RC(p[2], 20, p[3], 40, "#fff", "#9AA7C4", 7, 1.5) + `<text x="${p[2] + p[3] / 2}" y="47" text-anchor="middle" font-size="16" fill="#16213A" font-weight="${p[1] === "I" ? 400 : 700}"${p[1] === "I" ? ' font-style="italic"' : ""}>${p[1]}</text>`).join("") }; })();
+{ const Z = (ic, t, L, m, o) => ({ ic, t, m, o, h: 90 + 40 + L.length * 32, spots: TB8.spots, draw: () => TB8.draw() + HW.code(12, 80, 696, L, "kód, ktorý editor vytvoril") });
+  ptDef("p_kod", { type: "cfg", lab: "Kód", zak: DQ.fault("p_kod", [
+    Z("🔠", "Ktoré tlačidlo zapísalo <b>tento kód</b>?", ['<h1>Výlet do Tatier</h1>'], "a", ["veľký text na začiatku stránky", "text naklonený doprava", "text, na ktorý sa dá kliknúť", "text v strede riadka"]),
+    Z("🥾", "Ktoré tlačidlo zapísalo <b>tento kód</b>?", ['<ol>', '  <li>Zbaľ si ruksak.</li>', '  <li>Príď na stanicu.</li>', '</ol>'], "e", ["riadky s číslami 1. a 2.", "riadky s čiernymi bodkami", "tabuľka s dvoma stĺpcami", "dva veľké nadpisy"]),
+    Z("🔗", "Ktoré tlačidlo zapísalo <b>tento kód</b>?", ['<a href="https://gymrs.eu">Naša škola</a>'], "g", ["slová Naša škola, ktoré otvoria web", "obrázok školy s popisom", "nadpis Naša škola", "adresa webu bez odkazu"]),
+    Z("🎯", "Ktoré tlačidlo zapísalo <b>tento kód</b>?", ['<p style="text-align: center">Vitajte!</p>'], "f", ["text v strede riadka", "text tučným písmom", "text pri ľavom okraji", "text v rámčeku"]) ],
+    ["Klikni na tlačidlo v paneli", "Čo uvidíš na stránke?", "tlačidlo", "výsledok", "Panel nástrojov a kód"]) }); }
+{ const { TX, RC, EM } = DURINA.H, D = [["📱", "mobil", 360, 130], ["📲", "tablet", 760, 300], ["🖥️", "počítač", 1300, 560]];
+  const Z = (ic, t, d, a) => ({ ic, t, h: 252, al: "Stránka na obrazovke", f: [{ k: "c", l: "Počet kariet vedľa seba", t: "num", min: 1, max: 6, st: [2, 1], v0: 3 }], a: { c: a }, draw: v => { const [e, n, px, w] = D[d], x0 = 20, cw = (w - 12) / v.c, k = Math.floor(px / v.c); return RC(x0, 12, w, 226, "#16213A", null, 12) + RC(x0 + 6, 20, w - 12, 210, "#fff", null, 4) + RC(x0 + 6, 20, w - 12, 26, "#2F5BEA", null, 4) + Array.from({ length: Math.min(12, v.c * Math.max(1, Math.ceil(4 / v.c))) }, (_, i) => { const r = Math.floor(i / v.c), H = 44; return 52 + r * H > 200 ? "" : RC(x0 + 9 + (i % v.c) * cw, 52 + r * H, cw - 6, H - 6, "#D5DFFB", "#5B8CFF", 4, 1.2); }).join("") + TX(x0 + w + 20, 60, `${e} ${n}`, { fs: 17, b: 1 }) + TX(x0 + w + 20, 86, `${px} px`, { fs: 17 }) + TX(x0 + w + 20, 132, "karta:", { fs: 15 }) + TX(x0 + w + 20, 158, `${k} px`, { fs: 22, b: 1, c: "#1E3FA8" }); } });
+  ptDef("p_res", { type: "cfg", lab: "Obrazovka", zak: DURINA.pic("p_res", [
+    Z("📱", "<b>Mobil</b> má šírku 360 px. Karta článku má mať aspoň <b>300 px</b>, aby sa dala čítať. Daj ich vedľa seba <b>čo najviac</b>.", 0, 1), Z("📲", "<b>Tablet</b> má 760 px. Karta má mať aspoň <b>300 px</b>. Daj ich vedľa seba <b>čo najviac</b>.", 1, 2), Z("🖥️", "<b>Počítač</b> má 1 300 px. Karta má mať aspoň <b>300 px</b>. Daj ich vedľa seba <b>čo najviac</b>.", 2, 4) ]) }); }
+{ const Z = (ic, t, L, m, o) => ({ ic, t, m, o, h: 100 + L.length * 32, spots: TB8.spots, draw: () => TB8.draw() + DURINA.H.RC(12, 80, 696, 8 + L.length * 32, "#fff", "#9AA7C4", 8, 1.6) + L.map((s, i) => HW.tx(32, 106 + i * 32, s, 18)).join("") });
+  ptDef("p_tla", { type: "cfg", lab: "Úprava", zak: DQ.fault("p_tla", [
+    Z("❗", "Slovo <b>zajtra</b> má byť tučné.", ["Výlet sa koná zajtra o ôsmej ráno."], "b", ["slovo zajtra", "celú vetu", "nič, stačí kurzor na konci", "prvé slovo Výlet"]),
+    Z("🎒", "Z vecí na výlet urob zoznam. <b>Na poradí nezáleží</b>.", ["ruksak", "fľaša na vodu", "pršiplášť"], "d", ["všetky tri riadky", "iba prvý riadok", "iba slovo voda", "iba posledný riadok"]),
+    Z("🌍", "Slovo <b>Wikipédia</b> má po kliknutí otvoriť encyklopédiu.", ["Viac o Tatrách napísala Wikipédia."], "g", ["slovo Wikipédia", "slovo Tatrách", "celú vetu aj s bodkou", "nič, stačí kurzor na začiatku"]),
+    Z("🏔️", "<b>Pod text</b> vlož fotku hory.", ["Takto vyzeral Kriváň.", ""], "h", ["nič, kurzor dám do prázdneho riadka", "slovo Kriváň", "celú prvú vetu", "všetko cez Ctrl + A"]),
+    Z("📖", "Názov knihy <b>Malý princ</b> napíš kurzívou.", ["Čítame knihu Malý princ."], "c", ["slová Malý princ", "slovo knihu", "celú vetu", "iba písmeno M"]) ],
+    ["Klikni na tlačidlo v paneli", "Čo predtým označíš?", "tlačidlo", "označenie", "Editor stránky"]) }); }
+/* v hodine ostávajú iba úlohy, ktoré sú na stránke */
+Object.keys(TASKS).forEach(k => { if (!Object.values(STEP_TASKS).some(a => a.includes(k))) delete TASKS[k]; });
+DURINA.install({ min: 30 });
 const MAX = Object.values(TASKS).reduce((a, T) => a + maxOf(T), 0);
 function fresh() { return Object.assign({ v: 1, name: "", cls: CLASS_DEFAULT, guess: null, cur: 0, started: null, finished: null, testLocked: false, tconfirm: false, econfirm: false, revealed: false, t: {}, d: {}, ord: {} }, typeof EXTRA_STATE === "function" ? EXTRA_STATE() : {}); }
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 1) return Object.assign(fresh(), o); } } catch (e) {} return null; }
@@ -1100,6 +1170,7 @@ function ordM(key, R, ans, a) { /* odpovede v rolovacom menu: správna odpoveď 
   const ids = ans.map((_, i) => i); let best = ids, bs = 1e9; for (let n = 0; n < 400 && bs; n++) { const o = shuffle(ids.slice()), h = hits(o); if (h < bs) { bs = h; best = o; } }
   S.ord[key] = best; S.ord[key + ":m"] = 1; save(); return best; }
 function ord(key, ids, keep) {
+  if (S.ord[key] && S.ord[key].length !== ids.length) delete S.ord[key];   /* staršia uložená verzia s iným počtom položiek */
   if (!S.ord[key]) { let o = ids.slice(); if (!keep) { let n = 0; do { shuffle(o); n++; } while (n < 10 && o.length > 1 && o.every((x, i) => x === ids[i])); } S.ord[key] = o; save(); }
   return S.ord[key];
 }
@@ -1259,7 +1330,7 @@ function guessBox() {
 VIEWS.start = function () {
   const stops = STEPS.filter(s => s.id !== "start" && s.id !== "vysledok");
   return `<div class="phero"><div><p class="kicker">Informatika · 2. ročník · hodina 8.2</p><h1>${LESSON.replace(/^\d+\.\d+ /, "")}</h1>
-      <p class="lead2">Ahoj! Som makak <b>Vizuálik</b>. Najradšej mám, keď hneď vidím, čo robím. 🐒 Čaká nás <b>${NSTOP - 1} zastávok</b> a <b>záverečný test</b>: WYSIWYG, práca v editore, čo sa deje v kóde a výber tlačidla. Hodina trvá <b>45 minút</b> a môžeš získať <b>${MAX} bodov</b>.</p>
+      <p class="lead2">Ahoj! Som makak <b>Vizuálik</b>. Najradšej mám, keď hneď vidím, čo robím. 🐒 Čakajú nás <b>${NSTOP - 1} zastávky</b> a <b>záverečný test</b>: WYSIWYG, práca v editore, čo sa deje v kóde a úprava stránky. Hodina trvá <b>30 minút</b> a môžeš získať <b>${MAX} bodov</b>.</p>
       <div class="mlist">${stops.map((s, i) => `<div class="mcard" style="background:${PST_COLS[i % PST_COLS.length]}">${PST_ICONS[s.id] || "📌"} ${s.id === "test" ? "Test" : "Zastávka " + (i + 1)}<small>${s.title}</small></div>`).join("")}</div></div>${PST_HERO}</div>
     <div class="pform"><label class="f" for="nm">Meno a priezvisko</label><input class="in" type="text" id="nm" data-field="name" value="${esc(S.name)}" autocomplete="name" placeholder="napr. Jana Nováková">
       <label class="f">Trieda</label><div class="clsrow">${CLASSES.map(c => `<button type="button" class="ghost ${S.cls === c ? "on" : ""}" data-pcls="${c}">${c}</button>`).join("")}</div>
@@ -1428,7 +1499,7 @@ document.addEventListener("dragleave", e => { const b = e.target.closest && e.ta
 document.addEventListener("drop", e => { const b = e.target.closest && e.target.closest("[data-bucket]"); if (!b) return; e.preventDefault(); const [t, bk] = b.dataset.bucket.split("|"); placeSel(t, bk); });
 document.addEventListener("dragend", () => document.querySelectorAll(".over").forEach(x => x.classList.remove("over")));
 /* ===== MILOSKO: odpovede sa dajú meniť do spustenia testu, potom sa ohodnotia; z testu hneď na Výsledok ===== */
-function SELDEFS() { return { pxs: [PX, "px"] }; }
+function SELDEFS() { return { }; }
 const STD_T = ["mc", "sort", "order", "input", "itest", "mix", "build", "pz"];
 function scoreOf(id) { const T = TASKS[id], d = S.d[id] || (T.type === "order" ? [] : {});
   if (!STD_T.includes(T.type)) {
@@ -1469,7 +1540,7 @@ function testFooter(T) { const n = T.qs.filter(q => !tAnswered(q)).length;
 
 /* MILOSKO: možnosti rovnakej dĺžky, líšia sa v detaile */
 (function () { const F = {"nq": {"1": ["čo vidíš, to dostaneš", "čo napíšeš, to uložíš", "čo uložíš, to uvidíš", "čo pošleš, to dostaneš"], "3": ["web vytvorí aj človek bez znalosti HTML", "kód webu je vždy najkratší možný", "web funguje aj bez prehliadača", "web netreba nikde nahrávať"], "4": ["generuje zbytočný kód a dáva menšiu kontrolu nad ním", "generuje najkratší kód, ale nevie písať text", "neukazuje výsledok, iba kód", "nevie vložiť obrázok ani odkaz"], "5": ["vznikne veľa zbytočného kódu, ktorý sa zobrazuje rôzne", "vznikne prázdny súbor bez textu", "zmaže sa všetka diakritika", "Word to vôbec neumožňuje"], "6": ["nahrá sa na webhosting (napr. cez FTP alebo GitHub Pages)", "pošle sa e-mailom spoločnosti Google", "uloží sa na plochu počítača", "vytlačí sa a naskenuje"], "7": ["prispôsobí rozloženie veľkosti obrazovky", "prispôsobí farby dennej dobe", "odpovedá na e-maily návštevníkov", "funguje iba v jednom prehliadači"]}, "codeq": {"3": ["style=\"text-align: center\"", "style=\"text-align: left\"", "align=\"stred\"", "class=\"center-text\""], "4": ["&lt;img src=\"kocka.svg\" alt=\"popis\"&gt;", "&lt;img href=\"kocka.svg\" alt=\"popis\"&gt;", "&lt;a href=\"kocka.svg\"&gt;popis&lt;/a&gt;", "&lt;image src=\"kocka.svg\"&gt;"], "9": ["atribút style s text-align: center", "atribút style s text-align: left", "značku &lt;center-text&gt;", "atribút align=\"stred\""]}};
-  for (const t in F) { const T = TASKS[t]; if (!T || !T.qs) { console.warn("MCFIX task", t); continue; } T.qs.forEach(q => { const o = F[t][q.id]; if (!o) return; if (o.length !== q.opts.length) return; const n = new Array(o.length); n[q.a] = o[0]; let j = 1; for (let i = 0; i < o.length; i++) if (i !== q.a) n[i] = o[j++]; q.opts = n; }); } })();
+  for (const t in F) { const T = TASKS[t]; if (!T || !T.qs) continue; T.qs.forEach(q => { const o = F[t][q.id]; if (!o) return; if (o.length !== q.opts.length) return; const n = new Array(o.length); n[q.a] = o[0]; let j = 1; for (let i = 0; i < o.length; i++) if (i !== q.a) n[i] = o[j++]; q.opts = n; }); } })();
 if (!S.started) S.cur = 0;
 if (S.testLocked && !S.t.test) S.cur = STEPS.findIndex(x => x.id === "test");
 render(true);
