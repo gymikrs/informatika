@@ -716,7 +716,14 @@ function pyEval(src, env) {
   const r = add(); if (p !== t.length) throw { syn: "invalid syntax" }; return r;
 }
 function pySplitArgs(s) { const out = []; let d = 0, q = null, cur = ""; for (const c of s) { if (q) { cur += c; if (c === q) q = null; continue; } if (c === "'" || c === '"') { q = c; cur += c; continue; } if (c === "(") d++; if (c === ")") d--; if (c === "," && d === 0) { out.push(cur); cur = ""; continue; } cur += c; } if (cur.trim()) out.push(cur); return out.map(x => x.trim()); }
-function pyArgs(s, env) { const pos = [], kw = {}; pySplitArgs(s).forEach(a => { const m = a.match(/^([A-Za-z_]\w*)\s*=(?!=)\s*(.+)$/); if (m) kw[m[1]] = pyEval(m[2], env); else pos.push(pyEval(a, env)); }); return { pos, kw }; }
+/* kto DÚ odoslal alebo rozpracoval pred úpravou 22. 12. 2026, tomu simulátor nehlási nové chyby */
+const DU_OLD = (() => { const g = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const d = g("du-3r26-done-v1"), o = g("du-3r26-v2"); return !!(d && !(d.snap && d.snap.rules === 2) || o && o.started && o.rules !== 2); })();
+/* 22. 12. 2026: neznámy parameter a zlé ukotvenie hlási simulátor ako skutočný tkinter */
+const TK_OPT = { line: "fill width dash arrow smooth capstyle joinstyle arrowshape splinesteps dashoffset stipple state tags", rectangle: "fill outline width dash dashoffset stipple state tags", oval: "fill outline width dash dashoffset stipple state tags", polygon: "fill outline width dash dashoffset stipple smooth joinstyle splinesteps state tags", text: "fill text font anchor justify width angle underline stipple state tags" };
+function tkOptChk(t, K) { if (DU_OLD || !TK_OPT[t]) return; const L = TK_OPT[t].split(" "); Object.keys(K).forEach(k => { if (!L.includes(k)) throw { tcl: `unknown option "-${k}"` }; });
+  if (K.anchor !== undefined && !["n", "ne", "e", "se", "s", "sw", "w", "nw", "center"].includes(K.anchor)) throw { tcl: `bad anchor position "${K.anchor}": must be n, ne, e, se, s, sw, w, nw, or center` }; }
+function pyArgs(s, env) { const pos = [], kw = {}; pySplitArgs(s).forEach(a => { const m = a.match(/^([A-Za-z_]\w*)\s*=(?!=)\s*(.+)$/); if (m) { if (!DU_OLD && m[1] in kw) throw { syn: "keyword argument repeated: " + m[1] }; kw[m[1]] = pyEval(m[2], env); } else { if (!DU_OLD && Object.keys(kw).length) throw { syn: "positional argument follows keyword argument" }; pos.push(pyEval(a, env)); } }); return { pos, kw }; }
 const PYMETH = ["create_line", "create_rectangle", "create_oval", "create_text", "create_polygon", "delete", "pack", "mainloop", "update", "after", "config", "configure"];
 function pyStrip(l) { let q = null; for (let i = 0; i < l.length; i++) { const c = l[i]; if (q) { if (c === q) q = null; } else if (c === "'" || c === '"') q = c; else if (c === "#") return l.slice(0, i); } return l; }
 function pyRun(code, opt = {}) {
@@ -730,7 +737,7 @@ function pyRun(code, opt = {}) {
     try {
       let m;
       if (/^import\s+tkinter$/.test(L)) { env.imp.tkinter = true; continue; }
-      if (/^from\s+tkinter\s+import\s+\*$/.test(L)) { env.imp.star = true; continue; }
+      if (/^from\s+tkinter\s+import\s*\*$/.test(L)) { env.imp.star = true; continue; }
       if (/^import\s+random$/.test(L)) { env.imp.random = true; continue; }
       if (/^import\s+\w+$/.test(L)) { const mod = L.split(/\s+/)[1]; return Object.assign(env, tb(i, `ModuleNotFoundError: No module named '${mod}'`)); }
       if ((m = L.match(/^([A-Za-z_]\w*)\s*=\s*(tkinter\.)?(\w+)\s*\((.*)\)$/)) && (m[2] || m[3] === "Canvas" || m[3] === "Tk") && /^(Canvas|Tk|canvas)$/.test(m[3])) {
@@ -753,13 +760,14 @@ function pyRun(code, opt = {}) {
         pts.forEach(v => { if (typeof v !== "number") throw { type: "could not convert string to float: '" + v + "'" }; });
         const need = { create_line: 4, create_rectangle: 4, create_oval: 4, create_text: 2, create_polygon: 6 }[meth];
         if (pts.length < need || (meth !== "create_text" && pts.length % 2)) throw { tcl: `wrong # coordinates: expected ${meth === "create_text" ? 2 : meth === "create_polygon" ? "at least 6" : meth === "create_line" ? "at least 4" : 4}, got ${pts.length}` };
-        const K = a.kw, sh = { t: meth.slice(7), pts, line: i + 1 };
+        const K = a.kw; tkOptChk(meth.slice(7), K); const sh = { t: meth.slice(7), pts, line: i + 1 };
         if (meth === "create_line") { sh.fill = K.fill !== undefined ? pyColor(K.fill) : "black"; sh.width = K.width || 1; if (K.arrow) { if (!["first", "last", "both", "none"].includes(K.arrow)) throw { tcl: `bad arrow spec "${K.arrow}": must be none, first, last, or both` }; sh.arrow = K.arrow; } if (K.dash) sh.dash = [].concat(K.dash); }
         if (meth === "create_rectangle" || meth === "create_oval") { sh.fill = K.fill !== undefined ? pyColor(K.fill) : ""; sh.outline = K.outline !== undefined ? pyColor(K.outline) : "black"; sh.width = K.width !== undefined ? K.width : 1; }
         if (meth === "create_polygon") { sh.fill = K.fill !== undefined ? pyColor(K.fill) : "black"; sh.outline = K.outline !== undefined ? pyColor(K.outline) : ""; sh.width = K.width || 1; }
         if (meth === "create_text") { sh.text = K.text !== undefined ? String(K.text) : ""; sh.fill = K.fill !== undefined ? pyColor(K.fill) : "black"; sh.anchor = K.anchor || "center"; let f = K.font; sh.font = Array.isArray(f) ? { fam: f[0], size: f[1] || 12, style: f.slice(2).join(" ") } : typeof f === "string" ? { fam: f.split(" ")[0], size: +f.split(" ")[1] || 12, style: f.split(" ").slice(2).join(" ") } : { fam: "TkDefaultFont", size: 9, style: "" }; }
         if (!env.canv) throw { name: obj };
         env.shapes.push(sh); continue; }
+      if ((m = L.match(/^([A-Za-z_]\w*)\s*(\+|-|\*|\/\/?|%)=\s*(.+)$/))) { env.vars[m[1]] = pyEval(`${m[1]} ${m[2]} (${m[3]})`, env); continue; }
       if ((m = L.match(/^([A-Za-z_]\w*)\s*=(?!=)\s*(.+)$/))) { env.vars[m[1]] = pyEval(m[2], env); continue; }
       if ((m = L.match(/^print\s*\((.*)\)$/))) { const a = pyArgs(m[1], env); env.out.push(a.pos.map(v => typeof v === "number" && !Number.isInteger(v) ? +v.toPrecision(15) : v).join(" ")); continue; }
       if ((m = L.match(/^([A-Za-z_]\w*)\s*\(/))) throw { name: m[1] };
@@ -800,12 +808,26 @@ const pyHex = (() => { const cx = document.createElement("canvas").getContext("2
 function pySame(g, s) { if (g.t !== s.t || g.pts.length !== s.pts.length) return false;
   const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 2), rev = p => { const r = []; for (let i = p.length - 2; i >= 0; i -= 2) r.push(p[i], p[i + 1]); return r; };
   if (!near(g.pts, s.pts) && !(g.t === "line" && near(g.pts, rev(s.pts)))) return false;
-  if (pyHex(g.fill) !== pyHex(s.fill)) return false;
+  if (pyHex(g.fill) !== pyHex(s.fill) && !(g.noFill && pyHex(s.fill) === "none")) return false;
   if (g.outline !== undefined && pyHex(g.outline) !== pyHex(s.outline)) return false;
   if (g.t !== "text" && (g.width || 1) !== (s.width || 1)) return false;
   if (g.t === "text" && String(g.text).trim().toLowerCase() !== String(s.text).trim().toLowerCase()) return false;
   return true; }
-function pyMatch(G, E, cmp) { if (!E || !E.canv || !E.packed) return 0;
+/* obrázok sa porovná aj ako celok: ak je zhodný, uzná sa každý zápis, ktorý ho nakreslil */
+function edPix(R, skip) { const c = document.createElement("canvas"); c.width = R.canv.w; c.height = R.canv.h; const x = c.getContext("2d", { willReadFrequently: true }); x.fillStyle = R.canv.bg; x.fillRect(0, 0, c.width, c.height);
+  R.shapes.forEach(g => { const p = g.pts; x.beginPath(); x.setLineDash([]);
+    if (g.t === "text") { const f = g.font, A = g.anchor || "center"; x.font = `${/italic/.test(f.style) ? "italic " : ""}${/bold/.test(f.style) ? "bold " : ""}${Math.abs(f.size) * 1.33}px "${f.fam}", sans-serif`; x.fillStyle = g.fill; x.textAlign = /w$/.test(A) ? "left" : /e$/.test(A) && A !== "center" ? "right" : "center"; x.textBaseline = /^n/.test(A) ? "top" : /^s/.test(A) ? "bottom" : "middle"; x.fillText(g.text, p[0], p[1]); return; }
+    if (g.t === "oval") x.ellipse((p[0] + p[2]) / 2, (p[1] + p[3]) / 2, Math.abs(p[2] - p[0]) / 2, Math.abs(p[3] - p[1]) / 2, 0, 0, 7); else if (g.t === "rectangle") x.rect(p[0], p[1], p[2] - p[0], p[3] - p[1]);
+    else { for (let i = 0; i < p.length; i += 2) x.lineTo(p[i], p[i + 1]); if (g.t === "polygon") x.closePath(); }
+    if (g.t !== "line" && g.fill && g !== skip) { x.fillStyle = g.fill; x.fill(); } const o = g.t === "line" ? g.fill : g.outline, w = g.width === undefined ? 1 : +g.width; if (g.dash) x.setLineDash([].concat(g.dash).map(Number)); if (o && w > 0) { x.strokeStyle = o; x.lineWidth = w; x.stroke(); }
+    if (g.arrow && g.arrow !== "none") { const n = p.length, tip = (x1, y1, x2, y2) => { const a = Math.atan2(y2 - y1, x2 - x1), q = Math.max(8, w * 3); x.beginPath(); x.moveTo(x2, y2); x.lineTo(x2 - q * Math.cos(a - .4), y2 - q * Math.sin(a - .4)); x.lineTo(x2 - q * Math.cos(a + .4), y2 - q * Math.sin(a + .4)); x.fillStyle = o; x.fill(); }; if (g.arrow !== "first") tip(p[n - 4], p[n - 3], p[n - 2], p[n - 1]); if (g.arrow !== "last") tip(p[2], p[3], p[0], p[1]); } });
+  return x.getImageData(0, 0, c.width, c.height).data; }
+/* výplň farby pozadia: ak obrázok bez nej vyzerá úplne rovnako, uzná sa aj tvar bez fill */
+function edNoFill(G) { let A = null; G.shapes.forEach(g => { if (!["oval", "rectangle", "polygon"].includes(g.t) || !g.fill || pyHex(g.fill) !== pyHex(G.canv.bg)) return;
+  A = A || edPix(G); const B = edPix(G, g); let same = true; for (let i = 0; i < A.length; i++) if (Math.abs(A[i] - B[i]) > 8) { same = false; break; } g.noFill = same; }); return G; }
+function edSamePic(G, E) { if (G.canv.w !== E.canv.w || G.canv.h !== E.canv.h || pyHex(G.canv.bg) !== pyHex(E.canv.bg) || !E.shapes.length) return false;
+  const A = edPix(G), B = edPix(E); let d = 0; for (let i = 0; i < A.length; i += 4) if (Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) > 12 && ++d > 6) return false; return true; }
+function pyMatch(G, E, cmp) { if (!E || !E.canv || !E.packed) return 0; if (edSamePic(G, E)) return 100; edNoFill(G);
   let hit = 0, n = 0; if (cmp) { n = 3; hit += (E.canv.w === G.canv.w) + (E.canv.h === G.canv.h) + (pyHex(E.canv.bg) === pyHex(G.canv.bg)); }
   const pool = E.shapes.slice(); G.shapes.forEach(g => { const i = pool.findIndex(s => pySame(g, s)); if (i >= 0) { hit++; pool.splice(i, 1); } });
   return Math.round(100 * hit / Math.max(n + G.shapes.length, n + E.shapes.length, 1)); }
@@ -1048,7 +1070,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&a
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function maxOf(T) { return T.max || (T.qs ? T.qs.length : T.panels ? T.panels.filter(p => p.q).length : T.items ? T.items.length : 0); }
 const MAX = Object.values(TASKS).reduce((a, T) => a + maxOf(T), 0);
-function fresh() { const o = { v: 1, attempt: 1, early: false, confirmEarly: false, name: "", cls: CLASS_DEFAULT, cur: 0, started: null, finished: null, t: {}, d: {}, ord: {}, sel: {}, x: {} };
+function fresh() { const o = { v: 1, rules: DU_OLD ? 1 : 2, attempt: 1, early: false, confirmEarly: false, name: "", cls: CLASS_DEFAULT, cur: 0, started: null, finished: null, t: {}, d: {}, ord: {}, sel: {}, x: {} };
   Object.values(TASKS).forEach(T => { if (T.init) o.x[T.id] = T.init(); }); return o; }
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 1) { const f = fresh(); o.x = Object.assign(f.x, o.x || {}); return Object.assign(f, o); } } } catch (e) {} return null; }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }

@@ -572,7 +572,7 @@ function evalNum(src) { const t = tokenize(src); let p = 0; const peek = () => t
   function mul() { let a = pw(); for (;;) { const x = peek(); if (!x || !["*", "/", "//", "%"].includes(x.o)) return a; p++; const b = pw(); if (x.o !== "*" && b === 0) throw "zero"; a = x.o === "*" ? a * b : x.o === "/" ? a / b : x.o === "//" ? Math.floor(a / b) : ((a % b) + b) % b; } }
   function add() { let a = mul(); for (;;) { const x = peek(); if (!x || !["+", "-"].includes(x.o)) return a; p++; const b = mul(); a = x.o === "+" ? a + b : a - b; } }
   const r = add(); if (p !== t.length) throw "syntax"; return r; }
-const CMDS = { forward: ["fd", "distance"], fd: ["fd", "distance"], back: ["bk", "distance"], bk: ["bk", "distance"], backward: ["bk", "distance"], right: ["rt", "angle"], rt: ["rt", "angle"], left: ["lt", "angle"], lt: ["lt", "angle"],
+const CMDS = { done: ["sp"], mainloop: ["sp"], exitonclick: ["sp"], shape: ["sp"], forward: ["fd", "distance"], fd: ["fd", "distance"], back: ["bk", "distance"], bk: ["bk", "distance"], backward: ["bk", "distance"], right: ["rt", "angle"], rt: ["rt", "angle"], left: ["lt", "angle"], lt: ["lt", "angle"],
   reset: ["reset", null], showturtle: ["st", null], st: ["st", null], hideturtle: ["ht", null], ht: ["ht", null], penup: ["pu", null], pu: ["pu", null], up: ["pu", null], pendown: ["pd", null], pd: ["pd", null], down: ["pd", null],
   pencolor: ["pc", "color"], color: ["pc", "color"], pensize: ["ps", "width"], width: ["ps", "width"], speed: ["sp", "speed"], home: ["home", null], dot: ["dot", "size"] };
 function newW() { return { imp: false, win: false, x: 0, y: 0, h: 0, vis: true, pen: true, col: "black", w: 1, segs: [] }; }
@@ -590,7 +590,7 @@ function parseColor(arg) {
   const c = m[2].trim(), lc = c.toLowerCase().replace(/\s/g, ""); if (/^#[0-9a-f]{6}$/i.test(c) || /^#[0-9a-f]{3}$/i.test(c)) return c; if (COLORS.includes(lc)) return lc === "grey" ? "gray" : lc; throw { tge: `bad color string: ${c}` };
 }
 function execOne(W, c, self) {
-  if (/^from\s+turtle\s+import\s+\*$/.test(c)) { if (!self) W.imp = true; return {}; }
+  if (/^from\s+turtle\s+import\s*\*$/.test(c)) { if (!self) W.imp = true; return {}; }
   const KW = ["False", "None", "True", "and", "as", "assert", "break", "class", "continue", "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield"];
   let am = c.match(/^(.+?)\s*=(?!=)\s*(.+)$/);
   if (am && !/[(]/.test(am[1])) { const nm = am[1].trim(); if (!/^[A-Za-z_]\w*$/.test(nm) || KW.includes(nm)) return { err: /^\d/.test(nm) ? "SyntaxError: invalid decimal literal" : "SyntaxError: cannot assign to expression here", syn: true }; try { VARS[nm] = evalNum(am[2]); return { assign: nm }; } catch (e) { if (e && e.name) return { err: `NameError: name '${e.name}' is not defined` }; return { err: e === "zero" ? "ZeroDivisionError: division by zero" : "SyntaxError: invalid syntax", syn: e !== "zero" }; } }
@@ -627,12 +627,15 @@ function evalCond(s) {
 function runProg(text, name) {
   VARS = {}; const FUNCS = {}; let depth = 0;
   const W = newW(), raw = text.split("\n"), out = [`===== RESTART: ${DOCS}${name} =====`]; let ok = true, steps = 0;
-  const L = raw.map((l, i) => ({ i, ind: (strip(l).match(/^\s*/) || [""])[0].replace(/\t/g, "    ").length, c: strip(l).trim() })).filter(x => x.c);
+  /* 22. 12. 2026: telo cyklu či podmienky za dvojbodkou v tom istom riadku a skrátené priradenie += -= *= /= ako v skutočnom Pythone */
+  const oneLine = x => { if (!/^(for|if|elif|else|def)\b/.test(x.c)) return [x]; let d = 0, q = null; for (let k = 0; k < x.c.length; k++) { const h = x.c[k]; if (q) { if (h === q) q = null; continue; } if (h === "'" || h === '"') q = h; else if (h === "(") d++; else if (h === ")") d--; else if (h === ":" && !d) { const rest = x.c.slice(k + 1).trim(); return rest && !/^(for|if|elif|else|def)\b/.test(rest) ? [{ i: x.i, ind: x.ind, c: x.c.slice(0, k + 1) }, { i: x.i, ind: x.ind + 4, c: rest }] : [x]; } } return [x]; };
+  const aug = x => { x.c = x.c.replace(/^([A-Za-z_]\w*)\s*(\*\*|\/\/|[+\-*\/%])=\s*(.+)$/, "$1 = $1 $2 ($3)"); return x; };
+  const L = raw.map((l, i) => ({ i, ind: (strip(l).match(/^\s*/) || [""])[0].replace(/\t/g, "    ").length, c: strip(l).trim() })).filter(x => x.c).flatMap(oneLine).map(aug);
   const fail = (x, msg, syn) => { ok = false; out.push({ e: syn ? `  File "${DOCS}${name}", line ${x.i + 1}\n    ${raw[x.i].trim()}\n${msg}` : `Traceback (most recent call last):\n  File "${DOCS}${name}", line ${x.i + 1}, in <module>\n    ${raw[x.i].trim()}\n${msg}` }); };
   const bodyEnd = (k, to, ind) => { let e = k + 1; while (e < to && L[e].ind > ind) e++; return e; };
   const rsub = str => !/\brandint\s*\(/.test(str) ? str : str.replace(/(random\.)?randint\s*\(([^()]*)\)/g, (mm, mod, args) => { if (!W.rnd || (mod && !W.rmod) || (!mod && W.rmod && !W.rall)) throw { name: mod ? "random" : "randint" }; const ab = splitArgs(args).map(a => evalNum(a)); if (ab.length !== 2) throw "syntax"; return String(ab[0] + Math.floor(Math.random() * (ab[1] - ab[0] + 1))); });
   function block(from, to, ind) { let k = from;
-    while (k < to && ok) { const x = L[k]; if (x.ind > ind) { fail(x, "IndentationError: unexpected indent", true); return; } if (x.ind < ind) return;
+    while (k < to && ok) { const x = L[k]; if (x.ind > ind) { fail(x, "IndentationError: unexpected indent", true); return; } if (x.ind < ind) { fail(x, "IndentationError: unindent does not match any outer indentation level", true); return; }
       if (/^(import\s+random|from\s+random\s+import\s+(\*|randint))$/.test(x.c)) { W.rnd = true; if (/^import/.test(x.c)) W.rmod = true; else W.rall = true; k++; continue; }
       let c = x.c;
       if (!/^(def|elif|else)\b/.test(c) && /\brandint\s*\(/.test(c)) { try { c = rsub(c); } catch (er) { fail(x, er && er.name ? `NameError: name '${er.name}' is not defined` : "SyntaxError: invalid syntax", !(er && er.name)); return; } }
@@ -696,12 +699,12 @@ function goalSVG(R, o) { const [x, y, w, h] = bounds([R], 26), k = Math.max(1, w
 function winSVG(W, R) { const [x, y, w, h] = bounds([W, R], 30), k = Math.max(1, w / 300); let s = `<svg viewBox="${x} ${y} ${w} ${h}" role="img" aria-label="Kresba korytnačky"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff"/>`;
   const st = 50; s += `<g stroke="#EEF1F5" stroke-width="${k}">`; for (let i = Math.ceil(x / st) * st; i <= x + w; i += st) s += `<line x1="${i}" y1="${y}" x2="${i}" y2="${y + h}"/>`; for (let j = Math.ceil(y / st) * st; j <= y + h; j += st) s += `<line x1="${x}" y1="${j}" x2="${x + w}" y2="${j}"/>`; s += `</g>`;
   s += drawSegs(W, k); if (W.vis) s += `<g transform="translate(${W.x.toFixed(1)},${(-W.y).toFixed(1)}) rotate(${-W.h}) scale(${k})"><polygon points="11,0 -6,6 -3,0 -6,-6" fill="${W.col}" stroke="#000" stroke-width="0.8"/></g>`; return s + `</svg>`; }
-function needMsg(c, need) { if (!need) return ""; const loopy = /^\s*for\s+\w+\s+in\s+range\s*\(/m.test(c);
+function needMsg(c, need) { if (!need) return ""; /* komentáre a zápis += pravidlá úlohy neovplyvnia */ c = c.split("\n").map(l => strip(l).trimEnd().replace(/^(\s*)([A-Za-z_]\w*)\s*(\*\*|\/\/|[+\-*\/%])=\s*(.+)$/, "$1$2 = $2 $3 $4")).join("\n"); const loopy = /^\s*for\s+\w+\s+in\s+range\s*\(/m.test(c);
   const nested = (() => { const R = c.split("\n"); for (let i = 0; i < R.length; i++) { const m = R[i].match(/^(\s*)for\b/); if (!m) continue; for (let j = i + 1; j < R.length; j++) { const n = R[j].match(/^(\s*)\S/); if (!n) continue; if (n[1].length <= m[1].length) break; if (/^\s*for\b/.test(R[j])) return true; } } return false; })();
   if (need.loop && !loopy) return "Použi cyklus <code>for … in range(…):</code>.";
   if (need.nested && !nested) return "Použi vnorený cyklus: jeden <code>for</code> v tele druhého.";
   if (need.def && !new RegExp("^\\s*def\\s+" + need.def + "\\s*\\(", "m").test(c)) return `Definuj funkciu <code>${need.def}</code> pomocou <code>def</code>.`;
-  if (need.def && need.calls && (c.match(new RegExp("^\\s*" + need.def + "\\s*\\(", "gm")) || []).length < need.calls) return `Funkciu <code>${need.def}</code> zavolaj aspoň ${need.calls}-krát.`;
+  if (need.def && need.calls && !new RegExp("^[ \\t]*for\\b[^\\n]*:[^\\n]*(\\n[ \\t]+[^\\n]*)*?(\\n[ \\t]+|:[ \\t]*)" + need.def + "[ \\t]*\\(", "m").test(c) && (c.match(new RegExp("^\\s*" + need.def + "\\s*\\(", "gm")) || []).length < need.calls) return `Funkciu <code>${need.def}</code> zavolaj aspoň ${need.calls}-krát.`;
   if (need.maxfd !== undefined && (c.match(/\b(fd|forward)\s*\(/g) || []).length > need.maxfd) return `Príkaz <code>fd</code> použi najviac ${need.maxfd}-krát, zvyšok nech urobí cyklus.`;
   for (const [re, msg] of (need.re || [])) if (!new RegExp(re, "m").test(c)) return msg;
   if (need.no) for (const [re, msg] of need.no) if (new RegExp(re, "m").test(c)) return msg;

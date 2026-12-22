@@ -887,7 +887,7 @@ function parse(src) {
   const is = (t, v) => pk().t === t && (v === undefined || pk().v === v);
   const eat = (t, v) => { if (is(t, v)) return nx(); return null; };
   const need = (t, v, what) => { if (is(t, v)) return nx(); const k = pk(); if (v === ":" ) throw new PyErr("SyntaxError", "expected ':'", k.ln); if (v === ")" || v === "]" || v === "}") throw new PyErr("SyntaxError", `'${{")": "(", "]": "[", "}": "{"}[v]}' was never closed`, k.ln); throw new PyErr("SyntaxError", what || "invalid syntax", k.ln); };
-  function block() { need("NL"); if (!is("INDENT")) throw new PyErr("IndentationError", "expected an indented block", pk().ln); nx(); const b = []; while (!is("DEDENT") && !is("EOF")) b.push(stmt()); eat("DEDENT"); return b; }
+  function block() { if (!is("NL")) { if (pk().t === "KW" && /^(if|for|while|def|with)$/.test(pk().v)) throw new PyErr("SyntaxError", "invalid syntax", pk().ln); return [stmt()]; } need("NL"); if (!is("INDENT")) throw new PyErr("IndentationError", "expected an indented block", pk().ln); nx(); const b = []; while (!is("DEDENT") && !is("EOF")) b.push(stmt()); eat("DEDENT"); return b; }
   function stmt() {
     const k = pk(), ln = k.ln;
     if (k.t === "KW") {
@@ -1031,6 +1031,7 @@ function run(src, io) {
     const M = methods(o, n); if (M) return { t: "bmeth", name: n + " of " + typeName(o) + " object", fn: M };
     throw new PyErr("AttributeError", `'${typeName(o)}' object has no attribute '${n}'`);
   }
+  io.callf = call;
   function call(f, args, kw, ln) {
     tick(ln);
     if (f && (f.t === "bfunc" || f.t === "bmeth")) return f.fn(args, kw);
@@ -1138,6 +1139,7 @@ function builtins(io, out, FS) {
     sum: bf("sum", a => iter(a[0]).reduce((s, x) => binop("+", s, x), a.length > 1 ? a[1] : 0n)), max: agg("max", (x, y) => lt(x, y) ? y : x), min: agg("min", (x, y) => lt(y, x) ? y : x),
     repr: bf("repr", a => repr(a[0])), chr: bf("chr", a => String.fromCodePoint(Number(num(a[0])))), ord: bf("ord", a => BigInt(a[0].codePointAt(0))),
     enumerate: bf("enumerate", a => L(iter(a[0]).map((x, i) => TU([BigInt(i), x])))), zip: bf("zip", a => { const its = a.map(iter), n = Math.min(...its.map(x => x.length)); return L(Array.from({ length: n }, (_, i) => TU(its.map(x => x[i])))); }),
+    map: bf("map", a => L(iter(a[1]).map(x => io.callf(a[0], [x], {}, 0)))),
     isinstance: bf("isinstance", a => typeName(a[0]) === (a[1].n || a[1].name)),
     open: bf("open", (a, kw) => { const name = str(a[0]), mode = (a[1] !== undefined ? str(a[1]) : kw.mode !== undefined ? str(kw.mode) : "r").replace(/[tb+]/g, "") || "r"; if (!/^[rwa]$/.test(mode)) throw new PyErr("ValueError", `invalid mode: '${mode}'`); if (mode === "r" && !(name in FS)) throw new PyErr("FileNotFoundError", `[Errno 2] No such file or directory: '${name}'`); const f = { t: "file", name, mode, pos: 0, buf: mode === "r" ? FS[name] : mode === "a" ? (FS[name] || "") : "", closed: false, io }; if (mode === "w") FS[name] = ""; io.open = io.open || {}; io.open[name + Math.random()] = f; return f; }),
     dir: bf("dir", a => L(a.length && a[0].t === "module" ? Object.keys(a[0].attrs).sort() : [])),
@@ -1237,6 +1239,7 @@ function edPy(id, max, E, ins) {
         <div class="edide">${edWin(id, E.file, code, done)}</div>
           <div class="edright">${usesInput ? `<label class="edinl" for="ein-${id}">📥 Vstupy pre spustenie <span class="muted">(každý na nový riadok)</span></label><textarea class="edin" id="ein-${id}" data-pin="${id}" spellcheck="false" ${done ? "readonly" : ""}>${esc(inp)}</textarea>` : ""}
           <div class="edwin"><div class="edwt">🐍 IDLE Shell<span class="dots">— ▢ ✕</span></div><div class="edsh edshell">${shell}</div></div></div></div>
+        ${E.chk && st.run != null && !done && E.chk(st.run) !== true ? `<p style="margin:8px 0;padding:8px 12px;border-radius:10px;background:#FFF4D6;color:#5A3D00"><b>⚠️ Zatiaľ by si nedostal body:</b> ${E.chk(st.run)}</p>` : ""}
         ${done && R ? (R.chk ? `<p class="why miss">${R.chk}</p>` : `<div class="tbl-wrap"><table class="edtests"><thead><tr><th>Vstup</th><th>Očakávaný výstup</th><th>Tvoj výstup</th><th></th></tr></thead><tbody>${R.rows.map(r => `<tr class="${r.ok ? "ok" : "bad"}"><td>${r.inp.length ? esc(r.inp.join(" · ")) : "—"}</td><td><pre>${esc(r.exp)}</pre></td><td><pre${r.err ? ' class="e"' : ""}>${esc(r.got)}</pre></td><td>${r.ok ? "✔" : "✘"}</td></tr>`).join("")}</tbody></table></div>`) : ""}
         ${done ? (S.t[id].score >= max ? `<p class="why good">Program prešiel všetkými testami. ✔</p>` : `<p class="why miss">Vzorové riešenie:</p><pre class="edsol">${esc(E.ref.trim())}</pre>`) : ""}` +
         checkBar(T, st.run != null, "Najprv program spusti (▶ Run Module alebo F5)."); },
@@ -1287,12 +1290,12 @@ W_APPLY({ key: "du-3r220-v2", start: [/ V \S+ úlohách doplníš program[^.]*\.
   repl: {
     cnt: ["neparne", "⌨️", "nepárne čísla", edPy("neparne", 1, { file: "neparne.py", start: "n = int(input('n: '))\n", tests: [["9"], ["1"], ["6"]],
       ref: "n = int(input('n: '))\nfor i in range(1, n + 1, 2):\n    print(i)",
-      chk: s => /range\s*\([^)]*,\s*2\s*\)/.test(s) || "Použi range s krokom 2.",
+      chk: s => /range\s*\(.*,\s*2\s*\)/.test(s) || "Použi range s krokom 2.",
       sample: "n: 9\n1\n3\n5\n7\n9",
       goal: ["Vypíš pod seba nepárne čísla od 1 po n.", "Použi <code>range</code> s krokom 2."] }, "Použi range s krokom.")],
     cd: ["odpocet", "⌨️", "odpočítavanie s range", edPy("odpocet", 1, { file: "odpocet.py", start: "n = int(input('Od: '))\n", tests: [["5"], ["1"], ["3"]],
       ref: "n = int(input('Od: '))\nfor i in range(n, 0, -1):\n    print(i)\nprint('Štart!')",
-      chk: s => /range\s*\([^)]*-\s*1\s*\)/.test(s) || "Použi range so záporným krokom -1.",
+      chk: s => /range\s*\(.*-\s*1\s*\)/.test(s) || "Použi range so záporným krokom -1.",
       sample: "Od: 3\n3\n2\n1\nŠtart!",
       goal: ["Vypíš čísla od n po 1 pomocou <code>range</code> so záporným krokom.", "Na záver <b>Štart!</b>"] }, "Odpočítaj s range.")],
     strl: ["samohlasky", "⌨️", "samohlásky v slove", edPy("samohlasky", 2, { file: "samohlasky.py", start: "s = input('Slovo: ')\n", tests: [["informatika"], ["Python"], ["Ahoj"]],

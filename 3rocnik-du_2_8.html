@@ -921,7 +921,11 @@ function wtSplitArgs(s) { const out = []; let d = 0, q = null, cur = ""; for (co
 /* 22. 12. 2026: kto DÚ odoslal alebo rozpracoval pred skrátením, má ďalej pôvodnú verziu (15 úloh, 30 ⭐), aby sa mu nezmenili body */
 const DU_OLD = (() => { const g = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const d = g("du-3r28-done-v1"), o = g("du-3r28-v2"); return !!(d && !(d.snap && d.snap.rules === 2) || o && o.started && o.rules !== 2); })();
-function wtArgs(s, env) { const pos = [], kw = {}; wtSplitArgs(s).forEach(a => { const m = a.match(/^([A-Za-z_]\w*)\s*=(?!=)\s*(.+)$/); if (m) kw[m[1]] = wtEval(m[2], env); else { if (!DU_OLD && Object.keys(kw).length) throw { syn: "positional argument follows keyword argument" }; pos.push(wtEval(a, env)); } }); return { pos, kw }; }
+/* 22. 12. 2026: neznámy parameter a zlé ukotvenie hlási simulátor ako skutočný tkinter */
+const TK_OPT = { line: "fill width dash arrow smooth capstyle joinstyle arrowshape splinesteps dashoffset stipple state tags", rectangle: "fill outline width dash dashoffset stipple state tags", oval: "fill outline width dash dashoffset stipple state tags", polygon: "fill outline width dash dashoffset stipple smooth joinstyle splinesteps state tags", text: "fill text font anchor justify width angle underline stipple state tags" };
+function tkOptChk(t, K) { if (DU_OLD || !TK_OPT[t]) return; const L = TK_OPT[t].split(" "); Object.keys(K).forEach(k => { if (!L.includes(k)) throw { tcl: `unknown option "-${k}"` }; });
+  if (K.anchor !== undefined && !["n", "ne", "e", "se", "s", "sw", "w", "nw", "center"].includes(K.anchor)) throw { tcl: `bad anchor position "${K.anchor}": must be n, ne, e, se, s, sw, w, nw, or center` }; }
+function wtArgs(s, env) { const pos = [], kw = {}; wtSplitArgs(s).forEach(a => { const m = a.match(/^([A-Za-z_]\w*)\s*=(?!=)\s*(.+)$/); if (m) { if (!DU_OLD && m[1] in kw) throw { syn: "keyword argument repeated: " + m[1] }; kw[m[1]] = wtEval(m[2], env); } else { if (!DU_OLD && Object.keys(kw).length) throw { syn: "positional argument follows keyword argument" }; pos.push(wtEval(a, env)); } }); return { pos, kw }; }
 const WTMETH = ["create_line", "create_rectangle", "create_oval", "create_text", "create_polygon", "delete", "pack", "mainloop", "update", "after", "config", "configure"];
 function wtStrip(l) { let q = null; for (let i = 0; i < l.length; i++) { const c = l[i]; if (q) { if (c === q) q = null; } else if (c === "'" || c === '"') q = c; else if (c === "#") return l.slice(0, i); } return l; }
 function wtRun(code, opt = {}) {
@@ -935,7 +939,7 @@ function wtRun(code, opt = {}) {
     try {
       let m;
       if (/^import\s+tkinter$/.test(L)) { env.imp.tkinter = true; continue; }
-      if (/^from\s+tkinter\s+import\s+\*$/.test(L)) { env.imp.star = true; continue; }
+      if (/^from\s+tkinter\s+import\s*\*$/.test(L)) { env.imp.star = true; continue; }
       if (/^import\s+random$/.test(L)) { env.imp.random = true; continue; }
       if (/^import\s+\w+$/.test(L)) { const mod = L.split(/\s+/)[1]; return Object.assign(env, tb(i, `ModuleNotFoundError: No module named '${mod}'`)); }
       if ((m = L.match(/^([A-Za-z_]\w*)\s*=\s*(tkinter\.)?(\w+)\s*\((.*)\)$/)) && (m[2] || m[3] === "Canvas" || m[3] === "Tk") && /^(Canvas|Tk|canvas)$/.test(m[3])) {
@@ -958,13 +962,14 @@ function wtRun(code, opt = {}) {
         pts.forEach(v => { if (typeof v !== "number") throw { type: "could not convert string to float: '" + v + "'" }; });
         const need = { create_line: 4, create_rectangle: 4, create_oval: 4, create_text: 2, create_polygon: 6 }[meth];
         if (pts.length < need || (meth !== "create_text" && pts.length % 2)) throw { tcl: `wrong # coordinates: expected ${meth === "create_text" ? 2 : meth === "create_polygon" ? "at least 6" : meth === "create_line" ? "at least 4" : 4}, got ${pts.length}` };
-        const K = a.kw, sh = { t: meth.slice(7), pts, line: i + 1 };
+        const K = a.kw; tkOptChk(meth.slice(7), K); const sh = { t: meth.slice(7), pts, line: i + 1 };
         if (meth === "create_line") { sh.fill = K.fill !== undefined ? wtColor(K.fill) : "black"; sh.width = K.width || 1; if (K.arrow) { if (!["first", "last", "both", "none"].includes(K.arrow)) throw { tcl: `bad arrow spec "${K.arrow}": must be none, first, last, or both` }; sh.arrow = K.arrow; } if (K.dash) sh.dash = [].concat(K.dash); }
         if (meth === "create_rectangle" || meth === "create_oval") { sh.fill = K.fill !== undefined ? wtColor(K.fill) : ""; sh.outline = K.outline !== undefined ? wtColor(K.outline) : "black"; sh.width = K.width !== undefined ? K.width : 1; }
         if (meth === "create_polygon") { sh.fill = K.fill !== undefined ? wtColor(K.fill) : "black"; sh.outline = K.outline !== undefined ? wtColor(K.outline) : ""; sh.width = K.width || 1; }
         if (meth === "create_text") { sh.text = K.text !== undefined ? String(K.text) : ""; sh.fill = K.fill !== undefined ? wtColor(K.fill) : "black"; sh.anchor = K.anchor || "center"; let f = K.font; sh.font = Array.isArray(f) ? { fam: f[0], size: f[1] || 12, style: f.slice(2).join(" ") } : typeof f === "string" ? { fam: f.split(" ")[0], size: +f.split(" ")[1] || 12, style: f.split(" ").slice(2).join(" ") } : { fam: "TkDefaultFont", size: 9, style: "" }; }
         if (!env.canv) throw { name: obj };
         env.shapes.push(sh); continue; }
+      if ((m = L.match(/^([A-Za-z_]\w*)\s*(\+|-|\*|\/\/?|%)=\s*(.+)$/))) { env.vars[m[1]] = wtEval(`${m[1]} ${m[2]} (${m[3]})`, env); continue; }
       if ((m = L.match(/^([A-Za-z_]\w*)\s*=(?!=)\s*(.+)$/))) { env.vars[m[1]] = wtEval(m[2], env); continue; }
       if ((m = L.match(/^print\s*\((.*)\)$/))) { const a = wtArgs(m[1], env); env.out.push(a.pos.map(v => typeof v === "number" && !Number.isInteger(v) ? +v.toPrecision(15) : v).join(" ")); continue; }
       if ((m = L.match(/^([A-Za-z_]\w*)\s*\(/))) throw { name: m[1] };
@@ -1023,16 +1028,21 @@ function edSame(g, s) { if (g.t !== s.t || g.pts.length !== s.pts.length) return
   if (g.t === "line" && ((g.arrow || "none") !== (s.arrow || "none") || String(g.dash || "") !== String(s.dash || ""))) return false;
   if (g.t === "text" && (String(g.text).trim().toLowerCase() !== String(s.text).trim().toLowerCase() || (g.anchor || "center") !== (s.anchor || "center") || edFont(g.font) !== edFont(s.font))) return false;
   return true; }
-/* výplň farby pozadia: ak obrázok bez nej vyzerá úplne rovnako, uzná sa aj tvar bez fill */
+/* obrázok sa porovná aj ako celok: ak je zhodný, uzná sa každý zápis, ktorý ho nakreslil */
 function edPix(R, skip) { const c = document.createElement("canvas"); c.width = R.canv.w; c.height = R.canv.h; const x = c.getContext("2d", { willReadFrequently: true }); x.fillStyle = R.canv.bg; x.fillRect(0, 0, c.width, c.height);
-  R.shapes.forEach(g => { const p = g.pts; x.beginPath();
+  R.shapes.forEach(g => { const p = g.pts; x.beginPath(); x.setLineDash([]);
+    if (g.t === "text") { const f = g.font, A = g.anchor || "center"; x.font = `${/italic/.test(f.style) ? "italic " : ""}${/bold/.test(f.style) ? "bold " : ""}${Math.abs(f.size) * 1.33}px "${f.fam}", sans-serif`; x.fillStyle = g.fill; x.textAlign = /w$/.test(A) ? "left" : /e$/.test(A) && A !== "center" ? "right" : "center"; x.textBaseline = /^n/.test(A) ? "top" : /^s/.test(A) ? "bottom" : "middle"; x.fillText(g.text, p[0], p[1]); return; }
     if (g.t === "oval") x.ellipse((p[0] + p[2]) / 2, (p[1] + p[3]) / 2, Math.abs(p[2] - p[0]) / 2, Math.abs(p[3] - p[1]) / 2, 0, 0, 7); else if (g.t === "rectangle") x.rect(p[0], p[1], p[2] - p[0], p[3] - p[1]);
-    else if (g.t === "polygon" || g.t === "line") { for (let i = 0; i < p.length; i += 2) x.lineTo(p[i], p[i + 1]); if (g.t === "polygon") x.closePath(); } else return;
-    if (g.t !== "line" && g.fill && g !== skip) { x.fillStyle = g.fill; x.fill(); } const o = g.t === "line" ? g.fill : g.outline; if (o) { x.strokeStyle = o; x.lineWidth = g.width || 1; x.stroke(); } });
+    else { for (let i = 0; i < p.length; i += 2) x.lineTo(p[i], p[i + 1]); if (g.t === "polygon") x.closePath(); }
+    if (g.t !== "line" && g.fill && g !== skip) { x.fillStyle = g.fill; x.fill(); } const o = g.t === "line" ? g.fill : g.outline, w = g.width === undefined ? 1 : +g.width; if (g.dash) x.setLineDash([].concat(g.dash).map(Number)); if (o && w > 0) { x.strokeStyle = o; x.lineWidth = w; x.stroke(); }
+    if (g.arrow && g.arrow !== "none") { const n = p.length, tip = (x1, y1, x2, y2) => { const a = Math.atan2(y2 - y1, x2 - x1), q = Math.max(8, w * 3); x.beginPath(); x.moveTo(x2, y2); x.lineTo(x2 - q * Math.cos(a - .4), y2 - q * Math.sin(a - .4)); x.lineTo(x2 - q * Math.cos(a + .4), y2 - q * Math.sin(a + .4)); x.fillStyle = o; x.fill(); }; if (g.arrow !== "first") tip(p[n - 4], p[n - 3], p[n - 2], p[n - 1]); if (g.arrow !== "last") tip(p[2], p[3], p[0], p[1]); } });
   return x.getImageData(0, 0, c.width, c.height).data; }
+/* výplň farby pozadia: ak obrázok bez nej vyzerá úplne rovnako, uzná sa aj tvar bez fill */
 function edNoFill(G) { let A = null; G.shapes.forEach(g => { if (!["oval", "rectangle", "polygon"].includes(g.t) || !g.fill || edHex(g.fill) !== edHex(G.canv.bg)) return;
   A = A || edPix(G); const B = edPix(G, g); let same = true; for (let i = 0; i < A.length; i++) if (Math.abs(A[i] - B[i]) > 8) { same = false; break; } g.noFill = same; }); return G; }
-function edMatch(G, E, P) { if (!E || !E.canv || !E.packed) return 0; edNoFill(G);
+function edSamePic(G, E) { if (G.canv.w !== E.canv.w || G.canv.h !== E.canv.h || edHex(G.canv.bg) !== edHex(E.canv.bg) || !E.shapes.length) return false;
+  const A = edPix(G), B = edPix(E); let d = 0; for (let i = 0; i < A.length; i += 4) if (Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) > 12 && ++d > 6) return false; return true; }
+function edMatch(G, E, P) { if (!E || !E.canv || !E.packed) return 0; if (edSamePic(G, E)) return 100; edNoFill(G);
   let hit = 0, n = 0; if (P.cmp !== 0) { n = 3; hit += (E.canv.w === G.canv.w) + (E.canv.h === G.canv.h) + (edHex(E.canv.bg) === edHex(G.canv.bg)); }
   if (P.order) { let j = 0; E.shapes.forEach(s => { for (let k = j; k < G.shapes.length; k++) if (edSame(G.shapes[k], s)) { hit++; j = k + 1; break; } }); }
   else { const pool = E.shapes.slice(); G.shapes.forEach(g => { const i = pool.findIndex(s => edSame(g, s)); if (i >= 0) { hit++; pool.splice(i, 1); } }); }
@@ -1047,6 +1057,7 @@ function edTk(id, max, P, ins) {
         <div class="edide">${edWin(id, P.file, code, done)}<div class="edsh">${R ? `<span>===== RESTART: C:\\Users\\ziak\\${P.file} =====</span>\n${R.out.map(o => `<span class="o">${esc(o)}</span>\n`).join("")}${R.err ? `<span class="e">${esc(R.err)}</span>` : ""}` : `<span style="color:#888">Tu sa po spustení zobrazia správy a chyby.</span>`}</div></div>
           <div class="edwin edtk"><div class="edwt">🪶 tk<span class="dots">— ▢ ✕</span></div><div class="edbody">${R ? (R.err && !R.canv ? `<div class="tkempty">Program skončil chybou, okno sa neotvorilo.</div>` : wtSVG(R)) : `<div class="tkempty">Okno sa otvorí po spustení programu.</div>`}</div></div></div>
         ${R ? `<div class="axo">${REVEAL() ? `<span class="lab">${P.prop ? "splnené pri opakovanom spustení:" : "zhoda s cieľom:"}</span><span class="readout">${pct} %</span>` : ""}${R.err && !done ? `<span class="lab" style="color:${C.bad}">Program skončil chybou, oprav ju podľa červeného hlásenia.</span>` : (pct < 100 || !REVEAL()) && !done ? `<span class="lab">Porovnaj svoje okno s cieľom a uprav program.</span>` : ""}</div>` : ""}
+        ${P.chk && st.run != null && !done && P.chk(st.run) !== true ? `<p style="margin:8px 0;padding:8px 12px;border-radius:10px;background:#FFF4D6;color:#5A3D00"><b>⚠️ Zatiaľ by si nedostal body:</b> ${P.chk(st.run)}</p>` : ""}
         ${done && ck !== true ? `<p class="why miss">${ck}</p>` : ""}
         ${done ? (S.t[id].score >= max ? `<p class="why good">Program spĺňa zadanie. ✔</p>` : `<p class="why miss">Vzorové riešenie:</p><pre class="edsol">${esc(P.sol.trim())}</pre>`) : ""}` +
         checkBar(T, st.run != null, "Najprv program spusti (▶ Run Module alebo F5)."); },
