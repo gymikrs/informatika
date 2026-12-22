@@ -307,6 +307,14 @@ const TESTY_VSETKY = [1, 2]; /* stĺpce TEST_1 a TEST_2 má každá skupina */
 const NOVE_KEY = "ucitelNoveOd2", NOVE_DEF = new Date(2026, 11, 20, 15, 0).getTime();
 const isoLoc = t => { const d = new Date(t); return iso(d) + "T" + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
 function noveOd() { const v = $("#fNove").value; const t = v ? new Date(v).getTime() : NaN; return isNaN(t) ? null : t; }
+/* Ručná známka platí, kým žiak úlohu neodovzdá neskôr (po tvojom zápise) – potom platí známka z odovzdania. */
+const PRAVIDLO_OD = new Date(2026, 11, 22, 11, 0).getTime(); /* odkedy to platí; dovtedy prepísané známky sa porovnávajú po starom */
+const vyber = (L, best) => !L.length ? null : best ? L.slice().sort((a, b) => (a.z || 9) - (b.z || 9) || (b.pct || 0) - (a.pct || 0))[0] : L[L.length - 1];
+function platna(L, op, best) { /* L = odovzdania zoradené podľa času */
+  if (!op || !op.z) return { pick: vyber(L, best), op: null, stara: null };
+  const po = op.kedy ? L.filter(v => v.z && v.cas > op.kedy) : [];
+  return po.length ? { pick: vyber(po, best), op: null, stara: op } : { pick: vyber(L, best), op, stara: null };
+}
 function matrix(V) {
   const best = $("#fPokus").value === "best", S = new Map(), H = new Set(), t = $("#fTrieda").value, q = strip($("#fQ").value.trim());
   if (RAW.roster) (t === "*" ? RAW.RS.G : RAW.RS.G.filter(g => g.id === t)).forEach(g => g.st.forEach(s => { if (!q || strip(s.zobraz).includes(q) || V.some(v => v.st === s)) S.set(s.id, { meno: s.zobraz, st: s, sort: strip(s.pr + " " + s.me), cells: {} }); }));
@@ -321,10 +329,11 @@ function matrix(V) {
   S.forEach((s, k) => { s.key = s.st ? s.st.id : "meno:" + k; Object.values(s.cells).forEach(c => { c.list.sort((a, b) => a.cas - b.cas); c.pick = best ? c.list.slice().sort((a, b) => (a.z || 9) - (b.z || 9) || (b.pct || 0) - (a.pct || 0))[0] : c.list[c.list.length - 1]; }); });
   OPM.forEach((o, key) => { const i = key.indexOf("||"), sk = key.slice(0, i), h = key.slice(i + 2); const s = [...S.values()].find(x => x.key === sk); if (!s || !o.z) return; if (!s.cells[h]) s.cells[h] = { list: [], pick: null }; H.add(h); });
   const NOV = noveOd();
-  S.forEach(s => Object.entries(s.cells).forEach(([h, c]) => { c.op = OPM.get(s.key + "||" + h) || null; c.z = c.op && c.op.z ? c.op.z : (c.pick ? c.pick.z : null);
+  S.forEach(s => Object.entries(s.cells).forEach(([h, c]) => { const op0 = OPM.get(s.key + "||" + h) || null, zz = p => p.op ? p.op.z : p.pick ? p.pick.z : null, P = platna(c.list, op0, best);
+    c.op = P.op; c.stara = P.stara; c.pick = P.pick; c.z = zz(P);
     /* známka k času „Nové známky od“ – ak sa odvtedy objavila alebo zmenila, je nová (na prepis do EduPage) */
-    if (c.z && NOV) { const old = c.list.filter(v => (v.cas || 0) <= NOV), pk = old.length ? (best ? old.slice().sort((a, b) => (a.z || 9) - (b.z || 9) || (b.pct || 0) - (a.pct || 0))[0] : old[old.length - 1]) : null, opo = c.op && c.op.z && (c.op.kedy || 0) <= NOV ? c.op : null;
-      c.pred = opo ? opo.z : pk ? pk.z : null; c.nova = c.pred !== c.z; } }));
+    if (c.z && NOV) { const old = c.list.filter(v => (v.cas || 0) <= NOV), opo = op0 && op0.z && (op0.kedy || 0) <= NOV ? op0 : null;
+      c.pred = opo && NOV < PRAVIDLO_OD ? opo.z : zz(platna(old, opo, best)); c.nova = c.pred !== c.z; } }));
   const first = {}; V.forEach(v => { const hc = colOf(v.hod); if (!first[hc] || v.cas < first[hc]) first[hc] = v.cas; });
   const ho = $("#fHod").value, cmpH = ho === "num" ? hodSort : ho === "numd" ? (a, b) => hodSort(b, a) : ho === "date" ? (a, b) => (first[a] || 0) - (first[b] || 0) || hodSort(a, b) : (a, b) => (first[b] || 0) - (first[a] || 0) || hodSort(a, b);
   const all = [...H].sort(cmpH), hodL = all.filter(h => kindOf(h) === "h"), duL = all.filter(h => kindOf(h) === "d"), tsL = all.filter(h => kindOf(h) === "t").sort(hodSort);
@@ -361,13 +370,13 @@ function viewTab(V, R, M) {
     if (!c) { const num = (x.match(/^\d+(?:\.\d+)+/) || [""])[0]; return `<td class="${cls}">${k === "h" && num && roz.has(sid + "|" + num) ? `<span class="zr ce" ${ed} data-tip="rozpracovaná, ešte neodovzdaná – klikni pre zadanie známky"></span>` : `<span class="zn ce" ${ed} data-tip="${esc(s.meno)} – ${esc(disp(x))}: neodovzdané – klikni pre zadanie známky"></span>`}</td>`; }
     CELLS.set(s.key + "||" + x, c); const p = c.pick, z = c.z, n = c.list.length, nw = !!c.nova;
     const dl = s.st ? termin(s.st.sk, lessonKey(x)) : null, f0 = n ? c.list[0].cas : 0, late = !c.op && n && dl != null && f0 > dl;
-    const tip = `${disp(x)}\n${p ? `${p.body} · známka ${p.z || "?"}` : "neodovzdané"}${c.op ? `\n✎ zmenené na ${c.op.z}${c.op.pozn ? ` (${c.op.pozn})` : ""}` : ""} · váha ${wtxt(W_OF[k])}${p ? `\n${fmt(p.cas)}` : ""}${p && p.meno !== s.meno ? `\nzapísal(a) sa ako: ${p.meno}, ${p.triedaZ}` : ""}${p && k === "t" && p.hod !== x ? `\n${p.hod}` : ""}${n > 1 ? `\npokusov: ${n} (${c.list.map(v => v.z || "?").join(", ")})` : ""}${late ? `\n⏰ dorobená chýbajúca úloha: ${fmt(f0)} (termín bol ${fmt(dl)})` : ""}${nw ? `\n🆕 nová známka na prepis do EduPage${c.pred ? ` (predtým ${c.pred})` : ""}` : ""}\nklikni pre zmenu známky`;
+    const tip = `${disp(x)}\n${p ? `${p.body} · známka ${p.z || "?"}` : "neodovzdané"}${c.op ? `\n✎ zmenené na ${c.op.z}${c.op.pozn ? ` (${c.op.pozn})` : ""}` : ""}${c.stara ? `\n✓ odovzdané po tvojom zápise, predtým od teba ${c.stara.z}${c.stara.pozn ? ` (${c.stara.pozn})` : ""}` : ""} · váha ${wtxt(W_OF[k])}${p ? `\n${fmt(p.cas)}` : ""}${p && p.meno !== s.meno ? `\nzapísal(a) sa ako: ${p.meno}, ${p.triedaZ}` : ""}${p && k === "t" && p.hod !== x ? `\n${p.hod}` : ""}${n > 1 ? `\npokusov: ${n} (${c.list.map(v => v.z || "?").join(", ")})` : ""}${late ? `\n⏰ dorobená chýbajúca úloha: ${fmt(f0)} (termín bol ${fmt(dl)})` : ""}${nw ? `\n🆕 nová známka na prepis do EduPage${c.pred ? ` (predtým ${c.pred})` : ""}` : ""}\nklikni pre zmenu známky`;
     return `<td class="${cls}"><span class="z z${z || 5} ce${n > 1 ? " r" : ""}${c.op ? " zo" : ""}${nw ? " nw" : ""}" data-n="${n}" ${ed} data-orig="${p ? p.z || "" : ""}" data-tip="${esc(tip)}">${z || "?"}${late ? `<i class="lt">⏰</i>` : ""}</span></td>`; };
   const ma = (s, L) => L.filter(x => s.cells[x] && (s.cells[x].list.length || s.cells[x].z)).length;
   M.st.forEach(s => {
     h += `<tr><th class="l${s.st ? " ce" : ""}"${s.st ? ` data-st="${esc(s.st.id)}" title="klikni pre opravu mena"` : ""}>${esc(s.meno)}${s.st && s.st.km && s.st.km !== s.st.sk ? ` <span class="muted" style="font-weight:400;font-size:12px">${esc(s.st.km)}</span>` : ""}</th>` + GR.map(([k, L]) => L.map((x, i) => cell(s, x, k, i)).join("")).join("") +
       `<td class="du1">${ma(s, M.hodL)} / ${M.hodL.length}</td><td>${ma(s, M.duL)} / ${M.duL.length}</td><td>${ma(s, M.tsL)} / ${M.tsL.length}</td><td><b data-tip="${esc(`hodiny: ${s.w.nh} × váha ${wtxt(W_HOD)}, DÚ: ${s.w.nd} × váha ${wtxt(W_DU)}, testy: ${s.w.nt} × váha ${wtxt(W_TEST)}`)}">${f2(s.w.v)}</b></td></tr>`; });
-  h += `</tbody></table></div><div class="lg">${[1, 2, 3, 4, 5].map(z => `<span><i style="background:${COLS[z]}"></i>${z}</span>`).join("")}<span><i style="background:#F1F3F7"></i>neodovzdané</span><span><i style="background:#FFF8E5;border:2px dashed #F2A516"></i>rozpracovaná</span><span>malé číslo = počet pokusov</span><span><i style="background:#fff;border:2px solid #16213A"></i><b>tučné na bielom</b> = nová známka od ${esc(fmt(noveOd()))} (na prepis do EduPage)</span><span>⏰ = dorobená chýbajúca úloha (hodina/test po 15:00 v deň hodiny, DÚ po 7 dňoch)</span><span><i style="background:#fff;box-shadow:0 0 0 2px #7A3FC2"></i>✎ známka zmenená tebou (klikni na ľubovoľné políčko)</span><span>Vážený priemer = (Σ známka × váha) / Σ váh; hodina 0,5, DÚ 0,25, test 1</span></div>`;
+  h += `</tbody></table></div><div class="lg">${[1, 2, 3, 4, 5].map(z => `<span><i style="background:${COLS[z]}"></i>${z}</span>`).join("")}<span><i style="background:#F1F3F7"></i>neodovzdané</span><span><i style="background:#FFF8E5;border:2px dashed #F2A516"></i>rozpracovaná</span><span>malé číslo = počet pokusov</span><span><i style="background:#fff;border:2px solid #16213A"></i><b>tučné na bielom</b> = nová známka od ${esc(fmt(noveOd()))} (na prepis do EduPage)</span><span>⏰ = dorobená chýbajúca úloha (hodina/test po 15:00 v deň hodiny, DÚ po 7 dňoch)</span><span><i style="background:#fff;box-shadow:0 0 0 2px #7A3FC2"></i>✎ známka zmenená tebou (klikni na ľubovoľné políčko); ak žiak úlohu odovzdá neskôr, platí známka z odovzdania</span><span>Vážený priemer = (Σ známka × váha) / Σ váh; hodina 0,5, DÚ 0,25, test 1</span></div>`;
   return h;
 }
 function viewHod(V, R, M) {
@@ -516,10 +525,10 @@ $("#view").addEventListener("click", e => {
 let ED = null, EDZ = null;
 $("#edZ").innerHTML = [1, 2, 3, 4, 5].map(z => `<button data-z="${z}" style="background:${COLS[z]}">${z}</button>`).join("");
 $("#edZ").addEventListener("click", e => { const b = e.target.closest("[data-z]"); if (!b) return; EDZ = b.dataset.z; [...$("#edZ").children].forEach(x => x.classList.toggle("on", x === b)); });
-$("#view").addEventListener("click", e => { const c = e.target.closest("[data-ed]"); if (!c) return; const [ziak, hodina] = c.dataset.ed.split("||"), op = OPM.get(c.dataset.ed);
-  ED = { key: c.dataset.ed, ziak, hodina: op ? op.h : hodina, orig: c.dataset.orig || "" }; EDZ = op && op.z ? String(op.z) : (c.dataset.orig || null);
-  $("#edT").textContent = c.dataset.who; $("#edS").textContent = disp(c.dataset.ed.split("||")[1]) + (ED.orig ? ` · známka z hodiny: ${ED.orig}` : " · neodovzdané") + (op ? ` · zmenené na ${op.z}` : "");
-  [...$("#edZ").children].forEach(x => x.classList.toggle("on", x.dataset.z === EDZ)); $("#edN").value = op ? op.pozn || "" : ""; $("#edRe").hidden = !op; $("#edE").textContent = ""; { const cc = CELLS.get(c.dataset.ed); $("#edDelBox").hidden = !((cc && cc.list.length) || op); $("#edDelBox").innerHTML = `<button class="btn" id="edDel" style="background:var(--g5);padding:6px 12px">🗑 Vymazať známku</button>`; }
+$("#view").addEventListener("click", e => { const c = e.target.closest("[data-ed]"); if (!c) return; const [ziak, hodina] = c.dataset.ed.split("||"), op = OPM.get(c.dataset.ed), cel = CELLS.get(c.dataset.ed), opA = cel && cel.stara ? null : op; /* opA = ručná známka, ktorá ešte platí */
+  ED = { key: c.dataset.ed, ziak, hodina: op ? op.h : hodina, orig: c.dataset.orig || "" }; EDZ = opA && opA.z ? String(opA.z) : (c.dataset.orig || null);
+  $("#edT").textContent = c.dataset.who; $("#edS").textContent = disp(c.dataset.ed.split("||")[1]) + (ED.orig ? ` · známka z hodiny: ${ED.orig}` : " · neodovzdané") + (opA ? ` · zmenené na ${opA.z}` : op ? ` · predtým od teba ${op.z}` : "");
+  [...$("#edZ").children].forEach(x => x.classList.toggle("on", x.dataset.z === EDZ)); $("#edN").value = opA ? opA.pozn || "" : ""; $("#edRe").hidden = !opA; $("#edE").textContent = ""; { const cc = CELLS.get(c.dataset.ed); $("#edDelBox").hidden = !((cc && cc.list.length) || op); $("#edDelBox").innerHTML = `<button class="btn" id="edDel" style="background:var(--g5);padding:6px 12px">🗑 Vymazať známku</button>`; }
   const r = c.getBoundingClientRect(), bx = $("#edbox"); bx.style.display = "block"; bx.style.left = Math.max(8, Math.min(r.left - 120, innerWidth - 356)) + "px"; bx.style.top = (r.bottom + 8 + 260 > innerHeight ? Math.max(8, r.top - 250) : r.bottom + 8) + "px"; tip.style.display = "none"; });
 const edClose = () => { $("#edbox").style.display = "none"; ED = null; };
 $("#edNo").onclick = edClose;
@@ -527,7 +536,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") edClose(); }
 async function edSave(znamka) { if (!ED) return; $("#edE").textContent = ""; $("#edOk").disabled = $("#edRe").disabled = true;
   try { const r = await api({ akcia: "oprava", heslo: heslo(), ziak: ED.ziak, hodina: ED.hodina, znamka, povodna: ED.orig, poznamka: $("#edN").value.trim() }); if (!r.ok) throw new Error(r.err); edClose(); await load(heslo()); }
   catch (er) { $("#edE").textContent = "Nepodarilo sa uložiť, skús znova."; } finally { $("#edOk").disabled = $("#edRe").disabled = false; } }
-$("#edOk").onclick = () => { if (!EDZ) { $("#edE").textContent = "Vyber známku."; return; } if (EDZ === ED.orig && !OPM.get(ED.key) && !$("#edN").value.trim()) { edClose(); return; } edSave(EDZ); };
+$("#edOk").onclick = () => { if (!EDZ) { $("#edE").textContent = "Vyber známku."; return; } if (EDZ === ED.orig && (!OPM.get(ED.key) || (CELLS.get(ED.key) || {}).stara) && !$("#edN").value.trim()) { edClose(); return; } edSave(EDZ); };
 $("#edRe").onclick = () => edSave("");
 $("#edbox").addEventListener("click", async e => {
   if (!ED) return; const key = ED.key, c = CELLS.get(key), op = OPM.get(key), n = c ? c.list.length : 0;

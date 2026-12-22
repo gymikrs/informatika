@@ -96,10 +96,11 @@ tbody tr:nth-child(even) td{background:#FAFBFD}
       <a class="btn" id="poznA" target="_blank" rel="noopener">Otvoriť poznámky ▶</a>
     </div>
     <div class="card miss" id="missBox"></div>
+    <div class="card miss" id="oprBox" hidden></div>
     <div class="card"><div class="sec-h hd"><h2>📘 Hodiny</h2><span class="muted" style="font-size:13px">váha známky 0,5</span></div><div id="tHod"></div></div>
     <div class="card"><div class="sec-h du"><h2>🏠 Domáce úlohy</h2><span class="muted" style="font-size:13px">váha známky 0,25</span></div><div id="tDu"></div></div>
     <div class="card"><div class="sec-h ts"><h2>📝 Testy</h2><span class="muted" style="font-size:13px">váha známky 1</span></div><div id="tTs"></div></div>
-    <div class="lg">Vážený priemer = (súčet známka × váha) / súčet váh. Ak máš z hodiny viac pokusov, počíta sa posledný. Fialový rámik = známku upravil učiteľ. Údaje: <span id="stamp"></span></div>
+    <div class="lg">Vážený priemer = (súčet známka × váha) / súčet váh. Ak máš z hodiny viac pokusov, počíta sa posledný. Fialový rámik = známku zapísal učiteľ; ak úlohu odovzdáš neskôr, platí známka z odovzdania. Údaje: <span id="stamp"></span></div>
   </div>
 </div>
 
@@ -183,7 +184,7 @@ function render() {
   const NAZ = new Map((D.nazvy || []).map(r => [hodFix(r[0]), String(r[1] || "").trim()]).filter(r => r[0] && r[1])), NAZK = new Map();
   NAZ.forEach((n, h) => { const k = lessonKey(h); if (k) NAZK.set(k, n); });
   const disp = (h, fb) => NAZ.get(h) || NAZK.get(lessonKey(h)) || fb || h;
-  const OP = new Map((D.opravy || []).map(r => [hodKey(hodFix(r[0])), { z: zn(r[1]), pozn: r[2] }]));
+  const OP = new Map((D.opravy || []).map(r => [hodKey(hodFix(r[0])), { z: zn(r[1]), pozn: r[2], kedy: r[3] ? parseCas(r[3]) : 0 }]));
   const all = (D.vysledky || []).map(r => ({ cas: parseCas(r[0]), hod: hodKey(r[1]), body: r[2], p: parseBody(r[2]), z: zn(r[3]) })).filter(x => x.hod);
   const mine = all.filter(x => inP(x.cas));
   /* pevné hodiny a DÚ skupiny zo stlpce.js (zobrazia sa, aj keď ich nikto neodovzdal) */
@@ -199,7 +200,10 @@ function render() {
   const OPK = new Map(); OP.forEach((op, h) => { if (op.z) { const k = lessonKey(h); if (k) OPK.set(k, op); } });
   const opOf = h => OP.get(h) || OPK.get(lessonKey(h)) || null;
   OP.forEach((op, h) => { h = gKey(h); if (op.z && !G.has(h)) { const k = lessonKey(h); if ([...G.keys()].some(g => lessonKey(g) === k)) return; if (CFG.has(k) || mine.some(x => lessonKey(x.hod) === k) || (D.trieda || []).some(r => inP(parseCas(r[0])) && lessonKey(r[1]) === k)) G.set(h, []); } });
-  const rows = [...G.entries()].map(([h, L]) => { L.sort((a, b) => a.cas - b.cas); const last = L[L.length - 1] || null, op = opOf(h); return { h, kd: kindOf(h), du: kindOf(h) === "d", key: lessonKey(h), last, n: L.length, op: op && op.z ? op : null, z: op && op.z ? op.z : last ? last.z : null }; })
+  const rows = [...G.entries()].map(([h, L]) => { L.sort((a, b) => a.cas - b.cas); const op0 = opOf(h), op = op0 && op0.z ? op0 : null;
+      /* známka od učiteľa platí, kým žiak úlohu neodovzdá neskôr – potom platí známka z odovzdania (rovnako ako v prehľade učiteľa) */
+      const po = op && op.kedy ? L.filter(x => x.z && x.cas > op.kedy) : [], last = po[po.length - 1] || L[L.length - 1] || null, plati = op && !po.length ? op : null;
+      return { h, kd: kindOf(h), du: kindOf(h) === "d", key: lessonKey(h), last, n: L.length, op: plati, stara: op && po.length ? op : null, z: plati ? plati.z : last ? last.z : null }; })
     .sort((a, b) => keySort(a.key, b.key) || a.h.localeCompare(b.h, "sk"));
   const hod = rows.filter(r => r.kd === "h"), du = rows.filter(r => r.kd === "d"), ts = rows.filter(r => r.kd === "t");
   let sw = 0, sz = 0; rows.forEach(r => { if (r.z) { const w = r.kd === "t" ? W_TEST : r.kd === "d" ? W_DU : W_HOD; sw += w; sz += w * r.z; } });
@@ -221,9 +225,16 @@ function render() {
        <ul class="ml">${miss.map(m => `<li><span class="tag${m.kd === "t" ? " ts" : m.du ? " du" : ""}">${m.kd === "t" ? "📝 Test" : m.du ? "🏠 DÚ" : "📘 Hodina"}</span><span class="t">${esc(m.nazov)}</span>${m.url ? `<a class="btn" href="${esc(m.url)}" target="_blank" rel="noopener">Otvoriť ▶</a>` : `<span class="muted" style="font-size:13px">odkaz nájdeš v katalógu na gymrs.eu</span>`}</li>`).join("")}</ul>`
     : `<h2 style="color:var(--g1);margin:0">✓ Nič ti nechýba</h2><div class="muted" style="font-size:13px;margin-top:4px">Máš odovzdané všetko, čo tvoja skupina v tomto období robila.</div>`;
 
+  /* päťka od učiteľa za neodovzdanú úlohu: odkaz na úlohu ostáva, kým ju žiak neodovzdá */
+  const opr = rows.filter(r => r.op && r.op.z === 5 && r.key && !all.some(x => lessonKey(x.hod) === r.key)).map(r => { const l = najdi(r.key, cls), nazov = r.kd === "t" ? disp(r.h, l ? l.title : r.h) : disp(r.h, l ? l.title : r.h), l2 = l || najdi(r.key, cls, nazov); return { kd: r.kd, nazov, url: l2 ? l2.url : "" }; });
+  $("#oprBox").hidden = !opr.length;
+  $("#missBox").hidden = !miss.length && !!opr.length; /* „Nič ti nechýba“ by tu miatlo */
+  $("#oprBox").innerHTML = opr.length ? `<h2 style="color:var(--du)">✎ Môžeš si opraviť známku (${opr.length})</h2><div class="muted" style="font-size:13px;margin-bottom:6px">Za tieto neodovzdané úlohy máš od učiteľa 5. Keď úlohu dorobíš a odošleš, bude platiť známka z odovzdania.</div>
+       <ul class="ml">${opr.map(m => `<li><span class="tag${m.kd === "t" ? " ts" : m.kd === "d" ? " du" : ""}">${m.kd === "t" ? "📝 Test" : m.kd === "d" ? "🏠 DÚ" : "📘 Hodina"}</span><span class="t">${esc(m.nazov)}</span>${m.url ? `<a class="btn" href="${esc(m.url)}" target="_blank" rel="noopener">Otvoriť ▶</a>` : `<span class="muted" style="font-size:13px">odkaz nájdeš v katalógu na gymrs.eu</span>`}</li>`).join("")}</ul>` : "";
+
   const table = L => L.length ? `<div class="tw"><table><thead><tr><th class="l">Názov</th><th class="hide-m">Odovzdané</th><th>Body</th><th>Známka</th></tr></thead><tbody>${L.map(r => {
       const name = esc(r.kd === "t" ? disp(r.h, r.last ? r.last.hod : r.h) : disp(r.h));
-      return `<tr><td class="l">${name}${r.n > 1 ? ` <span class="muted" style="font-size:12px">(${r.n} pokusy, počíta sa posledný)</span>` : ""}${r.op ? `<div class="note">✎ známku upravil učiteľ${r.op.pozn ? ": " + esc(r.op.pozn) : ""}${r.last && r.last.z ? ` (pôvodne ${r.last.z})` : ""}</div>` : ""}</td><td class="hide-m">${r.last ? esc(fmt(r.last.cas)) : "–"}</td><td>${r.last ? esc(r.last.body) : "–"}</td><td><span class="z z${r.z || 0}${r.op ? " zo" : ""}">${r.z || "?"}</span></td></tr>`; }).join("")}</tbody></table></div>`
+      return `<tr><td class="l">${name}${r.n > 1 ? ` <span class="muted" style="font-size:12px">(${r.n} pokusy, počíta sa posledný)</span>` : ""}${r.op ? `<div class="note">✎ známku upravil učiteľ${r.op.pozn ? ": " + esc(r.op.pozn) : ""}${r.last && r.last.z ? ` (pôvodne ${r.last.z})` : ""}</div>` : ""}${r.stara && r.stara.z !== r.z ? `<div class="note">✓ opravené odovzdaním (predtým ${r.stara.z})</div>` : ""}</td><td class="hide-m">${r.last ? esc(fmt(r.last.cas)) : "–"}</td><td>${r.last ? esc(r.last.body) : "–"}</td><td><span class="z z${r.z || 0}${r.op ? " zo" : ""}">${r.z || "?"}</span></td></tr>`; }).join("")}</tbody></table></div>`
     : `<div class="empty">V tomto období zatiaľ nič.</div>`;
   $("#tHod").innerHTML = table(hod); $("#tDu").innerHTML = table(du); $("#tTs").innerHTML = table(ts);
 }
