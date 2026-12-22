@@ -313,12 +313,12 @@ const novOdSk = sk => (sk && novSk()[sk]) || Number(localStorage.getItem(NOVE_KE
 const novRozsah = () => { const t = $("#fTrieda").value; return !t || t === "*" || t === "?" ? "" : t; }; /* "" = všetky skupiny */
 function novUloz(t) { const sk = novRozsah(), m = novSk(); if (sk) { m[sk] = t; localStorage.setItem(NOVE_SK, JSON.stringify(m)); } else { localStorage.setItem(NOVE_KEY, String(t)); localStorage.removeItem(NOVE_SK); } }
 const novOdText = () => !novRozsah() && Object.keys(novSk()).length ? "posledného prepisu každej skupiny" : fmt(novOdSk(novRozsah()));
-/* Ručná známka platí, kým žiak úlohu neodovzdá neskôr (po tvojom zápise) – potom platí známka z odovzdania. */
+/* Ručná známka platí, kým žiak úlohu neodovzdá neskôr (po tvojom zápise) na lepšiu známku – potom platí známka z odovzdania; zhoršiť ju odovzdaním nemôže. */
 const PRAVIDLO_OD = new Date(2026, 11, 22, 11, 0).getTime(); /* odkedy to platí; dovtedy prepísané známky sa porovnávajú po starom */
 const vyber = (L, best) => !L.length ? null : best ? L.slice().sort((a, b) => (a.z || 9) - (b.z || 9) || (b.pct || 0) - (a.pct || 0))[0] : L[L.length - 1];
 function platna(L, op, best) { /* L = odovzdania zoradené podľa času */
   if (!op || !op.z) return { pick: vyber(L, best), op: null, stara: null };
-  const po = op.kedy ? L.filter(v => v.z && v.cas > op.kedy) : [];
+  const po = op.kedy ? L.filter(v => v.z && v.cas > op.kedy && v.z < op.z) : [];
   return po.length ? { pick: vyber(po, best), op: null, stara: op } : { pick: vyber(L, best), op, stara: null };
 }
 function matrix(V) {
@@ -381,7 +381,7 @@ function viewTab(V, R, M) {
   M.st.forEach(s => {
     h += `<tr><th class="l${s.st ? " ce" : ""}"${s.st ? ` data-st="${esc(s.st.id)}" title="klikni pre opravu mena"` : ""}>${esc(s.meno)}${s.st && s.st.km && s.st.km !== s.st.sk ? ` <span class="muted" style="font-weight:400;font-size:12px">${esc(s.st.km)}</span>` : ""}</th>` + GR.map(([k, L]) => L.map((x, i) => cell(s, x, k, i)).join("")).join("") +
       `<td class="du1">${ma(s, M.hodL)} / ${M.hodL.length}</td><td>${ma(s, M.duL)} / ${M.duL.length}</td><td>${ma(s, M.tsL)} / ${M.tsL.length}</td><td><b data-tip="${esc(`hodiny: ${s.w.nh} × váha ${wtxt(W_HOD)}, DÚ: ${s.w.nd} × váha ${wtxt(W_DU)}, testy: ${s.w.nt} × váha ${wtxt(W_TEST)}`)}">${f2(s.w.v)}</b></td></tr>`; });
-  h += `</tbody></table></div><div class="lg">${[1, 2, 3, 4, 5].map(z => `<span><i style="background:${COLS[z]}"></i>${z}</span>`).join("")}<span><i style="background:#F1F3F7"></i>neodovzdané</span><span><i style="background:#FFF8E5;border:2px dashed #F2A516"></i>rozpracovaná</span><span>malé číslo = počet pokusov</span><span><i style="background:#fff;border:2px solid #16213A"></i><b>tučné na bielom</b> = nová známka od ${esc(novOdText())} (na prepis do EduPage)</span><span>⏰ = dorobená chýbajúca úloha (hodina/test po 15:00 v deň hodiny, DÚ po 7 dňoch)</span><span><i style="background:#fff;box-shadow:0 0 0 2px #7A3FC2"></i>✎ známka zmenená tebou (klikni na ľubovoľné políčko); ak žiak úlohu odovzdá neskôr, platí známka z odovzdania</span><span>Vážený priemer = (Σ známka × váha) / Σ váh; hodina 0,5, DÚ 0,25, test 1</span></div>`;
+  h += `</tbody></table></div><div class="lg">${[1, 2, 3, 4, 5].map(z => `<span><i style="background:${COLS[z]}"></i>${z}</span>`).join("")}<span><i style="background:#F1F3F7"></i>neodovzdané</span><span><i style="background:#FFF8E5;border:2px dashed #F2A516"></i>rozpracovaná</span><span>malé číslo = počet pokusov</span><span><i style="background:#fff;border:2px solid #16213A"></i><b>tučné na bielom</b> = nová známka od ${esc(novOdText())} (na prepis do EduPage)</span><span>⏰ = dorobená chýbajúca úloha (hodina/test po 15:00 v deň hodiny, DÚ po 7 dňoch)</span><span><i style="background:#fff;box-shadow:0 0 0 2px #7A3FC2"></i>✎ známka zmenená tebou (klikni na ľubovoľné políčko); ak ju žiak neskôr odovzdá na lepšiu známku, platí tá lepšia</span><span>Vážený priemer = (Σ známka × váha) / Σ váh; hodina 0,5, DÚ 0,25, test 1</span></div>`;
   return h;
 }
 function viewHod(V, R, M) {
