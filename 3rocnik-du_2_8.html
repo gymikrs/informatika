@@ -918,7 +918,10 @@ function wtEval(src, env) {
   const r = add(); if (p !== t.length) throw { syn: "invalid syntax" }; return r;
 }
 function wtSplitArgs(s) { const out = []; let d = 0, q = null, cur = ""; for (const c of s) { if (q) { cur += c; if (c === q) q = null; continue; } if (c === "'" || c === '"') { q = c; cur += c; continue; } if (c === "(") d++; if (c === ")") d--; if (c === "," && d === 0) { out.push(cur); cur = ""; continue; } cur += c; } if (cur.trim()) out.push(cur); return out.map(x => x.trim()); }
-function wtArgs(s, env) { const pos = [], kw = {}; wtSplitArgs(s).forEach(a => { const m = a.match(/^([A-Za-z_]\w*)\s*=(?!=)\s*(.+)$/); if (m) kw[m[1]] = wtEval(m[2], env); else pos.push(wtEval(a, env)); }); return { pos, kw }; }
+/* 22. 12. 2026: kto DÚ odoslal alebo rozpracoval pred skrátením, má ďalej pôvodnú verziu (15 úloh, 30 ⭐), aby sa mu nezmenili body */
+const DU_OLD = (() => { const g = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const d = g("du-3r28-done-v1"), o = g("du-3r28-v2"); return !!(d && !(d.snap && d.snap.rules === 2) || o && o.started && o.rules !== 2); })();
+function wtArgs(s, env) { const pos = [], kw = {}; wtSplitArgs(s).forEach(a => { const m = a.match(/^([A-Za-z_]\w*)\s*=(?!=)\s*(.+)$/); if (m) kw[m[1]] = wtEval(m[2], env); else { if (!DU_OLD && Object.keys(kw).length) throw { syn: "positional argument follows keyword argument" }; pos.push(wtEval(a, env)); } }); return { pos, kw }; }
 const WTMETH = ["create_line", "create_rectangle", "create_oval", "create_text", "create_polygon", "delete", "pack", "mainloop", "update", "after", "config", "configure"];
 function wtStrip(l) { let q = null; for (let i = 0; i < l.length; i++) { const c = l[i]; if (q) { if (c === q) q = null; } else if (c === "'" || c === '"') q = c; else if (c === "#") return l.slice(0, i); } return l; }
 function wtRun(code, opt = {}) {
@@ -1014,13 +1017,22 @@ function edSame(g, s) { if (g.t !== s.t || g.pts.length !== s.pts.length) return
   const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 2), rev = p => { const r = []; for (let i = p.length - 2; i >= 0; i -= 2) r.push(p[i], p[i + 1]); return r; };
   const revOk = g.t === "line" && !g.arrow || g.t === "line" && g.arrow === "both";
   if (!near(g.pts, s.pts) && !(revOk && near(g.pts, rev(s.pts)))) return false;
-  if (edHex(g.fill) !== edHex(s.fill)) return false;
+  if (edHex(g.fill) !== edHex(s.fill) && !(g.noFill && edHex(s.fill) === "none")) return false;
   if (g.t !== "line" && g.t !== "text" && edHex(g.outline) !== edHex(s.outline)) return false;
   if (g.t !== "text" && (g.width || 1) !== (s.width || 1)) return false;
   if (g.t === "line" && ((g.arrow || "none") !== (s.arrow || "none") || String(g.dash || "") !== String(s.dash || ""))) return false;
   if (g.t === "text" && (String(g.text).trim().toLowerCase() !== String(s.text).trim().toLowerCase() || (g.anchor || "center") !== (s.anchor || "center") || edFont(g.font) !== edFont(s.font))) return false;
   return true; }
-function edMatch(G, E, P) { if (!E || !E.canv || !E.packed) return 0;
+/* výplň farby pozadia: ak obrázok bez nej vyzerá úplne rovnako, uzná sa aj tvar bez fill */
+function edPix(R, skip) { const c = document.createElement("canvas"); c.width = R.canv.w; c.height = R.canv.h; const x = c.getContext("2d", { willReadFrequently: true }); x.fillStyle = R.canv.bg; x.fillRect(0, 0, c.width, c.height);
+  R.shapes.forEach(g => { const p = g.pts; x.beginPath();
+    if (g.t === "oval") x.ellipse((p[0] + p[2]) / 2, (p[1] + p[3]) / 2, Math.abs(p[2] - p[0]) / 2, Math.abs(p[3] - p[1]) / 2, 0, 0, 7); else if (g.t === "rectangle") x.rect(p[0], p[1], p[2] - p[0], p[3] - p[1]);
+    else if (g.t === "polygon" || g.t === "line") { for (let i = 0; i < p.length; i += 2) x.lineTo(p[i], p[i + 1]); if (g.t === "polygon") x.closePath(); } else return;
+    if (g.t !== "line" && g.fill && g !== skip) { x.fillStyle = g.fill; x.fill(); } const o = g.t === "line" ? g.fill : g.outline; if (o) { x.strokeStyle = o; x.lineWidth = g.width || 1; x.stroke(); } });
+  return x.getImageData(0, 0, c.width, c.height).data; }
+function edNoFill(G) { let A = null; G.shapes.forEach(g => { if (!["oval", "rectangle", "polygon"].includes(g.t) || !g.fill || edHex(g.fill) !== edHex(G.canv.bg)) return;
+  A = A || edPix(G); const B = edPix(G, g); let same = true; for (let i = 0; i < A.length; i++) if (Math.abs(A[i] - B[i]) > 8) { same = false; break; } g.noFill = same; }); return G; }
+function edMatch(G, E, P) { if (!E || !E.canv || !E.packed) return 0; edNoFill(G);
   let hit = 0, n = 0; if (P.cmp !== 0) { n = 3; hit += (E.canv.w === G.canv.w) + (E.canv.h === G.canv.h) + (edHex(E.canv.bg) === edHex(G.canv.bg)); }
   if (P.order) { let j = 0; E.shapes.forEach(s => { for (let k = j; k < G.shapes.length; k++) if (edSame(G.shapes[k], s)) { hit++; j = k + 1; break; } }); }
   else { const pool = E.shapes.slice(); G.shapes.forEach(g => { const i = pool.findIndex(s => edSame(g, s)); if (i >= 0) { hit++; pool.splice(i, 1); } }); }
@@ -1104,7 +1116,7 @@ W_APPLY({ key: "du-3r28-v2",
       goal: ["Tri pruhy sú obdĺžniky široké od x = 50 po x = 250, každý vysoký 40 px.", "Horný <b>biely</b> pruh začína na y = 40.", "Pod ním <b>modrý</b> a pod ním <b>červený</b> pruh (dolný končí na y = 160)."] }, "Nakresli vlajku z troch obdĺžnikov.")],
     snow: ["⌨️", "snehuliak", edTk("snow", 3, { file: "snehuliak.py", start: TKS,
       sol: TKS + "canvas.create_oval(110, 120, 190, 200, fill='white', width=2)\ncanvas.create_oval(120, 60, 180, 120, fill='white', width=2)\ncanvas.create_oval(135, 15, 165, 45, fill='white', width=2)\n",
-      goal: ["Tri <b>biele</b> kruhy s obrysom hrubým <b>2</b>, všetky so stredom na x = 150.", "Spodný: priemer 80, dotýka sa dolného okraja plochy (y = 200).", "Stredný: priemer 60, sedí na spodnom (spodok na y = 120).", "Hlava: priemer 30, stred v bode (150, 30)."] }, "Nakresli snehuliaka z troch kruhov.")],
+      goal: ["Tri <b>biele</b> kruhy s obrysom hrubým <b>2</b>, všetky so stredom na x = 150. Na bielej ploche môžu byť aj bez výplne, vyzerá to rovnako.", "Spodný: priemer 80, dotýka sa dolného okraja plochy (y = 200).", "Stredný: priemer 60, sedí na spodnom (spodok na y = 120).", "Hlava: priemer 30, stred v bode (150, 30)."] }, "Nakresli snehuliaka z troch kruhov.")],
     car: ["⌨️", "auto", edTk("car", 3, { file: "auto.py", start: TKS,
       sol: TKS + "canvas.create_rectangle(0, 160, 300, 200, fill='gray', outline='')\ncanvas.create_rectangle(60, 90, 240, 145, fill='red')\ncanvas.create_oval(80, 135, 120, 175, fill='black')\ncanvas.create_oval(180, 135, 220, 175, fill='black')\n",
       goal: ["Cesta: <b>sivý</b> obdĺžnik (0, 160) – (300, 200) <b>bez obrysu</b> (<code>outline=''</code>).", "Karoséria: <b>červený</b> obdĺžnik (60, 90) – (240, 145).", "Dve <b>čierne</b> kolesá s polomerom 20 a stredmi (100, 155) a (200, 155). Kolesá kresli až po karosérii."] }, "Nakresli auto z obdĺžnikov a kruhov.")],
@@ -1125,6 +1137,12 @@ W_APPLY({ key: "du-3r28-v2",
 });
 
 }
+/* 22. 12. 2026: skrátenie – bez programov vlajka a domček so strechou (13 úloh, 24 ⭐) */
+if (!DU_OLD) { const out = ["flag", "roof"], mins = { m1: 2, m2: 4, m3: 4, m4: 5, m5: 3, m6: 1 }; let n = 0;
+  out.forEach(k => delete DU.TASKS[k]);
+  DU.STEPS.forEach(s => { if (mins[s.id]) s.min = mins[s.id]; const v = DU.views[s.id]; if (!v) return; DU.STEP_TASKS[s.id] = DU.STEP_TASKS[s.id].filter(k => !out.includes(k)); v.tasks = v.tasks.filter(t => !out.includes(t[3])); v.tasks.forEach(t => { t[0] = ++n; }); }); }
+const DU_TXT = t => DU_OLD ? t : t.replace("<b>15 úloh</b>", "<b>13 úloh</b>").replace("V každej misii napíšeš program v simulovanom IDLE, spustíš ho klávesom F5 a porovnáš", "V štyroch úlohách napíšeš alebo opravíš program v simulovanom IDLE, spustíš ho klávesom F5 a porovnáš");
+DU.startText = DU_TXT(DU.startText);
 /* ===== ENGINE: spoločné (vzor Kvarta DU_2.3, pravidlá DOMACE) ===== */
 const { KEY, LESSON, CLASSES, DONE_KEY, OLD_DONE_KEYS, STEPS, STEP_TASKS, TASKS, THEORY } = DU;
 const CLASS_DEFAULT = CLASSES.length === 1 ? "" : "";
@@ -1135,7 +1153,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&a
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function maxOf(T) { return T.max || (T.qs ? T.qs.length : T.panels ? T.panels.filter(p => p.q).length : T.items ? T.items.length : 0); }
 const MAX = Object.values(TASKS).reduce((a, T) => a + maxOf(T), 0);
-function fresh() { const o = { v: 1, attempt: 1, early: false, confirmEarly: false, name: "", cls: CLASS_DEFAULT, cur: 0, started: null, finished: null, t: {}, d: {}, ord: {}, sel: {}, x: {} };
+function fresh() { const o = { v: 1, rules: DU_OLD ? 1 : 2, attempt: 1, early: false, confirmEarly: false, name: "", cls: CLASS_DEFAULT, cur: 0, started: null, finished: null, t: {}, d: {}, ord: {}, sel: {}, x: {} };
   Object.values(TASKS).forEach(T => { if (T.init) o.x[T.id] = T.init(); }); return o; }
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 1) { const f = fresh(); o.x = Object.assign(f.x, o.x || {}); return Object.assign(f, o); } } } catch (e) {} return null; }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
@@ -1390,6 +1408,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-chk]
 /* ===== HRA: herný obal domácej úlohy (vzor Prima DU_1.2 Výprava do hlbín) ===== */
 (function () {
   const W = {"name": "Prípad: identikit z tvarov", "veh": "🕵️", "dir": "right", "unit": "", "vals": null, "start": "kancelária", "startE": "🗂️", "btn": "🕵️ Prevziať prípad", "next": "Ďalšia stopa:", "go": "🔎 Presúvame sa:", "particle": "▪", "story": "Pracuješ ako vyšetrovateľ digitálnej forenznej analýzy. Prípad ťa prevedie 6 miestami a za každú vyriešenú úlohu pripneš na nástenku stopu. Na konci prípad uzavrieš.", "empty": ["❔", "Stopa nenájdená"], "cols": ["#4A3A2A", "#5A4A3A", "#3A4A5A", "#5A3A3A", "#3A5A4A", "#2A2A3A"], "bg": ["#F5EFE6", "#EAEFF5"], "trail": "#5A3A1A", "label": "#2A1A0C", "ov": "linear-gradient(90deg,#4A3A2AF7,#2A2A3AF7)", "deco": [["📌", 0.06, 0.2, 22], ["🔍", 0.3, 0.9, 20], ["🧾", 0.52, 0.12, 20], ["🗂️", 0.74, 0.9, 20], ["📁", 0.95, 0.16, 22]], "levels": [{"t": "Prvý náčrt", "e": "▭", "stop": "deň 1"}, {"t": "Tvár páchateľa", "e": "⚪", "stop": "deň 2"}, {"t": "Vrstvy obrázka", "e": "🗂️", "stop": "deň 3"}, {"t": "Rekonštrukcia scény", "e": "🚗", "stop": "deň 4"}, {"t": "Chybné výpovede", "e": "❗", "stop": "deň 5"}, {"t": "Mnohouholníky", "e": "🔺", "stop": "deň 6"}], "adult": {"full": ["🔎", "Stopa potvrdená! Úloha je celá správne.", "stopa"], "part": ["🧩", "Čiastočne. Stopa je zatiaľ neúplná.", "neúplná stopa"], "endE": "📁", "endLabel": "Uzávierka", "finalBtn": "📁 Uzavrieť prípad", "finalGo": "📁 Skladáme stopy na nástenke…", "finalH": "📁 Uzávierka prípadu", "finalTally": "Stopy na nástenke", "finalIcon": "🕵️", "ranks": [[90, "Prípad vyriešený"], [70, "Takmer vyriešený"], [50, "Stopa vedie ďalej"], [0, "Prípad ostáva otvorený"]], "legend": "Za každú úlohu:"}, "persona": {"name": "por. Adam Kollár", "role": "kriminalista a kreslič identikitov", "avatar": "👮‍♂️", "color": "#6A4A2A", "deco": [["🔍", 60, 70], ["📌", 360, 80], ["🧾", 70, 170, 26], ["🗂️", 350, 170, 26]], "startText": "Dobrý deň, som <b>por. Adam Kollár</b>, kriminalista a kreslič identikitov. 👮‍♂️ Svedkovia opísali páchateľa aj auto, ktorým ušiel. Identikit nakreslíme v Pythone z obdĺžnikov, elíps a mnohouholníkov. Čaká ťa <b>6 miest činu</b> a <b>15 úloh</b>: obdĺžnik a štvorec, elipsa a kruh, výplň a poradie, obrázky z tvarov, časté chyby a mnohouholníky. V každej misii napíšeš program v simulovanom IDLE, spustíš ho klávesom F5 a porovnáš s cieľovým obrázkom. Potrvá to asi <b>20 minút</b> a môžeš získať <b>{MAX} ⭐</b>.", "says": ["Prvý náčrt začína <b>obdĺžnikmi</b>. Dva rohy určia polohu aj veľkosť.", "Tvár páchateľa: <b>elipsy</b> a <b>kruhy</b> sa kreslia do pomyselného obdĺžnika.", "Na poradí záleží. Čo nakreslíš neskôr, prekryje to, čo už je na ploche.", "Rekonštruujeme scénu: auto a dom poskladáme z tvarov.", "Výpovede svedkov obsahujú chyby. Nájdi <b>časté chyby</b> v programoch.", "Posledný deň: <b>mnohouholníky</b> pre tvary, ktoré nie sú obdĺžnik ani kruh."], "resultGood": "Prípad je vyriešený. Identikit je presný a páchateľ dolapený. 🕵️", "resultOk": "Prípad ostáva čiastočne otvorený. Pozri si vysvetlenia a vzorové programy pri úlohách bez stopy.", "fn": null}, "gallery": "🗂️ Spis prípadu: tvoje obrázky z Pythonu"};
+  W.persona.startText = DU_TXT(W.persona.startText);
   const G = W.adult || {}, IF = G.full || ["💎", "Drahokam! Úloha je celá správne.", "drahokam"], IP = G.part || ["🪙", "Mince! Časť úlohy máš správne.", "mince"];
   const END_E = G.endE || "🧰", END_S = G.endE || "💎";
   const LV = STEPS.slice(1, -1), NL = LV.length;
