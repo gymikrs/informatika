@@ -56,6 +56,11 @@ tbody tr:nth-child(even) td{background:#FAFBFD}
 .sec-h{display:flex;align-items:center;gap:10px;margin:0 0 10px}
 .sec-h h2{margin:0}
 .sec-h.du h2{color:var(--du)}.sec-h.hd h2{color:var(--blue2)}
+.pozn{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-left:5px solid var(--g3)}
+.pozn[hidden]{display:none}
+.pozn .pi{font-size:34px;line-height:1}
+.pozn .pt{flex:1;min-width:200px}
+.pozn h2{margin:0 0 2px}
 .empty{padding:18px;text-align:center;color:var(--muted)}
 .lg{font-size:12.5px;color:var(--muted);margin-top:8px}
 @media (max-width:640px){.wrap{padding:12px}.hw{padding:10px 12px}th,td{padding:7px 6px;font-size:13px}.hide-m{display:none}}
@@ -85,6 +90,11 @@ tbody tr:nth-child(even) td{background:#FAFBFD}
       <div class="avg"><b id="avg">–</b><span>vážený priemer</span></div>
     </div>
     <div class="kpis" id="kpis"></div>
+    <div class="card pozn" id="poznBox" hidden>
+      <span class="pi" aria-hidden="true">📒</span>
+      <div class="pt"><h2 id="poznT"></h2><div class="muted" style="font-size:13px">Poznámky ku všetkým hodinám informatiky na prepísanie alebo vytlačenie.</div></div>
+      <a class="btn" id="poznA" target="_blank" rel="noopener">Otvoriť poznámky ▶</a>
+    </div>
     <div class="card miss" id="missBox"></div>
     <div class="card"><div class="sec-h hd"><h2>📘 Hodiny</h2><span class="muted" style="font-size:13px">váha známky 0,5</span></div><div id="tHod"></div></div>
     <div class="card"><div class="sec-h du"><h2>🏠 Domáce úlohy</h2><span class="muted" style="font-size:13px">váha známky 0,25</span></div><div id="tDu"></div></div>
@@ -127,6 +137,8 @@ const fmt = t => t ? new Date(t).toLocaleString("sk-SK", { day: "numeric", month
 const zn = z => { const n = parseInt(z, 10); return n >= 1 && n <= 5 ? n : null; };
 const f2 = x => x == null ? "–" : x.toFixed(2).replace(".", ",");
 const roc2cls = r => { const t = strip(r); return /prima/.test(t) ? "prima" : /sekunda/.test(t) ? "sekunda" : /tercia/.test(t) ? "tercia" : /kvarta/.test(t) ? "kvarta" : /^1|kvinta/.test(t) ? "1roc" : /^2|sexta/.test(t) ? "2ab" : /^3|septima/.test(t) ? "3roc" : /^4|oktava/.test(t) ? "4roc" : ""; };
+/* poznámky do zošita podľa ročníka žiaka: [stránka, názov]; 4. ročník poznámky nemá, karta sa mu nezobrazí */
+const POZN = { prima: ["/poznamky-prima.html", "Prima"], sekunda: ["/poznamky-sekunda.html", "Sekunda"], tercia: ["/poznamky-tercia.html", "Tercia"], kvarta: ["/poznamky-kvarta.html", "Kvarta"], "1roc": ["/poznamky-1rocnik.html", "1. ročník"], "2ab": ["/poznamky-2rocnik.html", "2. ročník"], "3roc": ["/poznamky-3rocnik.html", "3. ročník"] };
 let D = null, KAT = null;
 
 /* názov hodiny z tabuľky: Google Tabuľky si „1.9“ alebo „2.3“ uložia ako dátum alebo číslo – vrátime ho na „1.9“ */
@@ -167,6 +179,7 @@ function render() {
   const o = O.find(x => x[0] === $("#obd").value) || O[0], od = o[2].getTime(), doT = o[3].getTime(), inP = t => t >= od && t < doT;
   const cls = roc2cls(D.roc);
   $("#meno").textContent = D.meno; $("#skup").textContent = `${D.skupina} · ${D.roc}`; $("#stamp").textContent = fmt(D.cas || Date.now());
+  const pz = POZN[cls]; $("#poznBox").hidden = !pz; if (pz) { $("#poznA").href = pz[0]; $("#poznT").textContent = "Poznámky do zošita – " + pz[1]; }
   const NAZ = new Map((D.nazvy || []).map(r => [hodFix(r[0]), String(r[1] || "").trim()]).filter(r => r[0] && r[1])), NAZK = new Map();
   NAZ.forEach((n, h) => { const k = lessonKey(h); if (k) NAZK.set(k, n); });
   const disp = (h, fb) => NAZ.get(h) || NAZK.get(lessonKey(h)) || fb || h;
