@@ -371,10 +371,13 @@ code{font-family:var(--mono);background:var(--surface2);border:1px solid var(--b
 </style>
 <link rel="stylesheet" href="sablona.css">
 <link rel="stylesheet" href="anim.css">
+<link rel="stylesheet" href="durina.css">
 </head>
 <body>
 <header class="top" id="top"></header>
 <main id="main" tabindex="-1"></main>
+<script src="durina.js"></script>
+<script>if (typeof DURINA === "undefined") document.getElementById("main").innerHTML = "<p><b>Hodina sa nenačítala celá: chýba súbor durina.js.</b> Obnov stránku (Ctrl + F5) alebo to povedz pánovi učiteľovi.</p>";</script>
 <script>
 const GLI = (ok, t) => REVEAL() ? `<li class="${ok ? "gok" : "gbad"}"><span class="gi">${ok ? "✅" : "❌"}</span> ${t}${ok ? "" : " <b>– nesplnené</b>"}</li>` : `<li>• ${t}</li>`; /* ciele: po odoslaní výsledku ✅/❌ pri každom */
 const GSC = (id, i) => ((S.t[id] || {}).score || 0) > i; /* cieľ i splnený podľa bodov úlohy (ciele sa plnia postupne) */
@@ -631,15 +634,16 @@ function NQ(id, q, c, ds, f, why) { f = f || (v => nf(v)); const seen = new Set(
 function awardP(id, n, of) { const m = maxOf(TASKS[id]), s = n >= of ? m : Math.floor(n * m / of); if (!S.t[id] || S.t[id].score < s) award(id, s); }
 
 const STEPS = [
-  { id: "start", title: "Štart", min: 3 },
-  { id: "nastavenia", title: "Aplikácia Nastavenia", min: 9 },
-  { id: "nastroje", title: "Systémové nástroje", min: 9 },
-  { id: "udrzba", title: "Údržba v praxi", min: 12 },
-  { id: "spustit", title: "Rýchle spustenie Win + R", min: 5 },
+  { id: "start", title: "Štart", min: 2 },
+  { id: "nastavenia", title: "Aplikácia Nastavenia", min: 5 },
+  { id: "nastroje", title: "Systémové nástroje", min: 3 },
+  { id: "udrzba", title: "Údržba v praxi", min: 6 },
+  { id: "spustit", title: "Rýchle spustenie Win + R", min: 4 },
+  { id: "oprav", title: "Oprav počítač", min: 5 },
   { id: "test", title: "Záverečný test", min: 5 },
   { id: "vysledok", title: "Výsledok", min: 0 }
 ];
-const STEP_TASKS = { nastavenia: ["f_set", "kq"], nastroje: ["nq"], udrzba: ["g_disk", "g_boot"], spustit: ["rin"], test: ["test"] };
+const STEP_TASKS = { nastavenia: ["f_set", "p_nas"], nastroje: ["p_nq"], udrzba: ["zsort", "g_disk", "g_boot"], spustit: ["rbuild"], oprav: ["ord", "p_opr"], test: ["test"] };
 
 /* ===== SABLONA: motív z DÚ (pes Ladík) ===== */
 const PST_SVG = { "": "<svg viewBox=\"0 0 110 100\" role=\"img\" aria-label=\"Pes Ladík\" font-family=\"Rubik,Segoe UI,Arial,sans-serif\"><g transform=\"translate(2,2) scale(1)\"><ellipse cx=\"52\" cy=\"95\" rx=\"32\" ry=\"4\" fill=\"#000\" opacity=\".12\"/>\n    <path d=\"M76 70 q16 -6 14 -20\" stroke=\"#B8763A\" stroke-width=\"6\" fill=\"none\" stroke-linecap=\"round\"/>\n    <ellipse cx=\"52\" cy=\"74\" rx=\"24\" ry=\"18\" fill=\"#D9A066\" stroke=\"#8A5524\" stroke-width=\"2\"/><ellipse cx=\"52\" cy=\"80\" rx=\"12\" ry=\"10\" fill=\"#F6E3C8\"/>\n    <path d=\"M28 30 C14 34 14 58 24 62 C30 52 32 42 34 34Z M76 30 C90 34 90 58 80 62 C74 52 72 42 70 34Z\" fill=\"#8A5524\"/>\n    <ellipse cx=\"52\" cy=\"44\" rx=\"22\" ry=\"21\" fill=\"#D9A066\" stroke=\"#8A5524\" stroke-width=\"2\"/><ellipse cx=\"52\" cy=\"56\" rx=\"12\" ry=\"9\" fill=\"#F6E3C8\"/>\n    <circle cx=\"44\" cy=\"45\" r=\"3.2\" fill=\"#16213A\"/><circle cx=\"45\" cy=\"44\" r=\"1\" fill=\"#fff\"/><circle cx=\"60\" cy=\"45\" r=\"3.2\" fill=\"#16213A\"/><circle cx=\"61\" cy=\"44\" r=\"1\" fill=\"#fff\"/><ellipse cx=\"52\" cy=\"52\" rx=\"4.5\" ry=\"3.4\" fill=\"#16213A\"/><path d=\"M46 58 Q52 63 58 58\" stroke=\"#8A5524\" stroke-width=\"1.8\" fill=\"none\"/>\n    <g transform=\"translate(66 66) rotate(-30)\"><rect x=\"0\" y=\"0\" width=\"6\" height=\"26\" rx=\"2\" fill=\"#9AA6B8\"/><path d=\"M-5 -2 h16 v8 h-5 v-4 h-6 v4 h-5z\" fill=\"#9AA6B8\"/></g>\n    <rect x=\"34\" y=\"24\" width=\"36\" height=\"9\" rx=\"4\" fill=\"#E2453B\"/></g></svg>", wow: "<svg viewBox=\"0 0 110 100\" role=\"img\" aria-label=\"Pes Ladík\" font-family=\"Rubik,Segoe UI,Arial,sans-serif\"><g transform=\"translate(2,2) scale(1)\"><ellipse cx=\"52\" cy=\"95\" rx=\"32\" ry=\"4\" fill=\"#000\" opacity=\".12\"/>\n    <path d=\"M76 70 q16 -6 14 -20\" stroke=\"#B8763A\" stroke-width=\"6\" fill=\"none\" stroke-linecap=\"round\"/>\n    <ellipse cx=\"52\" cy=\"74\" rx=\"24\" ry=\"18\" fill=\"#D9A066\" stroke=\"#8A5524\" stroke-width=\"2\"/><ellipse cx=\"52\" cy=\"80\" rx=\"12\" ry=\"10\" fill=\"#F6E3C8\"/>\n    <path d=\"M28 30 C14 34 14 58 24 62 C30 52 32 42 34 34Z M76 30 C90 34 90 58 80 62 C74 52 72 42 70 34Z\" fill=\"#8A5524\"/>\n    <ellipse cx=\"52\" cy=\"44\" rx=\"22\" ry=\"21\" fill=\"#D9A066\" stroke=\"#8A5524\" stroke-width=\"2\"/><ellipse cx=\"52\" cy=\"56\" rx=\"12\" ry=\"9\" fill=\"#F6E3C8\"/>\n    <circle cx=\"44\" cy=\"44\" r=\"5\" fill=\"#fff\" stroke=\"#16213A\" stroke-width=\"1.2\"/><circle cx=\"44.5\" cy=\"44\" r=\"2.8\" fill=\"#16213A\"/><circle cx=\"45.5\" cy=\"43\" r=\"1\" fill=\"#fff\"/><circle cx=\"60\" cy=\"44\" r=\"5\" fill=\"#fff\" stroke=\"#16213A\" stroke-width=\"1.2\"/><circle cx=\"60.5\" cy=\"44\" r=\"2.8\" fill=\"#16213A\"/><circle cx=\"61.5\" cy=\"43\" r=\"1\" fill=\"#fff\"/><ellipse cx=\"52\" cy=\"52\" rx=\"4.5\" ry=\"3.4\" fill=\"#16213A\"/><path d=\"M46 58 Q52 63 58 58\" stroke=\"#8A5524\" stroke-width=\"1.8\" fill=\"none\"/>\n    <g transform=\"translate(66 66) rotate(-30)\"><rect x=\"0\" y=\"0\" width=\"6\" height=\"26\" rx=\"2\" fill=\"#9AA6B8\"/><path d=\"M-5 -2 h16 v8 h-5 v-4 h-6 v4 h-5z\" fill=\"#9AA6B8\"/></g>\n    <rect x=\"34\" y=\"24\" width=\"36\" height=\"9\" rx=\"4\" fill=\"#E2453B\"/></g></svg>" };
@@ -727,7 +731,7 @@ const VIEWS = {
     ${VEDEL("Ovládací panel má Windows už od prvej verzie z roku 1985. Moderná aplikácia Nastavenia prišla s Windows 8 a Microsoft do nej postupne presúva aj staršie nastavenia.")}
     <h3>Preskúmaj Nastavenia</h3>${efExplore("set")}
     <h3>Úloha 1: nájdi v Nastaveniach</h3>${efFind("set")}
-    <h3>Úloha 2: nájdi nastavenie</h3><div class="task"><div class="ins">Pri každej zákazke naklikaj cestu v aplikácii Nastavenia.</div>${ptHTML("p_kq")}</div>` + nextBar(),
+    <h3>Úloha 2: zmeň nastavenie</h3><div class="task"><div class="ins">Klikaj priamo v aplikácii Nastavenia, kým zákazku nedokončíš.</div>${ptHTML("p_nas")}</div>` + nextBar(),
   nastroje: () => head() + `<h2>Systémové nástroje</h2>
     <div class="theory tsplit"><div><p>Systémové nástroje udržia počítač rýchly, čistý a bezpečný. Najdôležitejšie z nich:</p>
       <table class="rtab"><thead><tr><th>Nástroj</th><th>Na čo slúži</th></tr></thead><tbody>
@@ -740,7 +744,7 @@ const VIEWS = {
     </div><div>${TFIG.spravca}</div></div>
     ${ltfigs(TFIG.defrag, TFIG.obnova)}
     ${VEDEL("SSD disk nemá pohyblivé časti. Každý blok prečíta rovnako rýchlo, nech leží kdekoľvek, preto mu defragmentácia nepomáha.")}
-    <h3>Úloha: vyber nástroj</h3><div class="task"><div class="ins">Pri každom probléme nastav, ktorý systémový nástroj spustíš.</div>${ptHTML("p_nq")}</div>` + nextBar(),
+    <h3>Úloha: vyber nástroj</h3><div class="task"><div class="ins">Pri každom probléme vyber, ktorý systémový nástroj spustíš.</div>${ptHTML("p_nq")}</div>` + nextBar(),
   udrzba: () => head() + `<h2>Údržba v praxi</h2>
     <div class="theory tsplit"><div><p>Na disku by malo zostať aspoň <b>10 – 15 % voľného miesta</b>, inak sa systém spomaľuje a nevie sa aktualizovať.</p>
       <table class="rtab"><thead><tr><th>Pri čistení disku</th><th>Mazať?</th></tr></thead><tbody>
@@ -857,10 +861,7 @@ Object.assign(TASKS, {
     { id: "3", ...Q("Windows hlási: „Na disku C: je málo miesta, aktualizácia sa nedá nainštalovať.“ Čo urobíš?", ["vo Vyčistení disku zmažem dočasné súbory a zvyšky aktualizácií", "zmažem niekoľko priečinkov v C:\\Program Files", "spustím defragmentáciu disku", "vypnem službu Windows Update"], 0, "Vyčistenie disku uvoľní miesto bezpečne, systémové priečinky ostanú.") }
   ]}
 });
-STEPS.splice(STEPS.findIndex(s => s.id === "test"), 0, { id: "oprav", title: "Oprav počítač", min: 8 });
-STEPS.forEach(s => { s.min = { start: 3, nastavenia: 8, nastroje: 6, udrzba: 9, spustit: 5, oprav: 8, test: 6, vysledok: 0 }[s.id]; });
 delete TASKS.rin;
-Object.assign(STEP_TASKS, { udrzba: ["zsort", "g_disk", "g_boot"], spustit: ["rbuild"], oprav: ["ord", "oq"] });
 WIDE.oprav = 1;
 START.lead = START.lead.replace("4 zastávky", "5 zastávok").replace("zrýchliš štart počítača.", "zrýchliš štart počítača a nakoniec ako technik opravíš počítač s rôznymi problémami.");
 THEORY.oprav = ["Pri probléme najprv zisti <b>príznak</b>: čo presne nefunguje a odkedy.", "Podľa príznaku vyber <b>nástroj</b>, nie náhodné riešenie.", "Zamrznutý program: <b>Správca úloh</b> › Ukončiť úlohu.", "Problém po inštalácii ovládača alebo programu: <b>Obnovovanie systému</b> (bod obnovenia).", "Málo miesta: <b>Vyčistenie disku</b>, pomalý štart: <b>aplikácie pri spustení</b>.", "Podozrenie na vírus: <b>Zabezpečenie Windows</b> › úplná kontrola.", "Nakoniec <b>over</b>, či problém zmizol. Pred veľkou zmenou si vytvor bod obnovenia."];
@@ -947,7 +948,7 @@ VIEWS.oprav = () => head() + `<h2>Oprav počítač</h2>
     ${ltfigs(TFIG.defender, TFIG.bodvytvor)}
     ${VEDEL("Pri vážnej chybe zobrazí Windows <b>modrú obrazovku</b>. Od Windows 8 je na nej smutný smajlík :( a od roku 2016 aj <b>QR kód</b>, ktorý odfotíš mobilom a otvorí sa ti stránka s pomocou.")}
     <h3>Úloha 1: zachráň zamrznutý program</h3><div class="task"><div class="ins">Zoraď kroky. Klikni na kartičku, ktorá patrí na ďalšie miesto.</div>${taskHTML("ord")}</div>
-    <h3>Úloha 2: oprav počítač</h3><div class="task"><div class="ins">Pri každej zákazke naklikaj postup v správnom poradí.</div>${ptHTML("p_oq")}</div>` + nextBar();
+    <h3>Úloha 2: oprav počítač</h3><div class="task"><div class="ins">Klikni na riadok, ktorého sa problém týka, a vyber, čo urobíš.</div>${ptHTML("p_opr")}</div>` + nextBar();
 
 /* hľadanie v obrázkoch a vlastné úlohy: opravovanie */
 function RETRY(id) { if (id.startsWith("f_")) { const x = XS(id.slice(2)); x.fi = 0; x.res = []; x.last = null; } }
@@ -1218,6 +1219,46 @@ ptDef("p_oq", { type: "build", lab: "Oprava", zak: [
 
 }
 ptX("g_disk", "g_boot");
+/* ===== DURINA: pomôcky na obrázky v tejto hodine ===== */
+const DQ = (() => { const { TX, RC, EM, bob } = DURINA.H, BL = "#2F5BEA", K = "abcdefgh";
+  /* vloží hotový obrázok hodiny do scény (bez klikania) */
+  const img = (s, x, y, w, h) => s.replace(/ (data-(zone|ctx|cz|hz|hctx)|tabindex|role|aria-label)="[^"]*"/g, "").replace(/class="zone[^"]*"/g, "").replace(/<rect class="hit"[^>]*>|<circle class="hit"[^>]*>|<text class="silk"[^>]*>[^<]*<\/text>/g, "").replace(/^\s*<svg[^>]*?viewBox="([^"]*)"[^>]*>/, `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="$1">`);
+  const wr = (s, n) => { const L = []; let l = ""; String(s).split(" ").forEach(w => { if (l && (l + " " + w).length > n) { L.push(l); l = w; } else l = (l + " " + w).trim(); }); L.push(l); return L; };
+  const card = (c, x, y, w, h, on) => { const n = Math.floor((w - 12) / 8.2), t = wr(c[1], n), u = c[2] ? wr(c[2], Math.floor((w - 12) / 7.2)) : [], pic = c[0].startsWith("<svg") ? img(c[0], x + 6, y + 8, w - 12, h - 26 - t.length * 18 - u.length * 16) : EM(x + w / 2, y + (h - t.length * 18 - u.length * 16) / 2 + 14, c[0], Math.min(52, h * .36));
+    return RC(x, y, w, h, on ? "#D5DFFB" : "#fff", on ? BL : "#9AA7C4", 12, on ? 4 : 1.8) + pic + t.map((q, i) => TX(x + w / 2, y + h - 12 - u.length * 16 - (t.length - 1 - i) * 18, q, { a: "middle", fs: 14.5, b: 1 })).join("") + u.map((q, i) => TX(x + w / 2, y + h - 10 - (u.length - 1 - i) * 16, q, { a: "middle", fs: 13, c: "#3A4A6B" })).join(""); };
+  const pos = (n, i, h, cols) => { cols = cols || n; const w = 700 / cols; return [14 + (i % cols) * w, 12 + Math.floor(i / cols) * (h + 10), w - 8, h]; };
+  /* polica s tovarom: klikateľné kartičky [obrázok, názov, údaj] */
+  const shelf = (cs, h) => { h = h || 170; return { h: h + 26, spots: Object.fromEntries(cs.map((c, i) => [K[i], [...pos(cs.length, i, h), c[1]]])), draw: () => cs.map((c, i) => card(c, ...pos(cs.length, i, h))).join("") }; };
+  /* dlaždice s možnosťami, vybraná sa zvýrazní; zákazky preberie z existujúcej úlohy */
+  const tiles = (id, ics, zaks) => DURINA.pic(id, zaks.map(z => { const f = z.f[0], cols = 3, H = 92; return Object.assign({}, z, { h: 18 + Math.ceil(f.o.length / cols) * (H + 10), al: "Prehľad možností", draw: v => f.o.map((t, i) => { const on = v[f.k] === i, p = pos(0, i, H, cols), c = card([ics[i], t], ...p, on); return on ? bob(c, 4) : c; }).join("") }); }));
+  /* riadky s mierkou vyťaženia: [emoji, názov, percentá] */
+  const load = (title, rows) => ({ h: 58 + rows.length * 44, spots: Object.fromEntries(rows.map((w, q) => [K[q], [26, 48 + q * 44, 668, 40, w[1]]])), draw: () => RC(14, 8, 692, 42 + rows.length * 44, "#fff", "#9AA7C4", 12) + RC(14, 8, 692, 34, "#E9EDF3", null, 12) + TX(32, 30, title, { fs: 14.5, b: 1 }) + rows.map((w, q) => { const y = 48 + q * 44; return EM(52, y + 28, w[0], 22) + TX(78, y + 26, w[1], { fs: 16, b: 1 }) + RC(290, y + 9, 320, 22, "#EEF1F6", "#C9D1DF", 6, 1) + RC(291, y + 10, 318 * w[2] / 100, 20, w[2] > 89 ? "#C0392B" : "#5E9C76", null, 5) + TX(680, y + 26, w[2] + " %", { a: "end", fs: 16, b: 1 }); }).join("") });
+  const fault = (id, z, lb) => DURINA.fault(id, z, lb);
+  const Z = (scene, ic, t, m, o) => Object.assign({}, scene, { ic, t, m, o });
+  return { img, shelf, tiles, load, fault, Z, card }; })();
+SCRS.set.find.length = 5; TASKS.f_set.max = 5; TASKS.rbuild.qs.length = 5;
+{ const E = (e, t, k, s) => [e, t, "end", k, s], W = { home: { t: "⚙️ Nastavenia", it: [["🖥️", "Systém", "sys"], ["🔵", "Bluetooth a zariadenia", "bt"], ["🎨", "Prispôsobenie", "pr"], ["📦", "Aplikácie", "ap"], ["🔐", "Ochrana osobných údajov a zabezpečenie", "oc"]] },
+    sys: { t: "Systém", it: [["🖥️", "Obrazovka", "ob"], E("🔊", "Zvuk", "zv"), E("💾", "Úložisko", "ul")] }, ob: { t: "Systém › Obrazovka", it: [E("🔍", "Mierka", "mi"), E("📐", "Rozlíšenie obrazovky", "ro"), E("🌙", "Nočné svetlo", "no")] },
+    bt: { t: "Bluetooth a zariadenia", it: [E("➕", "Pridať zariadenie", "pz"), E("🖨️", "Tlačiarne a skenery", "tl"), E("🖱️", "Myš", "my")] }, pr: { t: "Prispôsobenie", it: [E("🏞️", "Pozadie", "po"), ["🌈", "Farby", "fa"], E("🔒", "Zamknutá obrazovka", "za")] }, fa: { t: "Prispôsobenie › Farby › Režim", it: [E("☀️", "Svetlý", "sv"), E("🌑", "Tmavý", "tm")] },
+    ap: { t: "Aplikácie", it: [E("📋", "Nainštalované aplikácie", "na"), ["🚀", "Spustenie", "sp"], E("⭐", "Predvolené aplikácie", "pa")] }, sp: { t: "Aplikácie › Spustenie", it: [E("🎵", "Spotify: vypnúť", "spv"), E("🛡️", "Antivírus: vypnúť", "avv")] },
+    oc: { t: "Povolenia aplikácií", it: [E("📍", "Poloha", "pol"), E("📷", "Kamera", "ka"), E("🎤", "Mikrofón", "mk")] } };
+  const Z = (ic, t, a, sol) => ({ ic, t, kind: "win", scr: W, a: [a], sol });
+  ptDef("p_nas", { type: "cfg", lab: "Zákazka", zak: DURINA.screens("p_nas", [
+    Z("🌑", "Večer ťa bolia oči zo svetlých okien. Zapni <b>tmavý režim</b>.", "tm", "Prispôsobenie › Farby › <b>Tmavý</b>"), Z("🎵", "Po zapnutí počítača sa zakaždým spustí <b>Spotify</b>. Zariaď, aby sa nespúšťal.", "spv", "Aplikácie › Spustenie › <b>Spotify: vypnúť</b>"),
+    Z("📐", "Obraz je rozmazaný. Skontroluj <b>rozlíšenie</b> monitora.", "ro", "Systém › Obrazovka › <b>Rozlíšenie obrazovky</b>"), Z("🖱️", "<b>Spáruj</b> novú bezdrôtovú myš.", "pz", "Bluetooth a zariadenia › <b>Pridať zariadenie</b>"),
+    Z("🎤", "Zisti, ktoré aplikácie ťa môžu <b>počúvať</b>.", "mk", "Ochrana osobných údajov a zabezpečenie › <b>Mikrofón</b>") ]) }); }
+{ const z = PTD.p_nq.zak.slice(0, 5), I = { "Správca úloh": "📊", "Čistenie disku": "🧹", "Defragmentácia a optimalizácia jednotiek": "🧩", "Obnovovanie systému": "⏪", "Zabezpečenie Windows": "🛡️" };
+  PTD.p_nq.zak = DQ.tiles("p_nq", z[0].f[0].o.map(o => I[o] || "🛠️"), z); TASKS.p_nq.max = 5; }
+{ const F = (t, r, ic, z, m, o) => DQ.Z(DURINA.files(t, r), ic, z, m, o);
+  ptDef("p_opr", { type: "cfg", lab: "Počítač", zak: DQ.fault("p_opr", [
+    F("Správca zariadení", [["🖥️", "Grafická karta", "nový ovládač zo včera ⚠️"], ["🔊", "Zvukové zariadenie", "funguje"], ["🌐", "Sieťová karta", "funguje"]], "📺", "Od včera <b>obraz bliká</b>. Ktoré zariadenie za to môže?", "a", ["Ovládač › Vrátiť pôvodný ovládač", "Odinštalovať Windows", "Vyčistiť disk", "Vypnúť antivírus"]),
+    F("Správca úloh › Procesy", [["🌐", "Prehliadač", "procesor 6 %"], ["📝", "Editor obrázkov", "Neodpovedá"], ["🎵", "Prehrávač", "procesor 1 %"]], "🧊", "Jeden program <b>zamrzol</b>. Nájdi ho.", "b", ["Ukončiť úlohu a spustiť ho znova", "Odpojiť počítač zo zásuvky", "Ukončiť všetky úlohy", "Spustiť defragmentáciu"]),
+    F("Správca úloh › Aplikácie pri spustení", [["🛡️", "Antivírus", "zapnuté, vplyv stredný"], ["🎮", "Herný obchod", "zapnuté, vplyv vysoký"], ["🔊", "Ovládač zvuku", "zapnuté, vplyv nízky"]], "🐌", "Počítač <b>štartuje pomaly</b>. Čo sa nemusí spúšťať hneď po zapnutí?", "b", ["Vypnúť ho pri spustení", "Ukončiť Windows", "Zmazať jeho priečinok", "Zmeniť mu ikonu"]),
+    F("Vyčistenie disku C:", [["📥", "Stiahnuté súbory", "2 GB, sú tam tvoje dokumenty"], ["🗑️", "Zvyšky po aktualizácii Windows", "9 GB"], ["🖼️", "Miniatúry", "20 MB"]], "💽", "Na aktualizáciu chýba <b>8 GB</b>. Čo môžeš bezpečne odstrániť, aby to stačilo?", "b", ["Označiť ho a kliknúť na Odstrániť", "Presunúť ho do Dokumentov", "Zmazať priečinok System32", "Vypnúť ho pri spustení"]) ],
+    ["Klikni na riadok, ktorý problém spôsobuje alebo vyrieši", "Čo urobíš?", "riadok", "riešenie", "Okno systémového nástroja"]) }); }
+/* v hodine ostávajú iba úlohy, ktoré sú na stránke */
+Object.keys(TASKS).forEach(k => { if (!Object.values(STEP_TASKS).some(a => a.includes(k))) delete TASKS[k]; });
+DURINA.install({ min: 30 });
 const MAX = Object.values(TASKS).reduce((a, T) => a + maxOf(T), 0);
 function fresh() { return Object.assign({ v: 1, name: "", cls: CLASS_DEFAULT, guess: null, cur: 0, started: null, finished: null, testLocked: false, tconfirm: false, econfirm: false, revealed: false, t: {}, d: {}, ord: {} }, typeof EXTRA_STATE === "function" ? EXTRA_STATE() : {}); }
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 1) return Object.assign(fresh(), o); } } catch (e) {} return null; }
@@ -1386,6 +1427,7 @@ function ordM(key, R, ans, a) { /* odpovede v rolovacom menu: správna odpoveď 
   const ids = ans.map((_, i) => i); let best = ids, bs = 1e9; for (let n = 0; n < 400 && bs; n++) { const o = shuffle(ids.slice()), h = hits(o); if (h < bs) { bs = h; best = o; } }
   S.ord[key] = best; S.ord[key + ":m"] = 1; save(); return best; }
 function ord(key, ids, keep) {
+  if (S.ord[key] && S.ord[key].length !== ids.length) delete S.ord[key];   /* staršia uložená verzia s iným počtom položiek */
   if (!S.ord[key]) { let o = ids.slice(); if (!keep) { let n = 0; do { shuffle(o); n++; } while (n < 10 && o.length > 1 && o.every((x, i) => x === ids[i])); } S.ord[key] = o; save(); }
   return S.ord[key];
 }
@@ -1545,7 +1587,7 @@ function guessBox() {
 VIEWS.start = function () {
   const stops = STEPS.filter(s => s.id !== "start" && s.id !== "vysledok");
   return `<div class="phero"><div><p class="kicker">Informatika · 2. ročník · hodina 2.4</p><h1>${LESSON.replace(/^\d+\.\d+ /, "")}</h1>
-      <p class="lead2">Ahoj! Som pes <b>Ladík</b>. Ladím počítače, aby bežali ako hodinky. 🐕 Čaká nás <b>${NSTOP - 1} zastávok</b> a <b>záverečný test</b>: aplikácia Nastavenia, systémové nástroje, údržba v praxi, rýchle spustenie Win + R a oprava počítača. Hodina trvá <b>45 minút</b> a môžeš získať <b>${MAX} bodov</b>.</p>
+      <p class="lead2">Ahoj! Som pes <b>Ladík</b>. Ladím počítače, aby bežali ako hodinky. 🐕 Čaká nás <b>${NSTOP - 1} zastávok</b> a <b>záverečný test</b>: aplikácia Nastavenia, systémové nástroje, údržba v praxi, rýchle spustenie Win + R a oprava počítača. Hodina trvá <b>30 minút</b> a môžeš získať <b>${MAX} bodov</b>.</p>
       <div class="mlist">${stops.map((s, i) => `<div class="mcard" style="background:${PST_COLS[i % PST_COLS.length]}">${PST_ICONS[s.id] || "📌"} ${s.id === "test" ? "Test" : "Zastávka " + (i + 1)}<small>${s.title}</small></div>`).join("")}</div></div>${PST_HERO}</div>
     <div class="pform"><label class="f" for="nm">Meno a priezvisko</label><input class="in" type="text" id="nm" data-field="name" value="${esc(S.name)}" autocomplete="name" placeholder="napr. Jana Nováková">
       <label class="f">Trieda</label><div class="clsrow">${CLASSES.map(c => `<button type="button" class="ghost ${S.cls === c ? "on" : ""}" data-pcls="${c}">${c}</button>`).join("")}</div>
@@ -1755,7 +1797,7 @@ function testFooter(T) { const n = T.qs.filter(q => !tAnswered(q)).length;
 
 /* MILOSKO: možnosti rovnakej dĺžky, líšia sa v detaile */
 (function () { const F = {"oq": {"2": ["zakážem zbytočné aplikácie pri spustení, antivírus nechám zapnutý", "zakážem všetky aplikácie pri spustení, aj antivírus vypnem", "zakážem zbytočné aplikácie pri spustení, antivírus vypnem", "nechám všetky aplikácie pri spustení a vyprázdnim Kôš"], "3": ["vo Vyčistení disku zmažem dočasné súbory a zvyšky aktualizácií", "vo Vyčistení disku zmažem priečinok Program Files a Windows", "v Defragmentácii zmažem dočasné súbory a zvyšky aktualizácií", "vo Windows Update vypnem aktualizácie a zmažem ich históriu"]}};
-  for (const t in F) { const T = TASKS[t]; if (!T || !T.qs) { console.warn("MCFIX task", t); continue; } T.qs.forEach(q => { const o = F[t][q.id]; if (!o) return; if (o.length !== q.opts.length) { console.warn("MCFIX len", t, q.id); return; } const n = new Array(o.length); n[q.a] = o[0]; let j = 1; for (let i = 0; i < o.length; i++) if (i !== q.a) n[i] = o[j++]; q.opts = n; }); } })();
+  for (const t in F) { const T = TASKS[t]; if (!T || !T.qs) continue; T.qs.forEach(q => { const o = F[t][q.id]; if (!o) return; if (o.length !== q.opts.length) { console.warn("MCFIX len", t, q.id); return; } const n = new Array(o.length); n[q.a] = o[0]; let j = 1; for (let i = 0; i < o.length; i++) if (i !== q.a) n[i] = o[j++]; q.opts = n; }); } })();
 if (!S.started) S.cur = 0;
 if (S.testLocked && !S.t.test) S.cur = STEPS.findIndex(x => x.id === "test");
 render(true);

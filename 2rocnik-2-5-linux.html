@@ -383,10 +383,13 @@ code{font-family:var(--mono);background:var(--surface2);border:1px solid var(--b
 </style>
 <link rel="stylesheet" href="sablona.css">
 <link rel="stylesheet" href="anim.css">
+<link rel="stylesheet" href="durina.css">
 </head>
 <body>
 <header class="top" id="top"></header>
 <main id="main" tabindex="-1"></main>
+<script src="durina.js"></script>
+<script>if (typeof DURINA === "undefined") document.getElementById("main").innerHTML = "<p><b>Hodina sa nenačítala celá: chýba súbor durina.js.</b> Obnov stránku (Ctrl + F5) alebo to povedz pánovi učiteľovi.</p>";</script>
 <script>
 const GLI = (ok, t) => REVEAL() ? `<li class="${ok ? "gok" : "gbad"}"><span class="gi">${ok ? "✅" : "❌"}</span> ${t}${ok ? "" : " <b>– nesplnené</b>"}</li>` : `<li>• ${t}</li>`; /* ciele: po odoslaní výsledku ✅/❌ pri každom */
 /* ===== LENKA: typografia a pomôcky ===== */
@@ -585,15 +588,16 @@ function NQ(id, q, c, ds, f, why) { f = f || (v => nf(v)); const seen = new Set(
 function awardP(id, n, of) { const m = maxOf(TASKS[id]), s = n >= of ? m : Math.floor(n * m / of); if (!S.t[id] || S.t[id].score < s) award(id, s); }
 
 const STEPS = [
-  { id: "start", title: "Štart", min: 3 },
-  { id: "linux", title: "Linux a distribúcie", min: 8 },
-  { id: "prostredie", title: "Prostredie Ubuntu", min: 7 },
-  { id: "subory", title: "Súborový systém", min: 6 },
-  { id: "terminal", title: "Terminál", min: 14 },
+  { id: "start", title: "Štart", min: 2 },
+  { id: "linux", title: "Linux a distribúcie", min: 5 },
+  { id: "prostredie", title: "Prostredie Ubuntu", min: 3 },
+  { id: "subory", title: "Súborový systém", min: 4 },
+  { id: "terminal", title: "Terminál", min: 7 },
+  { id: "softver", title: "Inštalácia softvéru", min: 4 },
   { id: "test", title: "Záverečný test", min: 5 },
   { id: "vysledok", title: "Výsledok", min: 0 }
 ];
-const STEP_TASKS = { linux: ["dsort", "lq"], prostredie: ["f_ub"], subory: ["sq"], terminal: ["g_term"], test: ["test"] };
+const STEP_TASKS = { linux: ["dsort", "p_lin"], prostredie: ["f_ub"], subory: ["p_sq"], terminal: ["g_term", "p_chy"], softver: ["isort", "p_iq"], test: ["test"] };
 
 /* ===== SABLONA: motív z DÚ (sokol Sudo) ===== */
 const PST_SVG = { "": "<svg viewBox=\"0 0 110 100\" role=\"img\" aria-label=\"Sokol Sudo\" font-family=\"Rubik,Segoe UI,Arial,sans-serif\"><g transform=\"translate(2,2) scale(1)\"><ellipse cx=\"50\" cy=\"96\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".12\"/>\n    <path d=\"M30 66 L10 92 L26 86 L24 96 L40 78Z\" fill=\"#6D4C41\" stroke=\"#3E2723\" stroke-width=\"1.6\"/>\n    <ellipse cx=\"48\" cy=\"64\" rx=\"22\" ry=\"26\" fill=\"#8D6E63\" stroke=\"#3E2723\" stroke-width=\"2\"/><ellipse cx=\"50\" cy=\"70\" rx=\"12\" ry=\"16\" fill=\"#EFEBE9\"/><path d=\"M44 64 q3 3 6 0\" stroke=\"#8D6E63\" stroke-width=\"1.4\" fill=\"none\"/><path d=\"M48 70 q3 3 6 0\" stroke=\"#8D6E63\" stroke-width=\"1.4\" fill=\"none\"/><path d=\"M52 76 q3 3 6 0\" stroke=\"#8D6E63\" stroke-width=\"1.4\" fill=\"none\"/>\n    <circle cx=\"54\" cy=\"36\" r=\"17\" fill=\"#5D4037\" stroke=\"#3E2723\" stroke-width=\"2\"/><path d=\"M52 42 C54 52 64 54 70 46 L66 40Z\" fill=\"#EFEBE9\"/>\n    <circle cx=\"60\" cy=\"36\" r=\"4.6\" fill=\"#FFD45C\"/><circle cx=\"61\" cy=\"36\" r=\"2.6\" fill=\"#16213A\"/><path d=\"M68 34 C80 34 80 46 72 48 L70 42Z\" fill=\"#FFB300\" stroke=\"#8A5A00\" stroke-width=\"1.2\"/>\n    <g transform=\"translate(64 74)\"><rect width=\"26\" height=\"16\" rx=\"3\" fill=\"#1E2433\"/><text x=\"4\" y=\"12\" font-size=\"10\"  fill=\"#7CFC9A\" font-weight=\"700\" font-family=\"Consolas,Courier New,monospace\" xml:space=\"preserve\">>_</text></g></g></svg>", wow: "<svg viewBox=\"0 0 110 100\" role=\"img\" aria-label=\"Sokol Sudo\" font-family=\"Rubik,Segoe UI,Arial,sans-serif\"><g transform=\"translate(2,2) scale(1)\"><ellipse cx=\"50\" cy=\"96\" rx=\"30\" ry=\"4\" fill=\"#000\" opacity=\".12\"/>\n    <path d=\"M30 66 L10 92 L26 86 L24 96 L40 78Z\" fill=\"#6D4C41\" stroke=\"#3E2723\" stroke-width=\"1.6\"/>\n    <ellipse cx=\"48\" cy=\"64\" rx=\"22\" ry=\"26\" fill=\"#8D6E63\" stroke=\"#3E2723\" stroke-width=\"2\"/><ellipse cx=\"50\" cy=\"70\" rx=\"12\" ry=\"16\" fill=\"#EFEBE9\"/><path d=\"M44 64 q3 3 6 0\" stroke=\"#8D6E63\" stroke-width=\"1.4\" fill=\"none\"/><path d=\"M48 70 q3 3 6 0\" stroke=\"#8D6E63\" stroke-width=\"1.4\" fill=\"none\"/><path d=\"M52 76 q3 3 6 0\" stroke=\"#8D6E63\" stroke-width=\"1.4\" fill=\"none\"/>\n    <circle cx=\"54\" cy=\"36\" r=\"17\" fill=\"#5D4037\" stroke=\"#3E2723\" stroke-width=\"2\"/><path d=\"M52 42 C54 52 64 54 70 46 L66 40Z\" fill=\"#EFEBE9\"/>\n    <circle cx=\"60\" cy=\"36\" r=\"5.4\" fill=\"#FFD45C\" stroke=\"#16213A\" stroke-width=\"1.2\"/><circle cx=\"61\" cy=\"36\" r=\"2.8\" fill=\"#16213A\"/><circle cx=\"62\" cy=\"35\" r=\"1\" fill=\"#fff\"/><path d=\"M68 34 C80 34 80 46 72 48 L70 42Z\" fill=\"#FFB300\" stroke=\"#8A5A00\" stroke-width=\"1.2\"/>\n    <g transform=\"translate(64 74)\"><rect width=\"26\" height=\"16\" rx=\"3\" fill=\"#1E2433\"/><text x=\"4\" y=\"12\" font-size=\"10\"  fill=\"#7CFC9A\" font-weight=\"700\" font-family=\"Consolas,Courier New,monospace\" xml:space=\"preserve\">>_</text></g></g></svg>" };
@@ -703,7 +707,7 @@ const VIEWS = {
     ${ltfigs(TFIG.kde, TFIG.cas)}
     ${VEDEL("Linus Torvalds v roku 1991 napísal, že jeho systém je „len hobby, nebude veľký a profesionálny“. Dnes na Linuxe beží väčšina internetu aj všetkých 500 najvýkonnejších superpočítačov sveta.")}
     <h3>Úloha 1: roztrieď distribúcie</h3><div class="task"><div class="ins">Klikni na kartičku a potom na kôš.</div>${taskHTML("dsort")}</div>
-    <h3>Úloha 2: otázky</h3><div class="task">${taskHTML("lq")}</div>` + nextBar(),
+    <h3>Úloha 2: poradca pre Linux</h3><div class="task"><div class="ins">Zisti, o čo zákazníkovi ide, a poraď mu.</div>${ptHTML("p_lin")}</div>` + nextBar(),
   prostredie: () => head() + `<h2>Prostredie Ubuntu</h2>
     <div class="theory tsplit"><div><p>Linux má viac <b>grafických prostredí</b>. Prostredie určuje, ako vyzerá plocha, okná a ponuky, a dá sa aj vymeniť.</p>
       <table class="rtab"><thead><tr><th>Prostredie</th><th>Kde ho nájdeš</th><th>Vlastnosti</th></tr></thead><tbody>
@@ -835,9 +839,6 @@ Object.assign(TASKS, {
   ]}
 });
 TASKS.g_term.max = 6;
-STEPS.splice(STEPS.findIndex(s => s.id === "test"), 0, { id: "softver", title: "Inštalácia softvéru", min: 7 });
-STEPS.forEach(s => { s.min = { start: 3, linux: 7, prostredie: 5, subory: 7, terminal: 10, softver: 7, test: 6, vysledok: 0 }[s.id]; });
-Object.assign(STEP_TASKS, { subory: ["sq", "cesty"], softver: ["isort", "iq"] });
 WIDE.softver = 1;
 START.lead = START.lead.replace("4 zastávky", "5 zastávok").replace("a nainštaluješ program.", "a nainštaluješ program. Nakoniec zistíš, ako sa v Linuxe inštaluje a aktualizuje softvér.");
 THEORY.softver = ["Programy sa v Linuxe inštalujú z <b>repozitára</b>, overeného úložiska balíkov distribúcie.", "Inštaláciu robí <b>správca balíkov</b>: apt (Debian, Ubuntu), dnf (Fedora), pacman (Arch).", "<code>sudo apt update</code> obnoví zoznamy balíkov, <code>sudo apt upgrade</code> nainštaluje nové verzie.", "<code>sudo apt install</code> balík nainštaluje, <code>sudo apt remove</code> ho odstráni.", "Bez terminálu: <b>Centrum aplikácií</b>. Univerzálne balíky: <b>Snap</b> a <b>Flatpak</b> (Flathub).", "Inštalátory .exe a .msi pre Windows v Linuxe priamo nefungujú."];
@@ -895,7 +896,7 @@ function termClick(e) { const el = e.target.closest && e.target.closest("button"
     if (a[0] === "cat" && abs(a[1]) === "/home/ziak/projekt/poznamky.txt" && (F().files["/home/ziak/projekt/poznamky.txt"] || "").trim().length >= 3) S.tg.cat = true;
     S.tl = []; const G1 = tGoals(); tToast = TGOALS.filter(([k]) => G1[k] && !G0[k]).map(g => g[2]); const n = Object.values(G1).filter(Boolean).length; awardC("g_term", n); save(); render(false); return true; }
   return false; }
-function tGoals() { const fs = F(); return { dir: isDir("/home/ziak/projekt"), file: isFile("/home/ziak/projekt/poznamky.txt"), text: (fs.files["/home/ziak/projekt/poznamky.txt"] || "").trim().length >= 3, cat: !!S.tg.cat, pkg: S.pk.includes("htop"), run: !!S.tg.htop }; }
+function tGoals() { const fs = F(); return { dir: isDir("/home/ziak/projekt"), file: isFile("/home/ziak/projekt/poznamky.txt"), text: (fs.files["/home/ziak/projekt/poznamky.txt"] || "").trim().length >= 3, cat: !!S.tg.cat, pkg: S.pk.includes("htop") }; }
 /* 2.5: živé označovanie splnených cieľov v termináli (body až na Výsledku) */
 const TGOALS = [["dir", "v domovskom priečinku vytvor adresár <code>projekt</code>", "vytvoril si adresár projekt"], ["file", "v ňom vytvor súbor <code>poznamky.txt</code>", "vytvoril si súbor poznamky.txt"], ["text", "zapíš doň text príkazom <code>echo</code>", "zapísal si text do súboru"], ["cat", "vypíš obsah súboru príkazom <code>cat</code>", "vypísal si obsah súboru"], ["pkg", "nainštaluj program <code>htop</code>", "nainštaloval si program htop"], ["run", "spusti <code>htop</code>", "spustil si program htop"]];
 let tToast = [];
@@ -922,9 +923,10 @@ VIEWS.terminal = () => { const G = tGoals(); return head() + `<h2>Terminál</h2>
     </div><div>${TFIG.prompt}</div></div>
     ${ltfigs(TFIG.klavesy, TFIG.rm)}
     ${VEDEL("Prvé počítače nemali myš ani okná, ovládali sa iba príkazmi. Linux zdedil terminál zo systému <b>Unix</b>, ktorý vznikol v roku 1969 v Bellových laboratóriách.")}
-    <h3>Úloha: splň zadanie v termináli</h3><div class="task">${pic("g_term", "tpic")}${tGoalsHTML()}
+    <h3>Úloha 1: splň zadanie v termináli</h3><div class="task">${pic("g_term", "tpic")}${tGoalsHTML()}
     <p class="muted" style="font-size:15px;margin:8px 0 0">Klikaj na dieliky, poskladaj príkaz a stlač ⏎ Spustiť. Skúšať môžeš, koľkokrát chceš. Keď si hotový, úlohu odovzdaj.</p></div>
-    ${ptWrap("g_term", termHTML())}${ptSubX("g_term", (S.hist || []).length > 0 || (S.tl || []).length > 0, "terminál", "Najprv zadaj príkazy v termináli.")}` + nextBar(); };
+    ${ptWrap("g_term", termHTML())}${ptSubX("g_term", (S.hist || []).length > 0 || (S.tl || []).length > 0, "terminál", "Najprv zadaj príkazy v termináli.")}
+    <h3>Úloha 2: nájdi chybný príkaz</h3><div class="task"><div class="ins">Klikni na príkaz, ktorý je zle, a vyber opravu.</div>${ptHTML("p_chy")}</div>` + nextBar(); };
 VIEWS.subory = () => head() + `<h2>Súborový systém</h2>
     <div class="theory tsplit"><div><p>Linux nemá disky C: a D:. Všetko je v <b>jednom strome</b>, ktorý začína <b>koreňom <code>/</code></b>. Ďalšie disky a USB sa pripájajú do priečinkov (napr. <code>/media</code>).</p>
       <table class="rtab num"><thead><tr><th>Adresár</th><th>Čo obsahuje</th></tr></thead><tbody>
@@ -940,7 +942,7 @@ VIEWS.subory = () => head() + `<h2>Súborový systém</h2>
     ${ltfigs(TFIG.cesta, TFIG.usb)}
     ${VEDEL("V Linuxe platí „všetko je súbor“: aj disk či zvuková karta majú v adresári <code>/dev</code> svoj špeciálny súbor, napríklad prvý disk býva <code>/dev/sda</code>.")}
     <h3>Úloha: poskladaj cestu v Linuxe</h3><div class="task"><div class="ins">Pri každej zákazke poskladaj z dielikov cestu. Adresáre sa oddeľujú lomkou /.</div>${ptHTML("p_sq")}</div>
-    <h3>Úloha 2: poskladaj cestu</h3><div class="task"><div class="ins">Klikaj na dieliky v správnom poradí. Kliknutím na položený dielik ho vrátiš späť.</div>${pzHTML("cesty")}</div>` + nextBar();
+    ` + nextBar();
 VIEWS.softver = () => head() + `<h2>Inštalácia softvéru</h2>
     <div class="theory tsplit"><div><p>Vo Windows si program často stiahneš z webu ako <b>setup.exe</b>. V Linuxe je to inak: programy sú zbalené v <b>balíkoch</b> a ležia v <b>repozitári</b>, overenom úložisku distribúcie. Inštaláciu robí <b>správca balíkov</b>.</p>
       <table class="rtab"><thead><tr><th>Distribúcia</th><th>Správca balíkov</th></tr></thead><tbody>
@@ -957,7 +959,7 @@ VIEWS.softver = () => head() + `<h2>Inštalácia softvéru</h2>
     ${ltfigs(TFIG.upd, TFIG.formaty)}
     ${VEDEL("Repozitár distribúcie Debian obsahuje desiatky tisíc balíkov. Všetky sú zadarmo a správca balíkov ich aktualizuje naraz jedným príkazom, Windows takú jednu službu pre všetky programy dlho nemal.")}
     <h3>Úloha 1: ako sa to inštaluje?</h3><div class="task"><div class="ins">Klikni na kartičku a potom na kôš.</div>${taskHTML("isort")}</div>
-    <h3>Úloha: napíš príkaz do terminálu</h3><div class="task"><div class="ins">Pri každej zákazke poskladaj z dielikov príkaz.</div>${ptHTML("p_iq")}</div>` + nextBar();
+    <h3>Úloha 2: poskladaj príkaz</h3><div class="task"><div class="ins">Pri každej zákazke poskladaj z dielikov príkaz.</div>${ptHTML("p_iq")}</div>` + nextBar();
 
 function RETRY(id) { if (id.startsWith("f_")) { const x = XS(id.slice(2)); x.fi = 0; x.res = []; x.last = null; } }
 
@@ -1212,6 +1214,40 @@ ptDef("p_iq", { type: "build", lab: "Príkaz", zak: [
 
 }
 ptX("g_term");
+/* ===== DURINA: pomôcky na obrázky v tejto hodine ===== */
+const DQ = (() => { const { TX, RC, EM, bob } = DURINA.H, BL = "#2F5BEA", K = "abcdefgh";
+  /* vloží hotový obrázok hodiny do scény (bez klikania) */
+  const img = (s, x, y, w, h) => s.replace(/ (data-(zone|ctx|cz|hz|hctx)|tabindex|role|aria-label)="[^"]*"/g, "").replace(/class="zone[^"]*"/g, "").replace(/<rect class="hit"[^>]*>|<circle class="hit"[^>]*>|<text class="silk"[^>]*>[^<]*<\/text>/g, "").replace(/^\s*<svg[^>]*?viewBox="([^"]*)"[^>]*>/, `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="$1">`);
+  const wr = (s, n) => { const L = []; let l = ""; String(s).split(" ").forEach(w => { if (l && (l + " " + w).length > n) { L.push(l); l = w; } else l = (l + " " + w).trim(); }); L.push(l); return L; };
+  const card = (c, x, y, w, h, on) => { const n = Math.floor((w - 12) / 8.2), t = wr(c[1], n), u = c[2] ? wr(c[2], Math.floor((w - 12) / 7.2)) : [], pic = c[0].startsWith("<svg") ? img(c[0], x + 6, y + 8, w - 12, h - 26 - t.length * 18 - u.length * 16) : EM(x + w / 2, y + (h - t.length * 18 - u.length * 16) / 2 + 14, c[0], Math.min(52, h * .36));
+    return RC(x, y, w, h, on ? "#D5DFFB" : "#fff", on ? BL : "#9AA7C4", 12, on ? 4 : 1.8) + pic + t.map((q, i) => TX(x + w / 2, y + h - 12 - u.length * 16 - (t.length - 1 - i) * 18, q, { a: "middle", fs: 14.5, b: 1 })).join("") + u.map((q, i) => TX(x + w / 2, y + h - 10 - (u.length - 1 - i) * 16, q, { a: "middle", fs: 13, c: "#3A4A6B" })).join(""); };
+  const pos = (n, i, h, cols) => { cols = cols || n; const w = 700 / cols; return [14 + (i % cols) * w, 12 + Math.floor(i / cols) * (h + 10), w - 8, h]; };
+  /* polica s tovarom: klikateľné kartičky [obrázok, názov, údaj] */
+  const shelf = (cs, h) => { h = h || 170; return { h: h + 26, spots: Object.fromEntries(cs.map((c, i) => [K[i], [...pos(cs.length, i, h), c[1]]])), draw: () => cs.map((c, i) => card(c, ...pos(cs.length, i, h))).join("") }; };
+  /* dlaždice s možnosťami, vybraná sa zvýrazní; zákazky preberie z existujúcej úlohy */
+  const tiles = (id, ics, zaks) => DURINA.pic(id, zaks.map(z => { const f = z.f[0], cols = 3, H = 92; return Object.assign({}, z, { h: 18 + Math.ceil(f.o.length / cols) * (H + 10), al: "Prehľad možností", draw: v => f.o.map((t, i) => { const on = v[f.k] === i, p = pos(0, i, H, cols), c = card([ics[i], t], ...p, on); return on ? bob(c, 4) : c; }).join("") }); }));
+  /* riadky s mierkou vyťaženia: [emoji, názov, percentá] */
+  const load = (title, rows) => ({ h: 58 + rows.length * 44, spots: Object.fromEntries(rows.map((w, q) => [K[q], [26, 48 + q * 44, 668, 40, w[1]]])), draw: () => RC(14, 8, 692, 42 + rows.length * 44, "#fff", "#9AA7C4", 12) + RC(14, 8, 692, 34, "#E9EDF3", null, 12) + TX(32, 30, title, { fs: 14.5, b: 1 }) + rows.map((w, q) => { const y = 48 + q * 44; return EM(52, y + 28, w[0], 22) + TX(78, y + 26, w[1], { fs: 16, b: 1 }) + RC(290, y + 9, 320, 22, "#EEF1F6", "#C9D1DF", 6, 1) + RC(291, y + 10, 318 * w[2] / 100, 20, w[2] > 89 ? "#C0392B" : "#5E9C76", null, 5) + TX(680, y + 26, w[2] + " %", { a: "end", fs: 16, b: 1 }); }).join("") });
+  const fault = (id, z, lb) => DURINA.fault(id, z, lb);
+  const Z = (scene, ic, t, m, o) => Object.assign({}, scene, { ic, t, m, o });
+  return { img, shelf, tiles, load, fault, Z, card }; })();
+TASKS.dsort.items = TASKS.dsort.items.filter(x => !/Fedora|Arch/.test(x.t)); TGOALS.length = 5; TASKS.g_term.max = 5;
+ptDef("p_lin", { type: "cfg", lab: "Zákazník", zak: DURINA.call("p_lin", [["🐧", "distribúcia"], ["🔓", "otvorený kód"], ["💿", "skúška bez inštalácie"], ["🖥️", "starý počítač"]],
+  ["Nahraj ISO na USB kľúč a spusti živý (live) systém", "Začni s Ubuntu alebo Linux Mint", "Zvoľ distribúciu s ľahkým prostredím", "Pozri si zdrojový kód na internete", "Kúp licenciu na jeden rok"], [
+  { ic: "👩", t: "<b>Jana:</b> „Chcem Linux iba vyskúšať. Windows na disku sa nesmie zmeniť.“", l: 2, r: 0 },
+  { ic: "👨", t: "<b>Pavol:</b> „Linuxov je veľa a ja som úplný začiatočník. Ktorý si vybrať?“", l: 0, r: 1 },
+  { ic: "👴", t: "<b>Dedko:</b> „Môj notebook má 12 rokov a iba 2 GB RAM. Dá sa ešte použiť?“", l: 3, r: 2 },
+  { ic: "👩‍💻", t: "<b>Programátorka:</b> „Zaujíma ma, ako je systém vnútri naprogramovaný. Smiem sa na to pozrieť?“", l: 1, r: 3 } ], "O čo zákazníkovi ide?") });
+{ const { TX, RC } = DURINA.H, T = rows => ({ h: 50 + rows.length * 46, spots: Object.fromEntries(rows.map((r, i) => ["abcd"[i], [26, 44 + i * 46, 668, 40, r[0]]]).filter((_, i) => !rows[i][1])), draw: () => RC(14, 8, 692, 34 + rows.length * 46, "#300A24", "#16213A", 12) + TX(32, 32, "ziak@gymrs-pc: ~", { fs: 14, b: 1, c: "#C9D1DF" }) + rows.map((r, i) => r[1] ? TX(40, 70 + i * 46, r[0], { fs: 15.5, mono: 1, c: "#FF9C8F" }) : RC(26, 44 + i * 46, 668, 40, "#451A38", null, 8) + TX(40, 70 + i * 46, "$ " + r[0], { fs: 17, b: 1, mono: 1, c: "#8AE234" })).join("") });
+  ptDef("p_chy", { type: "cfg", lab: "Terminál", zak: DQ.fault("p_chy", [
+    DQ.Z(T([["mkdir fotky"], ["cd Fotky"], ["bash: cd: Fotky: Taký súbor alebo adresár neexistuje", 1]]), "🔠", "Spolužiak chcel vytvoriť adresár a vojsť doň. Ktorý príkaz je zle?", "b", ["cd fotky", "CD FOTKY", "cat fotky", "cd ..fotky"]),
+    DQ.Z(T([["sudo apt update"], ["apt install vlc"], ["Chyba: prístup zamietnutý", 1]]), "🔐", "Inštalácia prehrávača <b>VLC</b> zlyhala. Ktorý príkaz treba opraviť?", "b", ["sudo apt install vlc", "sudo vlc", "apt remove vlc", "ls vlc"]),
+    DQ.Z(T([["mkdir projekt"], ["cp poznamky.txt projekt"], ["ls projekt"]]), "📦", "Súbor sa mal <b>presunúť</b>, ale zostal aj na pôvodnom mieste. Ktorý príkaz to spôsobil?", "b", ["mv poznamky.txt projekt", "rm projekt", "touch poznamky.txt", "cat poznamky.txt"]),
+    DQ.Z(T([["pwd"], ["ls"], ["rm uloha.txt"], ["cat uloha.txt"]]), "👀", "Žiak chcel súbor <b>iba prečítať</b>, no prišiel oň. Ktorý príkaz tam nemal byť?", "c", ["mal rovno napísať cat uloha.txt", "mal napísať mkdir uloha.txt", "mal napísať sudo rm uloha.txt", "mal napísať cd uloha.txt"]) ],
+    ["Klikni na chybný príkaz", "Ako to má byť?", "príkaz", "oprava", "Okno terminálu"]) }); }
+/* v hodine ostávajú iba úlohy, ktoré sú na stránke */
+Object.keys(TASKS).forEach(k => { if (!Object.values(STEP_TASKS).some(a => a.includes(k))) delete TASKS[k]; });
+DURINA.install({ min: 30 });
 const MAX = Object.values(TASKS).reduce((a, T) => a + maxOf(T), 0);
 function fresh() { return Object.assign({ v: 1, name: "", cls: CLASS_DEFAULT, guess: null, cur: 0, started: null, finished: null, testLocked: false, tconfirm: false, econfirm: false, revealed: false, t: {}, d: {}, ord: {} }, typeof EXTRA_STATE === "function" ? EXTRA_STATE() : {}); }
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 1) return Object.assign(fresh(), o); } } catch (e) {} return null; }
@@ -1380,6 +1416,7 @@ function ordM(key, R, ans, a) { /* odpovede v rolovacom menu: správna odpoveď 
   const ids = ans.map((_, i) => i); let best = ids, bs = 1e9; for (let n = 0; n < 400 && bs; n++) { const o = shuffle(ids.slice()), h = hits(o); if (h < bs) { bs = h; best = o; } }
   S.ord[key] = best; S.ord[key + ":m"] = 1; save(); return best; }
 function ord(key, ids, keep) {
+  if (S.ord[key] && S.ord[key].length !== ids.length) delete S.ord[key];   /* staršia uložená verzia s iným počtom položiek */
   if (!S.ord[key]) { let o = ids.slice(); if (!keep) { let n = 0; do { shuffle(o); n++; } while (n < 10 && o.length > 1 && o.every((x, i) => x === ids[i])); } S.ord[key] = o; save(); }
   return S.ord[key];
 }
@@ -1539,7 +1576,7 @@ function guessBox() {
 VIEWS.start = function () {
   const stops = STEPS.filter(s => s.id !== "start" && s.id !== "vysledok");
   return `<div class="phero"><div><p class="kicker">Informatika · 2. ročník · hodina 2.5</p><h1>${LESSON.replace(/^\d+\.\d+ /, "")}</h1>
-      <p class="lead2">Ahoj! Som sokol <b>Sudo</b>. Mám ostrý zrak a na všetko pozerám zhora, ako správca systému. 🦅 Čaká nás <b>${NSTOP - 1} zastávok</b> a <b>záverečný test</b>: Linux a distribúcie, prostredie Ubuntu, súborový systém, terminál a inštalácia softvéru. Hodina trvá <b>45 minút</b> a môžeš získať <b>${MAX} bodov</b>.</p>
+      <p class="lead2">Ahoj! Som sokol <b>Sudo</b>. Mám ostrý zrak a na všetko pozerám zhora, ako správca systému. 🦅 Čaká nás <b>${NSTOP - 1} zastávok</b> a <b>záverečný test</b>: Linux a distribúcie, prostredie Ubuntu, súborový systém, terminál a inštalácia softvéru. Hodina trvá <b>30 minút</b> a môžeš získať <b>${MAX} bodov</b>.</p>
       <div class="mlist">${stops.map((s, i) => `<div class="mcard" style="background:${PST_COLS[i % PST_COLS.length]}">${PST_ICONS[s.id] || "📌"} ${s.id === "test" ? "Test" : "Zastávka " + (i + 1)}<small>${s.title}</small></div>`).join("")}</div></div>${PST_HERO}</div>
     <div class="pform"><label class="f" for="nm">Meno a priezvisko</label><input class="in" type="text" id="nm" data-field="name" value="${esc(S.name)}" autocomplete="name" placeholder="napr. Jana Nováková">
       <label class="f">Trieda</label><div class="clsrow">${CLASSES.map(c => `<button type="button" class="ghost ${S.cls === c ? "on" : ""}" data-pcls="${c}">${c}</button>`).join("")}</div>
@@ -1749,7 +1786,7 @@ function testFooter(T) { const n = T.qs.filter(q => !tAnswered(q)).length;
 
 /* MILOSKO: možnosti rovnakej dĺžky, líšia sa v detaile */
 (function () { const F = {"lq": {"1": ["jadro Linux + programy, prostredie a správca balíkov", "jadro Linux bez programov, prostredia a správcu balíkov", "jadro Windows + programy, prostredie a správca balíkov", "programy a prostredie pre Linux bez jadra a balíkov"], "2": ["zdrojový kód je verejný, dá sa skúmať, upravovať a šíriť", "zdrojový kód je tajný, nedá sa skúmať, upravovať ani šíriť", "zdrojový kód je verejný, ale nedá sa upravovať ani šíriť", "program je zadarmo, ale zdrojový kód je tajný"], "4": ["spustím ho z Live USB", "spustím ho z USB po inštalácii", "spustím ho v aktualizácii BIOS", "spustím ho cez Microsoft Store"]}, "sq": {"2": ["/home/ziak (skratka ~)", "/root/ziak (skratka ~)", "/home/ziak (skratka /)", "/etc/ziak (skratka ~)"], "3": ["nie, Linux rozlišuje veľké a malé písmená", "áno, Linux nerozlišuje veľké a malé písmená", "nie, Linux rozlišuje iba diakritiku v názvoch", "áno, ale iba ak sú priečinky na USB kľúči"], "5": ["správca systému s neobmedzenými právami", "používateľ systému s obmedzenými právami", "koreňový priečinok systému s právami", "správca balíkov s neobmedzenými právami"]}};
-  for (const t in F) { const T = TASKS[t]; if (!T || !T.qs) { console.warn("MCFIX task", t); continue; } T.qs.forEach(q => { const o = F[t][q.id]; if (!o) return; if (o.length !== q.opts.length) { console.warn("MCFIX len", t, q.id); return; } const n = new Array(o.length); n[q.a] = o[0]; let j = 1; for (let i = 0; i < o.length; i++) if (i !== q.a) n[i] = o[j++]; q.opts = n; }); } })();
+  for (const t in F) { const T = TASKS[t]; if (!T || !T.qs) continue; T.qs.forEach(q => { const o = F[t][q.id]; if (!o) return; if (o.length !== q.opts.length) { console.warn("MCFIX len", t, q.id); return; } const n = new Array(o.length); n[q.a] = o[0]; let j = 1; for (let i = 0; i < o.length; i++) if (i !== q.a) n[i] = o[j++]; q.opts = n; }); } })();
 if (!S.started) S.cur = 0;
 if (S.testLocked && !S.t.test) S.cur = STEPS.findIndex(x => x.id === "test");
 render(true);
