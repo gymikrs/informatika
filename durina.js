@@ -1,10 +1,11 @@
-/* ===== DURINA – spoločný súbor praktických úloh (gymrs.eu/durina.js), v1.1 =====
+/* ===== DURINA – spoločný súbor praktických úloh (gymrs.eu/durina.js), v1.2 =====
    Stavebnica úloh, ich animácie, orientačné odpočítavanie a opravy PIN-u a posuvníkov.
    Hodina ho načíta riadkom <script src="durina.js"></script> PRED svojím skriptom, úlohy definuje cez ptDef a DURINA.…
    a tesne pred výpočtom bodov (const MAX) zavolá DURINA.install({ min: 30 }).
    Stavebnica: plug (zapoj kábel do zásuvky), fault (nájdi chybu a oprav), list (vyber zo zoznamu sietí),
    screens (klikaj v zariadení), call (poraď zákazníkovi),
-   range (posuň do vzdialenosti a vyber), network (poskladaj celok zo zariadení), connect (prepoj zákazníkovi zariadenia). */
+   range (posuň do vzdialenosti a vyber), network (poskladaj celok zo zariadení), connect (prepoj zákazníkovi zariadenia),
+   fill (naplň úložisko). Na obrázky k fault: files (okno so zoznamom súborov alebo nastavení), tree (strom priečinkov). */
 const DURINA = (() => {
   const INK = "#16213A", BL = "#2F5BEA", MET = "#C9CDD6", MS = "#7D8596";
   const TX = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.fs || 13}" ${o.a ? `text-anchor="${o.a}"` : ""} fill="${o.c || INK}" font-weight="${o.b ? 700 : 400}"${o.mono ? ` font-family="Consolas,monospace"` : ""}>${s}</text>`;
@@ -65,7 +66,7 @@ const DURINA = (() => {
   /* --- KLIKAJ V ZARIADENÍ: { ic, t, note?, kind: ""|"tab"|"win", scr: { home: { t, app?, it: [[ikona, text, ďalšia obrazovka, značka?]…] } … }, a: [značky v poradí], sol }
          obrazovka "end" = koniec; stav je zoznam kliknutí, preto sa dá vrátiť o krok späť --- */
   function screens(id, zaks) { const walk = (z, s) => { let at = "home"; const tk = [], lb = []; (s === -1 || !s ? "" : s).split(".").filter(x => x !== "").forEach(x => { const it = z.scr[at] && z.scr[at].it[+x]; if (!it) return; at = it[2]; lb.push(it[1]); if (it[3]) tk.push(it[3]); }); return { at, tk, lb }; };
-    return zaks.map((z, i) => ({ ic: z.ic, t: z.t, f: [{ k: "s", l: "Postup", t: "pick" }], a: {}, ready: v => walk(z, v.s).at === "end", ok: v => { const w = walk(z, v.s); return w.at === "end" && w.tk.join() === z.a.join(); }, sol: z.sol, you: v => walk(z, v.s).lb.join(" › ") || "nič",
+    return zaks.map((z, i) => ({ scr: z.scr, tg: z.a, ic: z.ic, t: z.t, f: [{ k: "s", l: "Postup", t: "pick" }], a: {}, ready: v => walk(z, v.s).at === "end", ok: v => { const w = walk(z, v.s); return w.at === "end" && w.tk.join() === z.a.join(); }, sol: z.sol, you: v => walk(z, v.s).lb.join(" › ") || "nič",
       scene: () => { const v = V(id, i), s = v.s === -1 ? "" : v.s, w = walk(z, s), sc = z.scr[w.at], L = LK(id, i), dis = L ? "disabled" : "", nx = x => `data-nw="${id}|${i}|s|${s === "" ? "" : s + "."}${x}"`;
         const body = w.at === "end" ? `<div style="text-align:center;padding:34px 8px"><div style="font-size:44px">🏁</div><p style="margin:8px 0 0"><b>Nastavenie je dokončené.</b><br>Ak si si istý, odovzdaj zákazku.</p></div>`
           : sc.app ? `<div class="nwapps">${sc.it.map((q, j) => `<button class="nwapp" ${nx(j)} ${dis}><i>${q[0]}</i>${q[1]}</button>`).join("")}</div>`
@@ -97,10 +98,25 @@ const DURINA = (() => {
         return wrap(svg(720, 262, `${n ? "" : TX(cx, cy + 62, w.h, { a: "middle", fs: 14, c: "#566381" })}${L}${N}${G("t" + v.t, 0, 0, `<circle cx="${cx}" cy="${cy}" r="36" fill="#D5DFFB" stroke="${BL}" stroke-width="3"><animate attributeName="r" values="36;39;36" dur="1.8s" repeatCount="indefinite"/></circle>${TX(cx, cy + 6, v.t >= 0 ? ty[v.t] : w.c, { a: "middle", fs: v.t >= 0 ? 17 : 14, b: 1 })}`)}`, "Zostavený celok"), id, i); } })); }
 
   /* --- PREPOJ ZÁKAZNÍKOVI: c = { ty: ["káblom", "bezdrôtovo"], sp: [spojenia], za: { názov: emoji } }; zákazka { ic, src: [emoji, názov], t, ty, sp, za } --- */
-  function connect(id, c, zaks) { const ZA = Object.keys(c.za), P = "M170 96 C280 96 430 96 550 96", card = (x, e, t) => RC(x, 40, 150, 112, "#fff", "#9AA7C4", 14) + EM(x + 75, 102, e, 44) + TX(x + 75, 138, t, { a: "middle", fs: 13.5, b: 1 });
-    return zaks.map((z, i) => ({ ic: z.ic, t: z.t, f: [{ k: "ty", l: "1. Typ prepojenia", t: "opt", o: c.ty }, { k: "sp", l: "2. Kábel alebo technológia", t: "opt", o: c.sp }, { k: "za", l: "3. Prepojíš s čím?", t: "opt", o: ZA }], a: { ty: z.ty, sp: z.sp, za: z.za },
+  function connect(id, c, zaks) { c = Object.assign({ l: ["Typ prepojenia", "Kábel alebo technológia", "Prepojíš s čím?"], q: "prepojíš s čím?", al: "Prepojenie u zákazníka" }, c); const ZA = Object.keys(c.za), P = "M170 96 C280 96 430 96 550 96", card = (x, e, t) => RC(x, 40, 150, 112, "#fff", "#9AA7C4", 14) + EM(x + 75, 102, e, 44) + TX(x + 75, 138, t, { a: "middle", fs: 13.5, b: 1 });
+    return zaks.map((z, i) => ({ ic: z.ic, t: z.t, f: [{ k: "ty", l: "1. " + c.l[0], t: "opt", o: c.ty }, { k: "sp", l: "2. " + c.l[1], t: "opt", o: c.sp }, { k: "za", l: "3. " + c.l[2], t: "opt", o: ZA }], a: { ty: z.ty, sp: z.sp, za: z.za },
       scene: () => { const v = V(id, i), ty = c.ty[v.ty], sp = c.sp[v.sp], za = ZA[v.za], cab = v.ty === 0;
-        return wrap(svg(720, 190, `${ty ? `<path data-ln="${ty}" d="${P}" fill="none" stroke="${BL}" stroke-width="${cab ? 7 : 4}" ${cab ? "" : 'stroke-dasharray="3 12" stroke-linecap="round"'}/>${dots(P)}` : bob(TX(360, 102, "?", { a: "middle", fs: 30, b: 1, c: "#9AA7C4" }), 6)}${G("src", 0, 0, card(20, z.src[0], z.src[1]))}${G("za" + za, 0, 0, card(550, za ? c.za[za] : "❔", za || "prepojíš s čím?"))}${sp ? G("sp" + sp, 0, 0, RC(255, 46, 210, 28, "#D5DFFB", null, 14) + TX(360, 65, sp, { a: "middle", fs: 13.5, b: 1 })) : ""}`, "Prepojenie u zákazníka"), id, i); } })); }
+        return wrap(svg(720, 190, `${ty ? `<path data-ln="${ty}" d="${P}" fill="none" stroke="${BL}" stroke-width="${cab ? 7 : 4}" ${cab ? "" : 'stroke-dasharray="3 12" stroke-linecap="round"'}/>${dots(P)}` : bob(TX(360, 102, "?", { a: "middle", fs: 30, b: 1, c: "#9AA7C4" }), 6)}${G("src", 0, 0, card(20, z.src[0], z.src[1]))}${G("za" + za, 0, 0, card(550, za ? c.za[za] : "❔", za || c.q))}${sp ? G("sp" + sp, 0, 0, RC(255, 46, 210, 28, "#D5DFFB", null, 14) + TX(360, 65, sp, { a: "middle", fs: 13.5, b: 1 })) : ""}`, c.al), id, i); } })); }
+
+  /* --- NAPLŇ ÚLOŽISKO: { ic, t, box: [emoji, názov, voľné miesto], it: [emoji, názov, veľkosť], max, a: správny počet, l?: nadpis } --- */
+  function fill(id, zaks) { return zaks.map((z, i) => ({ ic: z.ic, t: z.t, live: 1, f: [{ k: "n", l: z.l || "Nastav počet", t: "num", min: 0, max: z.max, st: z.max > 40 ? [10, 1] : [5, 1], v0: 0 }], a: { n: z.a },
+    scene: () => { const n = V(id, i).n, c = n ? Math.max(1, Math.round(n / z.max * 27)) : 0;
+      return wrap(svg(720, 250, `${RC(20, 22, 208, 206, "#fff", "#9AA7C4", 14)}${EM(124, 104, z.it[0], 54)}${TX(124, 150, z.it[1], { a: "middle", fs: 15, b: 1 })}${RC(64, 168, 120, 32, "#FFF3CF", "#E0A526", 16)}${TX(124, 189, z.it[2], { a: "middle", fs: 15, b: 1 })}
+        ${n ? dots("M236 125 H316") + `<path data-ln="p" d="M236 125 H316" stroke="${BL}" stroke-width="4" stroke-dasharray="3 12" stroke-linecap="round"/>` : bob(TX(276, 134, "?", { a: "middle", fs: 28, b: 1, c: "#9AA7C4" }), 5)}
+        ${RC(324, 22, 376, 206, "#D5DFFB", BL, 14)}${EM(354, 58, z.box[0], 26)}${TX(376, 55, z.box[1] + " · " + z.box[2], { fs: 15, b: 1 })}${RC(340, 72, 344, 108, "#fff", null, 9)}
+        ${Array.from({ length: c }, (_, q) => EM(362 + (q % 9) * 37.5, 101 + Math.floor(q / 9) * 33, z.it[0], 24)).join("")}${G("n", 512, 206, TX(512, 210, `${n} × ${z.it[2]}`, { a: "middle", fs: 19, b: 1 }))}`, "Ukladanie na " + z.box[1]), id, i); } })); }
+
+  /* --- OBRÁZKY K fault: files("nadpis okna", [[emoji, názov, údaj vpravo?]…]) a tree([[úroveň, emoji, názov, klikateľné?]…]) → { h, draw, spots } (miesta a, b, c…) --- */
+  const KY = "abcdefghij";
+  function files(title, rows, mono) { return { h: 58 + rows.length * 48, spots: Object.fromEntries(rows.map((w, q) => [KY[q], [30, 50 + q * 48, 660, 42, w[3] || w[1]]])),
+    draw: () => `${RC(16, 8, 688, 42 + rows.length * 48, "#fff", "#9AA7C4", 12, 2)}${RC(16, 8, 688, 34, "#E9EDF3", null, 12)}${TX(34, 30, title, { fs: 14, b: 1 })}${TX(686, 30, "—  ▢  ✕", { a: "end", fs: 13, c: "#566381" })}${rows.map((w, q) => `${RC(30, 50 + q * 48, 660, 42, "#F8FAFD", "#D6DCE6", 9, 1.5)}${EM(56, 79 + q * 48, w[0], 22)}${TX(84, 77 + q * 48, w[1], { fs: 16.5, b: 1, mono })}${w[2] ? TX(640, 77 + q * 48, w[2], { a: "end", fs: 14.5, c: "#3A4A6B" }) : ""}`).join("")}` }; }
+  function tree(rows) { const Y = q => 12 + q * 38, X = q => 24 + rows[q][0] * 74, sp = {}; let n = 0; rows.forEach((w, q) => { if (w[3]) sp[KY[n++]] = [X(q), Y(q), 240, 32, w[2]]; });
+    return { h: 20 + rows.length * 38, spots: sp, draw: () => rows.map((w, q) => { let p = q - 1; while (p >= 0 && rows[p][0] >= w[0]) p--; return p < 0 ? "" : `<path d="M${X(p) + 20} ${Y(p) + 32} V${Y(q) + 16} H${X(q)}" fill="none" stroke="#9AA7C4" stroke-width="2.5"/>`; }).join("") + rows.map((w, q) => { const d = w[1] === "📁"; return `${RC(X(q), Y(q), 240, 32, d ? "#FFF3CF" : "#fff", d ? "#E0A526" : "#9AA7C4", 8)}${EM(X(q) + 20, Y(q) + 23, w[1], 18)}${TX(X(q) + 38, Y(q) + 21, w[2], { fs: 14.5, b: 1 })}`; }).join("") }; }
 
   /* ================= správanie ================= */
   function install(o) { o = o || {}; const MIN = o.min || 30;
@@ -168,5 +184,5 @@ const DURINA = (() => {
       dg.g.style.left = e.clientX + 12 + "px"; dg.g.style.top = e.clientY + 10 + "px"; const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(dg.sv.getScreenCTM().inverse()), y = plug.y[id](+i); dg.p.setAttribute("d", `M166 ${y} C260 ${y} ${q.x - 80} ${q.y} ${q.x} ${q.y}`); });
     document.addEventListener("pointerup", e => { if (!dg) return; const w = dg; stop(); if (!w.g) return; const [id, , , c] = w.b.dataset.nw.split("|"), t = document.elementFromPoint(e.clientX, e.clientY), h = t && t.closest(`.hz[data-nw^="${id}|"]`); const kill = x => { x.stopImmediatePropagation(); x.preventDefault(); }; window.addEventListener("click", kill, { capture: true, once: true }); setTimeout(() => window.removeEventListener("click", kill, true), 50); if (h) { last = null; set(h, c); } });
     document.addEventListener("pointercancel", stop); }
-  return { ver: "1.1", install, plug, fault, list, screens, call, range, network, connect, H: { TX, EM, RC, wire, dots, bob, blink, wave, shape, sbars, G } };
+  return { ver: "1.2", install, fill, files, tree, plug, fault, list, screens, call, range, network, connect, H: { TX, EM, RC, wire, dots, bob, blink, wave, shape, sbars, G } };
 })();
