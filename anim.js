@@ -6,7 +6,7 @@
   const STATIC = typeof render !== "function" && typeof S === "undefined" && !!document.querySelector("main h2");
   if (window.__ANIM_ON || (!STATIC && (typeof render !== "function" || typeof S === "undefined" || typeof STEPS === "undefined"))) return;
   if (STATIC) { window.S = { cur: 0, t: {} }; window.STEPS = [{ id: "static" }]; }
-  window.__ANIM_ON = true; window.ANIM_VER = "1.15";
+  window.__ANIM_ON = true; window.ANIM_VER = "1.16";
   const CFG = window.ANIM_CFG || {};
   const RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
@@ -238,12 +238,12 @@
       x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.globalAlpha = Math.max(0, 1 - e / 3200); x.fillStyle = p.c; x.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); x.restore(); });
       if (e < 3200) requestAnimationFrame(f); else c.remove(); })(t0); }
   function resultFx() {
-    if (STEPS[S.cur].id !== "vysledok" || !S.t || !S.t.test) return;
+    if (STEPS[S.cur].id !== "vysledok" || !S.t || !(S.t.test || (window.__DUS_ON && S.finished))) return;
     const box = main.querySelector(".result"); if (!box) return;
-    const nEl = box.querySelector(".big .n"), gEl = box.querySelector(".grade"), total = nEl ? parseInt(nEl.textContent, 10) || 0 : 0;
-    const of = box.querySelector(".big .of"), m = of && /z\s*(\d+)/.exec(of.textContent), max = m ? +m[1] : 0, pct = max ? Math.round(total / max * 100) : 0;
+    const nEl = box.querySelector(".big .n, .bign .n"), gEl = box.querySelector(".grade"), total = nEl ? parseInt(nEl.textContent, 10) || 0 : 0;
+    const of = box.querySelector(".big .of, .bign .of"), m = of && /z\s*(\d+)/.exec(of.textContent), max = m ? +m[1] : 0, pct = max ? Math.round(total / max * 100) : 0;
     const g = gEl ? parseInt(gEl.querySelector("b").textContent, 10) : 0; if (gEl) gEl.classList.add("wg" + g);
-    const big = box.querySelector(".big"); if (big && !box.querySelector(".wpbar")) big.insertAdjacentHTML("afterend", `<div class="wpbar"><i></i></div>`);
+    const big = box.querySelector(".big, .bign"); if (big && !box.querySelector(".wpbar")) big.insertAdjacentHTML("afterend", `<div class="wpbar"><i></i></div>`);
     const rows = $$("tbody tr", box); rows.forEach(tr => { const td = tr.children[1], mm = td && /(\d+)\s*\/\s*(\d+)/.exec(td.textContent); if (!mm || td.querySelector(".wrbar")) return;
       const p = +mm[2] ? Math.round(+mm[1] / +mm[2] * 100) : 0; td.insertAdjacentHTML("beforeend", `<span class="wrbar"><i data-w="${p}" class="${p >= 75 ? "hi" : p >= 50 ? "mid" : "lo"}"></i></span>`); });
     const key = (S.finished || 0) + ":" + total, first = resDone !== key; resDone = key;
