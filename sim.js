@@ -770,6 +770,10 @@
       cfg.sims.forEach(([key, v]) => { const tid = "sim_" + key; TID[tid] = key; VAR[tid] = v || "a"; IDS.push(tid); });
       const i = STEPS.findIndex(s => s.id === "vysledok");
       STEPS.splice(i < 0 ? STEPS.length : i, 0, { id: "sim", title: "Bonus: simulátor", ic: "🧪", min: cfg.min || 6, col: "linear-gradient(120deg,#0F766E,#14B8A6)" });
+      /* ✓ v hornej lište: až keď sú splnené všetky výzvy (predtým svietila hneď od začiatku); vyhodnotenie DÚ sa nemení */
+      if (!SIMDU.topOn && typeof window.stepDone === "function" && typeof window.renderTop === "function") { SIMDU.topOn = true; let inTop = false; const sd = window.stepDone, rt = window.renderTop;
+        window.stepDone = function (k) { return inTop && STEPS[k] && STEPS[k].id === "sim" ? IDS.every(t => { try { return score(t) >= 3; } catch (e) { return false; } }) : sd.apply(this, arguments); };
+        window.renderTop = function () { inTop = true; try { return rt.apply(this, arguments); } finally { inTop = false; } }; }
       STEP_TASKS.sim = [];   /* bonus – do bodov, počtu úloh ani do kontroly „všetko vyplnené“ sa nepočíta */
       THEORY.sim = cfg.sims.reduce((a, [k]) => a.concat(SIMS[k].memo || []), []);
       const n = IDS.length, txt = `<p>Teraz si vyskúšaš, ako to funguje naozaj. Čakajú ťa <b>${n} ${n === 1 ? "simulátor" : n < 5 ? "simulátory" : "simulátorov"}</b>. Najprv sa so simulátorom pohraj, meň nastavenia a pozoruj, čo sa stane. Potom skús splniť <b>výzvy</b>.</p>

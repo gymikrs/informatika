@@ -1031,3 +1031,58 @@
   new MutationObserver(() => { if (!pend) pend = setTimeout(scan, 40); }).observe(main, { childList: true, subtree: true });
   setTimeout(scan, 300);
 })();
+
+/* ===== ÚLOHY DÚ: animácie ako v hodinách (22. 12. 2026) =====
+   anim.js pozná iba typy úloh z hodín; tu sú doplnené typy, ktoré majú DÚ: výber v riadkoch, triedenie do stĺpcov, zoraďovanie, komiks.
+   Iba vzhľad a ťahanie kartičiek (ťah = tie isté dve kliknutia); nič neprezrádza, či je odpoveď správna. */
+(() => {
+  if (window.__DUT_ON) return; window.__DUT_ON = true;
+  const main = document.getElementById("main"); if (!main) return;
+  const RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const $$ = (s, r) => [...(r || main).querySelectorAll(s)], esc = s => (window.CSS && CSS.escape ? CSS.escape(s) : s);
+  const KS = ["pk", "cm", "cx", "sti", "stb", "oq", "ou"], MOV = ["sti", "oq", "ou"];
+  const curOf = () => { try { return S.cur; } catch (e) { return 0; } }, rev = () => { try { return !!S.finished; } catch (e) { return false; } };
+  let LAST = null, SNAP = null, dropR = null, raf = 0; const PREV = {};
+  const fk = el => { for (const a of MOV) if (el.dataset[a]) return el.dataset[a]; return null; };
+  const movers = () => $$(MOV.map(a => `[data-${a}]`).join(","));
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(KS.map(a => `[data-${a}]`).join(",")); if (!b || !main.contains(b)) return;
+    for (const a of KS) if (b.dataset[a] !== undefined) { LAST = { a, v: b.dataset[a], cur: curOf() }; break; }
+    SNAP = new Map(); movers().forEach(el => SNAP.set(fk(el), el.getBoundingClientRect())); if (dropR) { SNAP.set(dropR.k, dropR.r); dropR = null; } }, true);
+
+  function prog(task, key, n, tot, word) { if (!tot || task.querySelector(":scope > .wprog")) return; const pct = Math.round(100 * n / tot), from = PREV[key] || 0; PREV[key] = pct;
+    const d = document.createElement("div"); d.className = "wprog" + (n === tot ? " full" : ""); d.innerHTML = `<div class="wbar"><i style="width:${RM ? pct : from}%"></i></div><span>${n === tot ? "✓ " : ""}${word} ${n} / ${tot}</span>`;
+    const cb = task.querySelector(":scope > .checkbar"); if (cb) task.insertBefore(d, cb); else task.appendChild(d);
+    requestAnimationFrame(() => requestAnimationFrame(() => { const i = d.querySelector("i"); if (i) i.style.width = pct + "%"; })); }
+  function decorate() {
+    $$(".chips,.opts").forEach(c => { const o = [...c.children].filter(x => x.classList.contains("opt")); if (o.length && o.every(x => [...x.textContent.trim()].length === 1 && !x.querySelector("svg,img"))) c.classList.add("noabcd"); });
+    if (rev()) return;
+    $$(".task").forEach((task, i) => { if (task.classList.contains("cflock") || task.querySelector(".score")) return; const key = curOf() + ":" + i;
+      $$(".prow", task).forEach(r => r.classList.toggle("dudone", !!r.querySelector(".opt.sel")));
+      const bins = task.querySelector(":scope > .bins"), tl = task.querySelector(":scope > .tline"), rows = $$(":scope > .prows > .prow, :scope > .fgrid > .fc, :scope > .comic > .panel.choice", task).filter(r => r.querySelector("[data-pk],[data-cm]"));
+      if (bins && bins.querySelector("[data-stb]")) { bins.classList.toggle("armed", !!task.querySelector(".chip.sel[data-sti]")); prog(task, key, $$(".bin [data-sti]", bins).length, $$("[data-sti]", task).length, "Roztriedené"); }
+      else if (tl && task.querySelector("[data-oq],[data-ou]")) prog(task, key, $$("[data-ou]", tl).length, $$(":scope > li", tl).length, "Zoradené");
+      else if (rows.length > 1) prog(task, key, rows.filter(r => r.querySelector(".opt.sel")).length, rows.length, "Zodpovedané"); });
+  }
+  function just() { const L = LAST, sn = SNAP; LAST = SNAP = null; if (!L || RM || L.cur !== curOf()) return;
+    const el = main.querySelector(`[data-${L.a}="${esc(L.v)}"]`);
+    if (L.a === "pk" || L.a === "cm" || L.a === "cx") { if (el && el.classList.contains("opt")) el.classList.add("jn"); const r = el && el.closest(".prow"); if (r) r.classList.add("dujn");
+      const o = L.a === "cx" && el && el.closest(".chal") && el.closest(".chal").querySelector(".readout"); if (o && o.animate) o.animate([{ transform: "rotateX(90deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 420, easing: "cubic-bezier(.34,1.56,.64,1)" }); }
+    if (L.a === "sti" && el && el.classList.contains("sel")) el.classList.add("jn");
+    if (L.a === "stb" && el && el.closest(".bin")) el.closest(".bin").classList.add("bump");
+    if (sn) movers().forEach(m => { const o = sn.get(fk(m)); if (!o || !m.animate || m.classList.contains("jn")) return; const n = m.getBoundingClientRect(), dx = o.left - n.left, dy = o.top - n.top; if (Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
+      m.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: "none" }], { duration: 480, easing: "cubic-bezier(.2,.8,.2,1)" }); }); }
+  const run = () => { raf = 0; try { decorate(); just(); } catch (e) { console.warn("du-anim úlohy", e); } };
+  new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(run); }).observe(main, { childList: true }); run();
+
+  /* ťahanie kartičiek do stĺpcov myšou alebo prstom */
+  let D = null, block = 0; const binAt = (x, y) => { const e = document.elementFromPoint(x, y), b = e && e.closest(".bin"); return b && main.contains(b) ? b : null; };
+  const end = () => { if (!D) return; if (D.g) D.g.remove(); if (D.el) D.el.classList.remove("dusrc"); $$(".bin.over").forEach(b => b.classList.remove("over")); document.body.classList.remove("dudrag"); D = null; };
+  main.addEventListener("pointerdown", e => { const el = e.target.closest("[data-sti]"); if (!el || el.disabled || e.button || !el.closest(".task") || !el.closest(".task").querySelector("[data-stb]")) return; D = { el, k: el.dataset.sti, x: e.clientX, y: e.clientY, id: e.pointerId }; });
+  addEventListener("pointermove", e => { if (!D || e.pointerId !== D.id) return;
+    if (!D.g) { if (Math.hypot(e.clientX - D.x, e.clientY - D.y) < 7) return; const r = D.el.getBoundingClientRect(); D.ox = D.x - r.left; D.oy = D.y - r.top; D.g = D.el.cloneNode(true); D.g.removeAttribute("data-sti"); D.g.classList.add("wghost"); D.g.style.width = r.width + "px"; document.body.appendChild(D.g); D.el.classList.add("dusrc"); document.body.classList.add("dudrag"); }
+    D.g.style.left = e.clientX - D.ox + "px"; D.g.style.top = e.clientY - D.oy + "px"; const b = binAt(e.clientX, e.clientY), T = D.k.split("|")[0]; $$(".bin.over").forEach(x => x !== b && x.classList.remove("over")); if (b && b.querySelector(`[data-stb^="${esc(T)}|"]`)) b.classList.add("over"); });
+  addEventListener("pointerup", e => { if (!D || e.pointerId !== D.id) return; if (!D.g) { D = null; return; } block = Date.now(); const k = D.k, b = main.querySelector(".bin.over [data-stb]"), v = b && b.dataset.stb, r = D.g.getBoundingClientRect(); end(); if (!v) return;
+    setTimeout(() => { block = 0; const c = main.querySelector(`[data-sti="${esc(k)}"]`); if (!c) return; if (!c.classList.contains("sel")) c.click(); dropR = { k, r }; const h = main.querySelector(`[data-stb="${esc(v)}"]`); if (h) h.click(); }, 0); });
+  addEventListener("pointercancel", end);
+  addEventListener("click", e => { if (block && Date.now() - block < 60) { block = 0; e.preventDefault(); e.stopPropagation(); } }, true);
+})();
