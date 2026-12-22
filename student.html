@@ -186,13 +186,15 @@ function render() {
   const OP = new Map((D.opravy || []).map(r => [hodKey(hodFix(r[0])), { z: zn(r[1]), pozn: r[2] }]));
   const all = (D.vysledky || []).map(r => ({ cas: parseCas(r[0]), hod: hodKey(r[1]), body: r[2], p: parseBody(r[2]), z: zn(r[3]) })).filter(x => x.hod);
   const mine = all.filter(x => inP(x.cas));
-  const gKey = h => isTest(h) ? "TEST_" + testNum(h) : h;
-  const G = new Map(); mine.forEach(x => { const k = gKey(x.hod), g = G.get(k) || []; g.push(x); G.set(k, g); });
   /* pevné hodiny a DÚ skupiny zo stlpce.js (zobrazia sa, aj keď ich nikto neodovzdal) */
   const gN = x => strip(x).replace(/[^a-z0-9]/g, ""), CFG = new Set();
   const polRange = p => { const m = /^(\d{4})-([12])$/.exec(String(p || "")); if (!m) return [0, Infinity]; const y = +m[1]; return m[2] === "1" ? [new Date(y, 8, 1).getTime(), new Date(y + 1, 1, 1).getTime()] : [new Date(y + 1, 1, 1).getTime(), new Date(y + 1, 6, 1).getTime()]; };
   (Array.isArray(window.STLPCE) ? window.STLPCE : []).forEach(c => { if (gN(c.skupina) !== gN(D.skupina)) return; const [a, b] = polRange(c.polrok); if (b <= od || a >= doT) return; (c.hodiny || []).forEach(n => { const k = lessonKey(String(n)); if (k) CFG.add(k); }); (c.du || []).forEach(n => { const k = lessonKey("DU " + n); if (k) CFG.add(k); }); });
   ["TEST 1", "TEST 2"].forEach(k => CFG.add(k)); /* každá skupina má TEST_1 a TEST_2 */
+  /* tá istá hodina zapísaná pod dvoma názvami = jeden riadok (rovnako ako v prehľade učiteľa) */
+  const CAN = new Map(); mine.forEach(x => { const k = lessonKey(x.hod); if (CFG.has(k)) CAN.set(k, x.hod); });
+  const gKey = h => isTest(h) ? "TEST_" + testNum(h) : CAN.get(lessonKey(h)) || h;
+  const G = new Map(); mine.forEach(x => { const k = gKey(x.hod), g = G.get(k) || []; g.push(x); G.set(k, g); });
   /* známka od učiteľa patrí k riadku tej istej hodiny (podľa čísla), aj keď je uložená pod iným názvom */
   const OPK = new Map(); OP.forEach((op, h) => { if (op.z) { const k = lessonKey(h); if (k) OPK.set(k, op); } });
   const opOf = h => OP.get(h) || OPK.get(lessonKey(h)) || null;
@@ -210,7 +212,8 @@ function render() {
   const TT = terminy(all.map(x => ({ k: lessonKey(x.hod), cas: x.cas })).concat((D.trieda || []).map(r => ({ k: lessonKey(r[1]), cas: parseCas(r[0]) })))), jePo = k => { const d = TT.get(k); return d == null ? keyKind(k) !== "t" : Date.now() > d; };
   const miss = [...cd.entries()].filter(([k]) => !have.has(k) && jePo(k)).map(([k, h]) => { const l = najdi(k, cls); const kd = keyKind(k), nazov = kd === "t" ? disp(fbName(k), l ? l.title : fbName(k)) : disp(h, l ? l.title : h), l2 = l || najdi(k, cls, nazov); return { k, kd, du: kd === "d", nazov, url: l2 ? l2.url : "" }; }).sort((a, b) => (KIND_ORD[a.kd] - KIND_ORD[b.kd]) || keySort(a.k, b.k));
 
-  $("#kpis").innerHTML = [["Odovzdané hodiny", hod.filter(r => r.n).length], ["Odovzdané DÚ", du.filter(r => r.n).length], ["Testy", ts.filter(r => r.z).length], ["Chýbajúce úlohy", miss.length], ["Priemerná úspešnosť", (() => { const p = rows.map(r => r.last && r.last.p && r.last.p.pct).filter(x => x != null); return p.length ? Math.round(p.reduce((a, b) => a + b, 0) / p.length) + " %" : "–"; })()]].map(([a, b]) => `<div class="kpi"><b>${b}</b><span>${a}</span></div>`).join("");
+  const maju = L => L.filter(r => r.n || r.z).length; /* známka zapísaná učiteľom sa počíta ako odovzdanie */
+  $("#kpis").innerHTML = [["Odovzdané hodiny", maju(hod)], ["Odovzdané DÚ", maju(du)], ["Testy", maju(ts)], ["Chýbajúce úlohy", miss.length], ["Priemerná úspešnosť", (() => { const p = rows.map(r => r.last && r.last.p && r.last.p.pct).filter(x => x != null); return p.length ? Math.round(p.reduce((a, b) => a + b, 0) / p.length) + " %" : "–"; })()]].map(([a, b]) => `<div class="kpi"><b>${b}</b><span>${a}</span></div>`).join("");
 
   $("#missBox").className = "card miss" + (miss.length ? "" : " okk");
   $("#missBox").innerHTML = miss.length
