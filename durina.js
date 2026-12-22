@@ -1,11 +1,12 @@
-/* ===== DURINA – spoločný súbor praktických úloh (gymrs.eu/durina.js), v1.3 =====
+/* ===== DURINA – spoločný súbor praktických úloh (gymrs.eu/durina.js), v1.4 =====
    Stavebnica úloh, ich animácie, orientačné odpočítavanie a opravy PIN-u a posuvníkov.
    Hodina ho načíta riadkom <script src="durina.js"></script> PRED svojím skriptom, úlohy definuje cez ptDef a DURINA.…
    a tesne pred výpočtom bodov (const MAX) zavolá DURINA.install({ min: 30 }).
    Stavebnica: plug (zapoj kábel do zásuvky), fault (nájdi chybu a oprav), list (vyber zo zoznamu sietí),
    screens (klikaj v zariadení), call (poraď zákazníkovi),
    range (posuň do vzdialenosti a vyber), network (poskladaj celok zo zariadení), connect (prepoj zákazníkovi zariadenia),
-   fill (naplň úložisko), page (nastav stranu a okraje). Na obrázky k fault: files (okno so zoznamom súborov alebo nastavení), tree (strom priečinkov). */
+   fill (naplň úložisko), page (nastav stranu a okraje). Na obrázky k fault: files (okno so zoznamom súborov alebo nastavení), tree (strom priečinkov),
+   sheet (tabuľka s bunkami), track (časová os zvuku alebo videa). pic (vlastný živý obrázok k nastavovaniu hodnôt). */
 const DURINA = (() => {
   const INK = "#16213A", BL = "#2F5BEA", MET = "#C9CDD6", MS = "#7D8596";
   const TX = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.fs || 13}" ${o.a ? `text-anchor="${o.a}"` : ""} fill="${o.c || INK}" font-weight="${o.b ? 700 : 400}"${o.mono ? ` font-family="Consolas,monospace"` : ""}>${s}</text>`;
@@ -128,6 +129,18 @@ const DURINA = (() => {
   function tree(rows) { const Y = q => 12 + q * 38, X = q => 24 + rows[q][0] * 74, sp = {}; let n = 0; rows.forEach((w, q) => { if (w[3]) sp[KY[n++]] = [X(q), Y(q), 240, 32, w[2]]; });
     return { h: 20 + rows.length * 38, spots: sp, draw: () => rows.map((w, q) => { let p = q - 1; while (p >= 0 && rows[p][0] >= w[0]) p--; return p < 0 ? "" : `<path d="M${X(p) + 20} ${Y(p) + 32} V${Y(q) + 16} H${X(q)}" fill="none" stroke="#9AA7C4" stroke-width="2.5"/>`; }).join("") + rows.map((w, q) => { const d = w[1] === "📁"; return `${RC(X(q), Y(q), 240, 32, d ? "#FFF3CF" : "#fff", d ? "#E0A526" : "#9AA7C4", 8)}${EM(X(q) + 20, Y(q) + 23, w[1], 18)}${TX(X(q) + 38, Y(q) + 21, w[2], { fs: 14.5, b: 1 })}`; }).join("") }; }
 
+  /* tabuľka: rows = [[text…]…] od riadka 1, spots majú kľúč podľa adresy bunky (B2); o: { note: text nad tabuľkou } */
+  function sheet(rows, o) { o = o || {}; const n = Math.max(...rows.map(w => w.length)), W = 650 / n, X = c => 52 + c * W, Y = q => 62 + q * 36, sp = {}, AD = (q, c) => "ABCDEFGH"[c] + (q + 1);
+    rows.forEach((w, q) => w.forEach((t, c) => { if (t !== "") sp[AD(q, c)] = [X(c) + 1, Y(q) + 1, W - 2, 34, "bunka " + AD(q, c)]; }));
+    return { h: 74 + rows.length * 36, spots: sp, draw: () => `${TX(18, 24, o.note || "📗 Hárok1 · zobrazené sú zápisy v bunkách", { fs: 13.5, b: 1, c: "#1E6B41" })}${RC(18, 34, 34, 28, "#E9EDF3", "#C9D1DF", 0, 1)}${Array.from({ length: n }, (_, c) => RC(X(c), 34, W, 28, "#E9EDF3", "#C9D1DF", 0, 1) + TX(X(c) + W / 2, 53, "ABCDEFGH"[c], { a: "middle", fs: 13.5, b: 1, c: "#3A4A6B" })).join("")}${rows.map((w, q) => `${RC(18, Y(q), 34, 36, "#E9EDF3", "#C9D1DF", 0, 1)}${TX(35, Y(q) + 23, q + 1, { a: "middle", fs: 13.5, b: 1, c: "#3A4A6B" })}${Array.from({ length: n }, (_, c) => { const t = w[c] == null ? "" : String(w[c]), num = /^-?\d+(,\d+)?( [€%])?$/.test(t); return RC(X(c), Y(q), W, 36, q ? "#fff" : "#EAF4EE", "#C9D1DF", 0, 1) + (t ? TX(num ? X(c) + W - 10 : X(c) + 10, Y(q) + 24, t, { a: num ? "end" : "", fs: 15.5, b: !q, mono: t[0] === "=" }) : ""); }).join("")}`).join("")}` }; }
+  /* časová os: { n: dĺžka v sekundách, rows: [{ l: názov stopy, s: [{ k: kľúč, x: začiatok, w: dĺžka, c: farba, t: text, a: výška vlny 0–1, n: názov pre čítačku }…] }…] } */
+  function track(o) { const X = v => 112 + v * 590 / o.n, H = 74, Y = q => 40 + q * (H + 8), sp = {};
+    o.rows.forEach((w, q) => w.s.forEach(g => { if (g.k) sp[g.k] = [X(g.x) + 1, Y(q) + 1, g.w * 590 / o.n - 2, H - 2, g.n || g.t]; }));
+    const wav = (x, y, w, a, c) => Array.from({ length: Math.floor((w - 6) / 5) }, (_, i) => { const h = Math.max(2, a * 46 * (.3 + .7 * Math.abs(Math.sin((x + i) * 1.7) * Math.cos(i * .6 + x)))); return RC((x + 4 + i * 5).toFixed(1), (y + 28 - h / 2).toFixed(1), 3, h.toFixed(1), c, null, 1); }).join("");
+    return { h: 52 + o.rows.length * (H + 8), spots: sp, draw: () => `${Array.from({ length: 7 }, (_, i) => { const v = o.n * i / 6; return TX(X(v), 20, Math.round(v) + " s", { a: i === 6 ? "end" : "middle", fs: 12, c: "#566381" }) + `<path d="M${X(v)} 26 V34" stroke="#9AA7C4" stroke-width="2"/>`; }).join("")}${o.rows.map((w, q) => `${RC(8, Y(q), 98, H, "#34425F", null, 8)}${TX(57, Y(q) + 34, w.l, { a: "middle", fs: 13.5, b: 1, c: "#fff" })}${w.v ? TX(57, Y(q) + 56, w.v, { a: "middle", fs: 13, c: "#FFE9A8" }) : ""}${RC(112, Y(q), 590, H, "#E3E8F0", null, 6)}${w.s.map(g => { const x = X(g.x), W = g.w * 590 / o.n; return RC(x, Y(q), W, H, g.a == null ? g.c : "#fff", g.a == null ? "#fff" : g.c, 6, 2) + (g.a == null ? TX(x + W / 2, Y(q) + 44, g.t, { a: "middle", fs: 14, b: 1, c: g.d ? "#16213A" : "#fff" }) : wav(x, Y(q), W, g.a, g.c) + (g.t ? TX(x + W / 2, Y(q) + 67, g.t, { a: "middle", fs: 12, b: 1 }) : "")); }).join("")}`).join("")}` }; }
+  /* vlastný obrázok, ktorý sa mení podľa nastavených hodnôt: zákazka navyše { h, al: popis, draw: v => svg } */
+  function pic(id, zaks) { return zaks.map((z, i) => Object.assign({ live: 1 }, z, { scene: () => wrap(svg(720, z.h || 220, z.draw(V(id, i)), z.al || "Obrázok k zákazke"), id, i) })); }
+
   /* ================= správanie ================= */
   function install(o) { o = o || {}; const MIN = o.min || 30;
     const RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches, SEEDK = "pt_seed:" + location.pathname, mn = document.getElementById("main");
@@ -196,5 +209,5 @@ const DURINA = (() => {
       dg.g.style.left = e.clientX + 12 + "px"; dg.g.style.top = e.clientY + 10 + "px"; const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(dg.sv.getScreenCTM().inverse()), y = plug.y[id](+i); dg.p.setAttribute("d", `M166 ${y} C260 ${y} ${q.x - 80} ${q.y} ${q.x} ${q.y}`); });
     document.addEventListener("pointerup", e => { if (!dg) return; const w = dg; stop(); if (!w.g) return; const [id, , , c] = w.b.dataset.nw.split("|"), t = document.elementFromPoint(e.clientX, e.clientY), h = t && t.closest(`.hz[data-nw^="${id}|"]`); const kill = x => { x.stopImmediatePropagation(); x.preventDefault(); }; window.addEventListener("click", kill, { capture: true, once: true }); setTimeout(() => window.removeEventListener("click", kill, true), 50); if (h) { last = null; set(h, c); } });
     document.addEventListener("pointercancel", stop); }
-  return { ver: "1.3", install, fill, page, files, tree, plug, fault, list, screens, call, range, network, connect, H: { TX, EM, RC, wire, dots, bob, blink, wave, shape, sbars, G } };
+  return { ver: "1.4", install, fill, page, files, tree, sheet, track, pic, plug, fault, list, screens, call, range, network, connect, H: { TX, EM, RC, wire, dots, bob, blink, wave, shape, sbars, G } };
 })();
