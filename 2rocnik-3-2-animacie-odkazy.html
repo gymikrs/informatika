@@ -373,10 +373,13 @@ code{font-family:var(--mono);background:var(--surface2);border:1px solid var(--b
 </style>
 <link rel="stylesheet" href="sablona.css">
 <link rel="stylesheet" href="anim.css">
+<link rel="stylesheet" href="durina.css">
 </head>
 <body>
 <header class="top" id="top"></header>
 <main id="main" tabindex="-1"></main>
+<script src="durina.js"></script>
+<script>if (typeof DURINA === "undefined") document.getElementById("main").innerHTML = "<p><b>Hodina sa nenačítala celá: chýba súbor durina.js.</b> Obnov stránku (Ctrl + F5) alebo to povedz pánovi učiteľovi.</p>";</script>
 <script>
 const GSC = (id, i) => ((S.t[id] || {}).score || 0) > i; /* cieľ i splnený podľa bodov úlohy (ciele sa plnia postupne) */
 const GLI = (ok, t) => REVEAL() ? `<li class="${ok ? "gok" : "gbad"}"><span class="gi">${ok ? "✅" : "❌"}</span> ${t}${ok ? "" : " <b>– nesplnené</b>"}</li>` : `<li>• ${t}</li>`; /* ciele: po odoslaní výsledku ✅/❌ pri každom */
@@ -629,22 +632,23 @@ function NQ(id, q, c, ds, f, why) { f = f || (v => nf(v)); const seen = new Set(
 function awardP(id, n, of) { const m = maxOf(TASKS[id]), s = n >= of ? m : Math.floor(n * m / of); if (!S.t[id] || S.t[id].score < s) award(id, s); }
 
 const STEPS = [
-  { id: "start", title: "Štart", min: 3 },
-  { id: "prechody", title: "Prechody snímok", min: 7 },
-  { id: "animacie", title: "Animácie objektov", min: 13 },
-  { id: "odkazy", title: "Hypertextové odkazy: kvíz", min: 14 },
-  { id: "precvic", title: "Precvičovanie: nastav efekt a odkaz", min: 9 },
+  { id: "start", title: "Štart", min: 2 },
+  { id: "prechody", title: "Prechody snímok", min: 3 },
+  { id: "animacie", title: "Animácie objektov", min: 7 },
+  { id: "odkazy", title: "Hypertextové odkazy: kvíz", min: 3 },
+  { id: "akcne", title: "Akčné tlačidlá a kvíz", min: 6 },
+  { id: "precvic", title: "Precvičovanie: poraď s efektmi a odkazmi", min: 4 },
   { id: "test", title: "Záverečný test", min: 5 },
   { id: "vysledok", title: "Výsledok", min: 0 }
 ];
-const STEP_TASKS = { prechody: ["g_tr", "tq"], animacie: ["g_an", "aq", "asort"], odkazy: ["g_hl", "osort"], precvic: ["g_sit"], test: ["test"] };
+const STEP_TASKS = { prechody: ["g_tr", "p_prc"], animacie: ["g_an", "p_tab", "asort"], odkazy: ["osort"], akcne: ["g_hl", "p_akc"], precvic: ["p_rad"], test: ["test"] };
 
 /* ===== SABLONA: motív z DÚ (poník Efektík) ===== */
 const PST_SVG = { "": "<svg viewBox=\"0 0 104 98\" role=\"img\" aria-label=\"Poník Efektík\" font-family=\"Rubik,Segoe UI,Arial,sans-serif\"><g transform=\"translate(0,0) scale(1)\">\n    <ellipse cx=\"52\" cy=\"95\" rx=\"34\" ry=\"3.6\" fill=\"#000\" opacity=\".12\"/>\n    <path d=\"M24 94 Q20 62 52 60 Q84 62 80 94 Z\" fill=\"#B07A52\" stroke=\"#16213A\" stroke-width=\"2.4\"/><path d=\"M36 94 Q36 72 52 70 Q68 72 68 94 Z\" fill=\"#EBD2B8\"/>\n    <path d=\"M24 34 L28 6 L44 24 Z\" fill=\"#B07A52\" stroke=\"#16213A\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/><path d=\"M80 34 L76 6 L60 24 Z\" fill=\"#B07A52\" stroke=\"#16213A\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/><path d=\"M29 28 L30 14 L38 24 Z\" fill=\"#E8B9A0\"/><path d=\"M75 28 L74 14 L66 24 Z\" fill=\"#E8B9A0\"/><circle cx=\"52\" cy=\"44\" r=\"27\" fill=\"#B07A52\" stroke=\"#16213A\" stroke-width=\"2.5\"/>\n    <ellipse cx=\"52\" cy=\"56\" rx=\"14\" ry=\"10\" fill=\"#EBD2B8\"/><ellipse cx=\"52\" cy=\"52\" rx=\"4.6\" ry=\"3.4\" fill=\"#16213A\"/>\n    <circle cx=\"33\" cy=\"56\" r=\"3.4\" fill=\"#F4B6C2\" opacity=\".85\"/><circle cx=\"71\" cy=\"56\" r=\"3.4\" fill=\"#F4B6C2\" opacity=\".85\"/><circle cx=\"42\" cy=\"44\" r=\"4.6\" fill=\"#16213A\"/><circle cx=\"43.5\" cy=\"42.5\" r=\"1.5\" fill=\"#fff\"/><circle cx=\"62\" cy=\"44\" r=\"4.6\" fill=\"#16213A\"/><circle cx=\"63.5\" cy=\"42.5\" r=\"1.5\" fill=\"#fff\"/><path d=\"M45 60 Q52 66 59 60\" fill=\"none\" stroke=\"#16213A\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <path d=\"M40 76 L52 82 L40 88Z M64 76 L52 82 L64 88Z\" fill=\"#E57A95\" stroke=\"#16213A\" stroke-width=\"1.6\"/><circle cx=\"52\" cy=\"82\" r=\"3\" fill=\"#E57A95\"/></g></svg>", wow: "<svg viewBox=\"0 0 104 98\" role=\"img\" aria-label=\"Poník Efektík\" font-family=\"Rubik,Segoe UI,Arial,sans-serif\"><g transform=\"translate(0,0) scale(1)\">\n    <ellipse cx=\"52\" cy=\"95\" rx=\"34\" ry=\"3.6\" fill=\"#000\" opacity=\".12\"/>\n    <path d=\"M24 94 Q20 62 52 60 Q84 62 80 94 Z\" fill=\"#B07A52\" stroke=\"#16213A\" stroke-width=\"2.4\"/><path d=\"M36 94 Q36 72 52 70 Q68 72 68 94 Z\" fill=\"#EBD2B8\"/>\n    <path d=\"M24 34 L28 6 L44 24 Z\" fill=\"#B07A52\" stroke=\"#16213A\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/><path d=\"M80 34 L76 6 L60 24 Z\" fill=\"#B07A52\" stroke=\"#16213A\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/><path d=\"M29 28 L30 14 L38 24 Z\" fill=\"#E8B9A0\"/><path d=\"M75 28 L74 14 L66 24 Z\" fill=\"#E8B9A0\"/><circle cx=\"52\" cy=\"44\" r=\"27\" fill=\"#B07A52\" stroke=\"#16213A\" stroke-width=\"2.5\"/>\n    <ellipse cx=\"52\" cy=\"56\" rx=\"14\" ry=\"10\" fill=\"#EBD2B8\"/><ellipse cx=\"52\" cy=\"52\" rx=\"4.6\" ry=\"3.4\" fill=\"#16213A\"/>\n    <circle cx=\"33\" cy=\"56\" r=\"3.4\" fill=\"#F4B6C2\" opacity=\".85\"/><circle cx=\"71\" cy=\"56\" r=\"3.4\" fill=\"#F4B6C2\" opacity=\".85\"/><circle cx=\"42\" cy=\"44\" r=\"8\" fill=\"#fff\" stroke=\"#16213A\" stroke-width=\"1.5\"/><circle cx=\"43\" cy=\"45\" r=\"4.4\" fill=\"#16213A\"/><circle cx=\"62\" cy=\"44\" r=\"8\" fill=\"#fff\" stroke=\"#16213A\" stroke-width=\"1.5\"/><circle cx=\"63\" cy=\"45\" r=\"4.4\" fill=\"#16213A\"/><ellipse cx=\"52\" cy=\"62\" rx=\"4\" ry=\"4.5\" fill=\"#7A1F3A\"/>\n    <path d=\"M40 76 L52 82 L40 88Z M64 76 L52 82 L64 88Z\" fill=\"#E57A95\" stroke=\"#16213A\" stroke-width=\"1.6\"/><circle cx=\"52\" cy=\"82\" r=\"3\" fill=\"#E57A95\"/></g></svg>" };
 const PST = mood => PST_SVG[mood === "wow" ? "wow" : ""];
 const pstSay = (html, mood) => `<div class="say">${PST(mood)}<div class="pbub">${html}</div></div>`;
-const PST_LINES = {"prechody": "Ahoj, som poník Efektík! 🐴 Celou hodinou ťa budem sprevádzať. <b>Prechody</b> snímok.", "animacie": "<b>Animácie</b> objektov.", "odkazy": "<b>Hypertextové odkazy</b>: kvíz.", "precvic": "<b>Nastav efekt a odkaz</b>.", "test": "Posledná zastávka! Ukáž, čo si sa dnes naučil. Držím ti palce. 🍀"};
-const PST_SUB = {"prechody": "Ako sa mení jedna snímka na druhú.", "animacie": "Vstup, zvýraznenie a ukončenie.", "odkazy": "Odkazy medzi snímkami.", "precvic": "Úlohy z praxe.", "test": "Zopakuj si všetko z dnešnej hodiny."};
+const PST_LINES = {"prechody": "Ahoj, som poník Efektík! 🐴 Celou hodinou ťa budem sprevádzať. <b>Prechody</b> snímok.", "animacie": "<b>Animácie</b> objektov.", "odkazy": "<b>Hypertextové odkazy</b>: kvíz.", "precvic": "<b>Poraď spolužiakom</b> s efektmi.", "test": "Posledná zastávka! Ukáž, čo si sa dnes naučil. Držím ti palce. 🍀"};
+const PST_SUB = {"prechody": "Ako sa mení jedna snímka na druhú.", "animacie": "Vstup, zvýraznenie a ukončenie.", "odkazy": "Odkazy medzi snímkami.", "precvic": "Efekty, prechody a odkazy v praxi.", "test": "Zopakuj si všetko z dnešnej hodiny."};
 const PST_ICONS = {"prechody": "🔄", "animacie": "✨", "odkazy": "🔗", "precvic": "🎯", "test": "📝"};
 const PST_COLS = ["linear-gradient(120deg,#2F5BEA,#5B8CFF)", "linear-gradient(120deg,#0E8A6A,#2FC39A)", "linear-gradient(120deg,#8A5A00,#E0A526)", "linear-gradient(120deg,#6A3FD0,#A07BFF)", "linear-gradient(120deg,#C2560C,#F08A3C)", "linear-gradient(120deg,#C0392B,#F06A5A)", "linear-gradient(120deg,#0F6E8C,#2FB2D6)"];
 const PST_HERO = "<svg viewBox=\"0 0 420 300\" role=\"img\" aria-label=\"Poník Efektík a snímka s efektmi\" font-family=\"Rubik,Segoe UI,Arial,sans-serif\"><defs><linearGradient id=\"hs\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#FDEFF4\"/><stop offset=\"1\" stop-color=\"#EAF3FF\"/></linearGradient></defs><rect width=\"420\" height=\"300\" rx=\"18\" fill=\"url(#hs)\"/>\n    <rect x=\"230\" y=\"70\" width=\"170\" height=\"110\" rx=\"6\" fill=\"#fff\" stroke=\"#9AA6B8\" stroke-width=\"1.6\"/><text x=\"315\" y=\"104\" font-size=\"16\" text-anchor=\"middle\" fill=\"#16213A\" font-weight=\"700\">Moja téma</text><text x=\"260\" y=\"140\" font-size=\"22\"  fill=\"#2DA44E\" font-weight=\"400\">★</text><text x=\"300\" y=\"140\" font-size=\"22\"  fill=\"#E0A526\" font-weight=\"400\">★</text><text x=\"340\" y=\"140\" font-size=\"22\"  fill=\"#C0392B\" font-weight=\"400\">★</text>\n    <text x=\"315\" y=\"220\" font-size=\"14\" text-anchor=\"middle\" fill=\"#2F5BEA\" font-weight=\"700\">🔗 odkaz  ▶ tlačidlo</text>\n    <g transform=\"translate(110,160) scale(1.4)\">\n    <ellipse cx=\"52\" cy=\"95\" rx=\"34\" ry=\"3.6\" fill=\"#000\" opacity=\".12\"/>\n    <path d=\"M24 94 Q20 62 52 60 Q84 62 80 94 Z\" fill=\"#B07A52\" stroke=\"#16213A\" stroke-width=\"2.4\"/><path d=\"M36 94 Q36 72 52 70 Q68 72 68 94 Z\" fill=\"#EBD2B8\"/>\n    <path d=\"M24 34 L28 6 L44 24 Z\" fill=\"#B07A52\" stroke=\"#16213A\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/><path d=\"M80 34 L76 6 L60 24 Z\" fill=\"#B07A52\" stroke=\"#16213A\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/><path d=\"M29 28 L30 14 L38 24 Z\" fill=\"#E8B9A0\"/><path d=\"M75 28 L74 14 L66 24 Z\" fill=\"#E8B9A0\"/><circle cx=\"52\" cy=\"44\" r=\"27\" fill=\"#B07A52\" stroke=\"#16213A\" stroke-width=\"2.5\"/>\n    <ellipse cx=\"52\" cy=\"56\" rx=\"14\" ry=\"10\" fill=\"#EBD2B8\"/><ellipse cx=\"52\" cy=\"52\" rx=\"4.6\" ry=\"3.4\" fill=\"#16213A\"/>\n    <circle cx=\"33\" cy=\"56\" r=\"3.4\" fill=\"#F4B6C2\" opacity=\".85\"/><circle cx=\"71\" cy=\"56\" r=\"3.4\" fill=\"#F4B6C2\" opacity=\".85\"/><circle cx=\"42\" cy=\"44\" r=\"8\" fill=\"#fff\" stroke=\"#16213A\" stroke-width=\"1.5\"/><circle cx=\"43\" cy=\"45\" r=\"4.4\" fill=\"#16213A\"/><circle cx=\"62\" cy=\"44\" r=\"8\" fill=\"#fff\" stroke=\"#16213A\" stroke-width=\"1.5\"/><circle cx=\"63\" cy=\"45\" r=\"4.4\" fill=\"#16213A\"/><ellipse cx=\"52\" cy=\"62\" rx=\"4\" ry=\"4.5\" fill=\"#7A1F3A\"/>\n    <path d=\"M40 76 L52 82 L40 88Z M64 76 L52 82 L64 88Z\" fill=\"#E57A95\" stroke=\"#16213A\" stroke-width=\"1.6\"/><circle cx=\"52\" cy=\"82\" r=\"3\" fill=\"#E57A95\"/></g></svg>";
@@ -747,7 +751,7 @@ const VIEWS = {
     ${ltfigs(TFIG.jednotny, NFG.trvanie)}
     ${VEDEL("Filmová séria <b>Hviezdne vojny</b> je známa prechodom typu <b>roletka</b> (wipe): nový záber „zotrie“ starý. Podobný prechod nájdeš aj v PowerPointe.")}
     <h3>Vyskúšaj prechody</h3><div class="task"><ul class="goals" style="list-style:none;padding:0">${GLI(GSC("g_tr", 0), `vyskúšaj aspoň 3 rôzne prechody${REVEAL() ? ` (teraz ${Object.keys(S.trv || {}).filter(k => k !== "žiadny").length})` : ""}`)}</ul></div><div class="tool ${ptSX("g_tr") && !S.testLocked ? "ptlock" : ""}" id="trbox">${trHTML()}</div>${ptSubX("g_tr", Object.keys(S.trv || {}).length > 0, "prechody", "Najprv vyskúšaj prechody.")}
-    <h3>Úloha: nastav prechody</h3><div class="task"><div class="ins">Pri každej zákazke naklikaj postup v správnom poradí.</div><figure class="tpic">${exerciseStrip("Snímky prezentácie", ["▤", "▧", "▥", "▦"])}</figure>${ptHTML("p_tq")}</div>` + nextBar(),
+    <h3>Úloha: nastav prechody</h3><div class="task"><div class="ins">Klikaj priamo v okne PowerPointu, kým zákazku nedokončíš.</div>${ptHTML("p_prc")}</div>` + nextBar(),
   animacie: () => head() + `<h2>Animácie objektov</h2>
     <div class="theory tsplit"><div><p><b>Animácia</b> je efekt <b>jedného objektu</b> na snímke (nadpisu, obrázka, textu). Nastavuje sa na karte <b>Animácie</b>.</p>
       <table class="rtab"><thead><tr><th>Skupina</th><th>Čo robí objekt</th></tr></thead><tbody>
@@ -766,10 +770,10 @@ const VIEWS = {
     </div><div>${TFIG.skupiny}</div></div>
     ${ltfigs(TFIG.spust, TFIG.tabla)}
     ${VEDEL("Plynulý pohyb je ilúzia: film sa premieta rýchlosťou <b>24 obrázkov za sekundu</b> a mozog si ich spojí do pohybu. Podobne fungujú aj animácie na počítači.")}
-    <h3>Úloha: nastav animácie snímky</h3><div class="task" id="angoals">${gl([["t", "1. nadpis: <b>zoslabnúť</b>, <b>pri kliknutí</b>"], ["i", "2. obrázok: ľubovoľný efekt, <b>s predchádzajúcou</b> (spolu s nadpisom)"], ["l", "3. zoznam: <b>vletieť</b>, <b>po predchádzajúcej</b>"], ["play", "prehraj snímku a klikni"]], anGoals())}</div>
+    <h3>Úloha 1: nastav animácie snímky</h3><div class="task" id="angoals">${gl([["t", "1. nadpis: <b>zoslabnúť</b>, <b>pri kliknutí</b>"], ["i", "2. obrázok: ľubovoľný efekt, <b>s predchádzajúcou</b> (spolu s nadpisom)"], ["l", "3. zoznam: <b>vletieť</b>, <b>po predchádzajúcej</b>"], ["play", "prehraj snímku a klikni"]], anGoals())}</div>
     <div class="tool ${ptSX("g_an") && !S.testLocked ? "ptlock" : ""}" id="anbox">${anHTML()}</div>${ptSubX("g_an", Object.values(anGoals()).some(Boolean), "animácie", "Najprv nastav animácie.")}
-    <h3>Úloha 1: nastav animácie</h3><div class="task"><div class="ins">Pri každej zákazke naklikaj postup v správnom poradí.</div><figure class="tpic">${exerciseStrip("Objekty na snímke", ["Aa", "●", "▲", "▰"])}</figure>${ptHTML("p_aq")}</div>
-    <h3>Úloha 2: do ktorej skupiny animácia patrí?</h3><div class="task"><div class="ins">Klikni na kartičku a potom na kôš.</div>${taskHTML("asort")}</div>` + nextBar(),
+    <h3>Úloha 2: oprav tablu animácií</h3><div class="task"><div class="ins">Klikni na riadok, ktorý robí problém, a vyber úpravu.</div>${ptHTML("p_tab")}</div>
+    <h3>Úloha 3: do ktorej skupiny animácia patrí?</h3><div class="task"><div class="ins">Klikni na kartičku a potom na kôš.</div>${taskHTML("asort")}</div>` + nextBar(),
   odkazy: () => head() + `<h2>Hypertextové odkazy: interaktívny kvíz</h2>
     <div class="theory tsplit"><div><p><b>Hypertextový odkaz</b> vložíš cez Vložiť › Prepojenie (<kbd>Ctrl</kbd> + <kbd>K</kbd>). Odkaz môže mať <b>text</b>, <b>obrázok</b> aj <b>tvar</b>.</p>
       <table class="rtab"><thead><tr><th>Kam odkaz vedie</th><th>Kedy sa hodí</th></tr></thead><tbody>
@@ -785,7 +789,7 @@ const VIEWS = {
     <h3>Úloha: prepoj kvíz</h3><div class="task" id="hlgoals">${gl([["ok", "správna odpoveď (Etna) vedie na snímku Správne"], ["bad", "nesprávne odpovede vedú na snímku Skús znova"], ["back", "tlačidlá Späť vedú na otázku"], ["test", "vyskúšaj kvíz v režime prezentácie a odpovedz správne"]], hlGoals())}</div>
     <div class="tool ${ptSX("g_hl") && !S.testLocked ? "ptlock" : ""}" id="hlbox">${hlHTML()}</div>${ptSubX("g_hl", Object.values(hlGoals()).some(Boolean), "kvíz", "Najprv prepoj kvíz.")}
     <h3>Úloha 2: kam odkaz vedie?</h3><div class="task"><div class="ins">Klikni na kartičku a potom na kôš.</div>${taskHTML("osort")}</div>` + nextBar(),
-  precvic: () => head() + `<h2>Precvičovanie: nastav efekt a odkaz</h2>
+  precvic: () => head() + `<h2>Precvičovanie: poraď s efektmi a odkazmi</h2>
     <div class="theory tsplit"><div><p>Efekty a odkazy majú <b>slúžiť obsahu</b>, nie ho zakrývať.</p>
       <table class="rtab"><thead><tr><th>Nástroj</th><th>Na čo slúži</th></tr></thead><tbody>
         <tr><td style="overflow-wrap:normal"><b>Prechod</b></td><td>spája snímky; jeden nenápadný pre celú prezentáciu</td></tr>
@@ -797,12 +801,12 @@ const VIEWS = {
     </div><div>${TFIG.prehlad}</div></div>
     ${ltfigs(TFIG.menej, NFG.odkaz)}
     ${VEDEL("Psychológ <b>Richard Mayer</b> zistil, že ľudia sa z prezentácie naučia viac, keď v nej nie sú zbytočné obrázky, efekty a zvuky. Tento <b>princíp súdržnosti</b> platí aj pre animácie.")}
-    <h3>Úloha: čo urobíš?</h3>${S.t.g_sit && !REVEAL() ? `<div class="checkbar">${S.t.g_sit.skip ? `<span class="score part">Úlohu si pred testom nevyriešil.</span>` : SUBMITTED}</div>` : S.t.g_sit ? `<div class="checkbar"><span class="score ${S.t.g_sit.score < 8 ? "part" : ""}">Správne: ${S.t.g_sit.score} z 8</span></div>` : ""}<div class="tool">${ptWrap("g_sit", selBlock("px", PX_I, PX_O))}${ptSubX("g_sit", PX_I.some((_, i) => (S.px || {})[i]), "odpovede", "Najprv vyber aspoň jednu odpoveď.")}</div>` + nextBar(),
+    <h3>Úloha: poraď spolužiakom</h3><div class="task"><div class="ins">Zisti, čoho sa problém týka, a poraď.</div>${ptHTML("p_rad")}</div>` + nextBar(),
   test: () => head() + `<h2>Záverečný test</h2><div class="task">${taskHTML("test")}</div>` + nextBar()
 };
 function hlScore() { const n = Object.values(hlGoals()).filter(Boolean).length; awardC("g_hl", n); }
 function CUSTOM_CLICK(e) { if (WPclick(e)) return true;
-  if (selClick(e, { px: [PX_I, "g_sit"] })) return true; const el = e.target.closest("button"); if (!el) return false; const ds = el.dataset;
+  if (selClick(e, {  })) return true; const el = e.target.closest("button"); if (!el) return false; const ds = el.dataset;
   if (ds.tr) { S.tr = ds.tr; S.trp = 0; save(); document.getElementById("trbox").innerHTML = trHTML(); return true; }
   if (ds.trp !== undefined) { S.trp = 0; document.getElementById("trw").innerHTML = trHTML().match(/<div class="trw" id="trw">([\s\S]*?)<\/div><div class="row">/)[1]; setTimeout(() => { S.trp = 1; S.trv[S.tr] = true; if (Object.keys(S.trv).filter(k => k !== "žiadny").length >= 3) awardC("g_tr", 1); save(); document.getElementById("trbox").innerHTML = trHTML(); }, 60); return true; }
   if (ds.au !== undefined || ds.ad !== undefined) { const i = +(ds.au ?? ds.ad), j = ds.au !== undefined ? i - 1 : i + 1; [S.an[i], S.an[j]] = [S.an[j], S.an[i]]; save(); render(false); return true; }
@@ -894,10 +898,7 @@ TASKS.kq = { id: "kq", type: "mc", qs: [
   { id: "2", ...Q("Ako zistíš, či odkazy a tlačidlá v kvíze naozaj fungujú?", ["spustím prezentáciu (F5) a vyskúšam každé tlačidlo", "pozriem sa na miniatúry snímok", "vytlačím si snímky", "uložím súbor ako obrázok"], 0, "Odkazy fungujú iba v režime prezentácie, preto ich tam vyskúšaj.") },
   { id: "3", ...Q("Kde v PowerPointe nájdeš akčné tlačidlá?", ["Vložiť › Tvary › Akčné tlačidlá", "Návrh › Motívy", "Prechody › Trvanie", "Revízia › Komentáre"], 0) }
 ]};
-STEPS.splice(STEPS.findIndex(s => s.id === "odkazy") + 1, 0, { id: "akcne", title: "Akčné tlačidlá a kvíz", min: 7 });
-STEPS.forEach(s => { s.min = { start: 3, prechody: 5, animacie: 10, odkazy: 7, akcne: 7, precvic: 7, test: 6, vysledok: 0 }[s.id]; });
 STEPS.find(s => s.id === "odkazy").title = "Hypertextové odkazy";
-Object.assign(STEP_TASKS, { odkazy: ["osort"], akcne: ["g_hl", "kq"] });
 WIDE.akcne = 1;
 START.lead = START.lead.replace("4 zastávky", "5 zastávok");
 THEORY.odkazy = ["<b>Hypertextový odkaz</b>: Vložiť › Prepojenie (<b>Ctrl + K</b>).", "Odkaz vedie na <b>webovú stránku</b>, <b>inú snímku</b> (Miesto v tomto dokumente), <b>súbor</b> alebo <b>e-mailovú adresu</b>.", "Odkazom môže byť <b>text</b>, <b>obrázok</b> aj <b>tvar</b>.", "Textový odkaz je <b>podčiarknutý</b>, nad odkazom sa kurzor zmení na ruku.", "Odkazy fungujú až v <b>režime prezentácie</b>."];
@@ -983,7 +984,7 @@ VIEWS.akcne = () => head() + `<h2>Akčné tlačidlá a interaktívny kvíz</h2>
   ${VEDEL("Prezentáciu môžeš spustiť ako <b>prehliadanie v kiosku</b> (Prezentácia › Nastaviť prezentáciu). Snímky sa potom dajú prepínať iba odkazmi a tlačidlami, preto sa takto robia dotykové obrazovky v múzeách.")}
   <h3>Úloha 1: prepoj kvíz</h3><div class="task" id="hlgoals">${gl([["ok", "správna odpoveď (Etna) vedie na snímku Správne"], ["bad", "nesprávne odpovede vedú na snímku Skús znova"], ["back", "tlačidlá Späť vedú na otázku"], ["test", "vyskúšaj kvíz v režime prezentácie a odpovedz správne"]], hlGoals())}</div>
   <div class="tool ${ptSX("g_hl") && !S.testLocked ? "ptlock" : ""}" id="hlbox">${hlHTML()}</div>${ptSubX("g_hl", Object.values(hlGoals()).some(Boolean), "kvíz", "Najprv prepoj kvíz.")}
-  <h3>Úloha 2: vytvor interaktívny kvíz</h3><div class="task"><div class="ins">Pri každej zákazke naklikaj postup v správnom poradí.</div><figure class="tpic">${exerciseStrip("Prvky interaktívnej prezentácie", ["▤", "◀", "▶", "⌂"])}</figure>${ptHTML("p_kq")}</div>` + nextBar();
+  <h3>Úloha 2: vytvor interaktívny kvíz</h3><div class="task"><div class="ins">Klikaj priamo v okne PowerPointu, kým zákazku nedokončíš.</div>${ptHTML("p_akc")}</div>` + nextBar();
 { const v0 = VIEWS.precvic; VIEWS.precvic = () => v0().replace("<h3>Úloha: čo urobíš?</h3>", `<h3>Úloha: čo urobíš?</h3>${pic("g_sit", "tpic")}`); }
 { const C0 = CUSTOM_CLICK; CUSTOM_CLICK = function (e) { const el = e.target.closest && e.target.closest("button");
   if (el && el.dataset.selok) { const k = el.dataset.selok; if (PX_I.some((_, i) => !(S[k] || {})[i])) { const h = document.getElementById("selmsg_" + k); if (h) h.textContent = "Vyber odpoveď pri všetkých položkách."; return true; } }
@@ -1242,7 +1243,53 @@ ptDef("p_kq", { type: "build", lab: "Zákazka", zak: [
   { ic: "🧪", t: "Over, že odkazy v kvíze naozaj fungujú. Naklikaj postup.", pcs: ["F5", "klikni na každú odpoveď a tlačidlo", "oprav nefunkčné odkazy", "Ctrl + S", "vypni počítač"], ui: 1, acc: [["F5", "klikni na každú odpoveď a tlačidlo", "oprav nefunkčné odkazy"]] } ] }, ["kq"]);
 
 }
-ptX("g_tr", "g_an", "g_hl", "g_sit");
+ptX("g_tr", "g_an", "g_hl");
+/* ===== DURINA: pomôcky na obrázky v tejto hodine ===== */
+const DQ = (() => { const { TX, RC, EM, bob } = DURINA.H, BL = "#2F5BEA", K = "abcdefgh";
+  /* vloží hotový obrázok hodiny do scény (bez klikania) */
+  const img = (s, x, y, w, h) => s.replace(/ (data-(zone|ctx|cz|hz|hctx)|tabindex|role|aria-label)="[^"]*"/g, "").replace(/class="zone[^"]*"/g, "").replace(/<rect class="hit"[^>]*>|<circle class="hit"[^>]*>|<text class="silk"[^>]*>[^<]*<\/text>/g, "").replace(/^\s*<svg[^>]*?viewBox="([^"]*)"[^>]*>/, `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="$1">`);
+  const wr = (s, n) => { const L = []; let l = ""; String(s).split(" ").forEach(w => { if (l && (l + " " + w).length > n) { L.push(l); l = w; } else l = (l + " " + w).trim(); }); L.push(l); return L; };
+  const card = (c, x, y, w, h, on) => { const n = Math.floor((w - 12) / 8.2), t = wr(c[1], n), u = c[2] ? wr(c[2], Math.floor((w - 12) / 7.2)) : [], pic = c[0].startsWith("<svg") ? img(c[0], x + 6, y + 8, w - 12, h - 26 - t.length * 18 - u.length * 16) : EM(x + w / 2, y + (h - t.length * 18 - u.length * 16) / 2 + 14, c[0], Math.min(52, h * .36));
+    return RC(x, y, w, h, on ? "#D5DFFB" : "#fff", on ? BL : "#9AA7C4", 12, on ? 4 : 1.8) + pic + t.map((q, i) => TX(x + w / 2, y + h - 12 - u.length * 16 - (t.length - 1 - i) * 18, q, { a: "middle", fs: 14.5, b: 1 })).join("") + u.map((q, i) => TX(x + w / 2, y + h - 10 - (u.length - 1 - i) * 16, q, { a: "middle", fs: 13, c: "#3A4A6B" })).join(""); };
+  const pos = (n, i, h, cols) => { cols = cols || n; const w = 700 / cols; return [14 + (i % cols) * w, 12 + Math.floor(i / cols) * (h + 10), w - 8, h]; };
+  /* polica s tovarom: klikateľné kartičky [obrázok, názov, údaj] */
+  const shelf = (cs, h, cols) => { h = h || 170; const R = Math.ceil(cs.length / (cols || cs.length)); return { h: R * (h + 10) + 16, spots: Object.fromEntries(cs.map((c, i) => [K[i], [...pos(cs.length, i, h, cols), c[1]]])), draw: () => cs.map((c, i) => card(c, ...pos(cs.length, i, h, cols))).join("") }; };
+  /* dlaždice s možnosťami, vybraná sa zvýrazní; zákazky preberie z existujúcej úlohy */
+  const tiles = (id, ics, zaks) => DURINA.pic(id, zaks.map(z => { const f = z.f[0], cols = 3, H = 92; return Object.assign({}, z, { h: 18 + Math.ceil(f.o.length / cols) * (H + 10), al: "Prehľad možností", draw: v => f.o.map((t, i) => { const on = v[f.k] === i, p = pos(0, i, H, cols), c = card([ics[i], t], ...p, on); return on ? bob(c, 4) : c; }).join("") }); }));
+  /* riadky s mierkou vyťaženia: [emoji, názov, percentá] */
+  const load = (title, rows) => ({ h: 58 + rows.length * 44, spots: Object.fromEntries(rows.map((w, q) => [K[q], [26, 48 + q * 44, 668, 40, w[1]]])), draw: () => RC(14, 8, 692, 42 + rows.length * 44, "#fff", "#9AA7C4", 12) + RC(14, 8, 692, 34, "#E9EDF3", null, 12) + TX(32, 30, title, { fs: 14.5, b: 1 }) + rows.map((w, q) => { const y = 48 + q * 44; return EM(52, y + 28, w[0], 22) + TX(78, y + 26, w[1], { fs: 16, b: 1 }) + RC(290, y + 9, 320, 22, "#EEF1F6", "#C9D1DF", 6, 1) + RC(291, y + 10, 318 * w[2] / 100, 20, w[2] > 89 ? "#C0392B" : "#5E9C76", null, 5) + TX(680, y + 26, w[2] + " %", { a: "end", fs: 16, b: 1 }); }).join("") });
+  const fault = (id, z, lb) => DURINA.fault(id, z, lb);
+  const Z = (scene, ic, t, m, o) => Object.assign({}, scene, { ic, t, m, o });
+  return { img, shelf, tiles, load, fault, Z, card }; })();
+/* snímka prezentácie do obrázkov */
+const SLD = (() => { const { TX, RC } = DURINA.H;
+  const pg = (x, y, w, h, f) => RC(x + 4, y + 5, w, h, "#C9D1DF", null, 4) + RC(x, y, w, h, f || "#fff", "#566381", 4, 1.8);
+  const ln = (x, y, L, fs, c, g) => L.map((s, i) => TX(x, y + i * (g || fs * 1.45), s, { fs, c })).join("");
+  return { pg, ln }; })();
+/* ===== DURINA: praktické úlohy hodiny 3.2 ===== */
+{ const E = (e, t, k, s) => [e, t, "end", k, s], W = { home: { t: "📙 PowerPoint: sopky.pptx", app: 1, it: [["🔀", "Prechody", "pr"], ["✨", "Animácie", "an"], ["➕", "Vložiť", "vl"], ["▶️", "Prezentácia", "pz"]] }, pr: { t: "Prechody", it: [["🌫️", "Prelínanie", "pe"], ["🦋", "Transformácia (Morph)", "mo"], ["🚫", "Žiadny", "zi"]] }, pe: { t: "Prechody › Prelínanie", it: [E("1️⃣", "Nechať iba na tejto snímke", "p1"), E("♾️", "Použiť na všetky", "pv")] }, mo: { t: "Prechody › Morph", it: [E("1️⃣", "Nechať iba na tejto snímke", "m1"), E("♾️", "Použiť na všetky", "mv")] }, zi: { t: "Prechody › Žiadny", it: [E("1️⃣", "Nechať iba na tejto snímke", "z1"), E("♾️", "Použiť na všetky", "zv")] },
+    an: { t: "Animácie", it: [E("📋", "Tabla animácií", "tab"), E("➕", "Pridať animáciu", "pri")] }, vl: { t: "Vložiť", it: [["🔷", "Tvary › Akčné tlačidlá", "ak"], ["🔗", "Odkaz (Ctrl + K)", "od"]] }, ak: { t: "Akčné tlačidlo", it: [E("🏠", "Domov: prvá snímka", "dom"), E("▶️", "Ďalej: ďalšia snímka", "dal")] }, od: { t: "Vložiť odkaz", it: [["📑", "Miesto v tomto dokumente", "mi"], E("🌐", "Webová stránka", "web"), E("✉️", "E-mailová adresa", "ema")] }, mi: { t: "Miesto v dokumente", it: [E("✅", "Snímka 5: Správne!", "spr"), E("❌", "Snímka 6: Skús znova", "zno")] }, pz: { t: "Prezentácia", it: [E("⏮️", "Od začiatku", "zac"), E("⏯️", "Od aktuálnej snímky", "akt")] } };
+  const Z = (ic, t, a, sol) => ({ ic, t, kind: "win", scr: W, a: [a], sol });
+  ptDef("p_prc", { type: "cfg", lab: "Zákazka", zak: DURINA.screens("p_prc", [
+    Z("🌫️", "Celá prezentácia má mať <b>jeden pokojný prechod</b>: Prelínanie.", "pv", "Prechody › Prelínanie › <b>Použiť na všetky</b>"), Z("🦋", "Sopka má medzi touto a predošlou snímkou <b>plynulo narásť</b>. Ostatných snímok sa to netýka.", "m1", "Prechody › Transformácia (Morph) › <b>Nechať iba na tejto snímke</b>"),
+    Z("🎪", "Kamarát dal na každú snímku iný divoký prechod. <b>Zruš ich všetky</b>.", "zv", "Prechody › Žiadny › <b>Použiť na všetky</b>") ]) });
+  ptDef("p_akc", { type: "cfg", lab: "Zákazka", zak: DURINA.screens("p_akc", [
+    Z("✅", "Odpoveď „Etna“ je označená. Po kliknutí má skočiť na snímku <b>Správne!</b>", "spr", "Vložiť › Odkaz › Miesto v tomto dokumente › <b>Snímka 5: Správne!</b>"), Z("🏠", "Divák sa má jedným klikom vrátiť <b>na úvod</b>.", "dom", "Vložiť › Akčné tlačidlá › <b>Domov</b>"),
+    Z("🌋", "Slovo „Vezuv“ má otvoriť <b>článok na Wikipédii</b>.", "web", "Vložiť › Odkaz › <b>Webová stránka</b>"), Z("🧪", "Kvíz je na snímke 4. Vyskúšaj odkazy <b>hneď od nej</b>.", "akt", "Prezentácia › <b>Od aktuálnej snímky</b>") ]) }); }
+{ const { TX, RC, EM } = DURINA.H, A = (R, ic, t, m, o) => ({ ic, t, m, o, h: 262, spots: Object.fromEntries(R.map((r, i) => ["abcd"[i], [398, 46 + i * 50, 300, 44, "riadok " + r[1]]])), draw: () => SLD.pg(14, 30, 366, 208) + TX(34, 76, "Sopky", { fs: 28, b: 1 }) + SLD.ln(40, 118, ["• láva", "• popol", "• plyny"], 20, "#16213A", 34) + EM(290, 178, "🌋", 96) + RC(390, 8, 316, 246, "#F5F7FA", "#9AA7C4", 10, 1.8) + TX(404, 30, "Tabla animácií", { fs: 15, b: 1 }) + R.map((r, i) => RC(398, 46 + i * 50, 300, 44, "#fff", "#C9D1DF", 8, 1.5) + EM(420, 75 + i * 50, r[0], 20) + TX(440, 65 + i * 50, r[1], { fs: 15, b: 1 }) + TX(440, 83 + i * 50, r[2], { fs: 13.5, c: "#3A4A6B" })).join("") });
+  ptDef("p_tab", { type: "cfg", lab: "Snímka", zak: DQ.fault("p_tab", [
+    A([["🖱️", "Nadpis: Zjaviť", "pri kliknutí"], ["🖱️", "Obrázok: Zoslabnúť", "pri kliknutí"], ["⏱️", "Zoznam: Vletieť", "po predchádzajúcej"]], "👯", "Obrázok sa má objaviť <b>naraz s nadpisom</b>, no čaká na ďalšie kliknutie.", "b", ["spustiť s predchádzajúcou", "spustiť po predchádzajúcej", "zmeniť efekt na Vletieť", "predĺžiť trvanie"]),
+    A([["🖱️", "Zoznam: Vletieť", "pri kliknutí"], ["⏱️", "Nadpis: Zjaviť", "po predchádzajúcej"], ["⏱️", "Obrázok: Zjaviť", "po predchádzajúcej"]], "🔃", "Nadpis sa má objaviť <b>ako prvý</b>, pred zoznamom.", "b", ["presunúť na prvé miesto", "presunúť na posledné miesto", "zmazať ho zo snímky", "zväčšiť mu písmo"]),
+    A([["🖱️", "Nadpis: Zjaviť", "pri kliknutí · 0,5 s"], ["⏱️", "Obrázok: Zjaviť", "po predchádzajúcej · 0,5 s"], ["🖱️", "Zoznam: Vletieť", "pri kliknutí · 15 s"]], "🐌", "Jedna animácia trvá <b>nekonečne dlho</b> a trieda sa nudí.", "c", ["skrátiť trvanie asi na 0,5 s", "predĺžiť trvanie na 30 s", "spustiť ju dvakrát", "pridať k nej zvuk"]),
+    A([["🖱️", "Nadpis: Zjaviť", "pri kliknutí"], ["🌀", "Obrázok: Točiť", "opakovať do konca snímky"], ["🖱️", "Zoznam: Zjaviť", "pri kliknutí"]], "😵", "Pri vysvetľovaní všetkých <b>ruší</b> jeden neustále sa hýbuci objekt.", "b", ["odstrániť túto animáciu", "zrýchliť túto animáciu", "roztočiť aj nadpis", "stmaviť pozadie"]) ],
+    ["Klikni na riadok v table animácií", "Čo s ním urobíš?", "riadok", "úprava", "Snímka a tabla animácií"]) }); }
+ptDef("p_rad", { type: "cfg", lab: "Spolužiak", zak: DURINA.call("p_rad", [["🔀", "prechod"], ["✨", "animácia"], ["🔗", "odkaz"], ["🔷", "akčné tlačidlo"]],
+  ["Nastav spustenie Pri kliknutí", "Použi Transformáciu (Morph)", "Oprav cieľ odkazu na správnu snímku", "Vlož tlačidlo Späť na otázku", "Pridaj každému slovu iný zvuk"], [
+  { ic: "👧", t: "<b>Ema:</b> „Všetky body zoznamu sa ukážu naraz. Chcem ich odkrývať postupne, keď o nich hovorím.“", l: 1, r: 0 }, { ic: "👦", t: "<b>Samo:</b> „Mapa sa má medzi dvoma snímkami plynulo priblížiť.“", l: 0, r: 1 },
+  { ic: "🧑", t: "<b>Filip:</b> „Kliknem na správnu odpoveď a ukáže sa Skús znova.“", l: 2, r: 2 }, { ic: "👩", t: "<b>Hana:</b> „Zo snímky Skús znova sa hráč nemá ako vrátiť ku kvízu.“", l: 3, r: 3 } ], "Čoho sa problém týka?") });
+/* v hodine ostávajú iba úlohy, ktoré sú na stránke */
+Object.keys(TASKS).forEach(k => { if (!Object.values(STEP_TASKS).some(a => a.includes(k))) delete TASKS[k]; });
+DURINA.install({ min: 30 });
 const MAX = Object.values(TASKS).reduce((a, T) => a + maxOf(T), 0);
 function fresh() { return Object.assign({ v: 1, name: "", cls: CLASS_DEFAULT, guess: null, cur: 0, started: null, finished: null, testLocked: false, tconfirm: false, econfirm: false, revealed: false, t: {}, d: {}, ord: {} }, typeof EXTRA_STATE === "function" ? EXTRA_STATE() : {}); }
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 1) return Object.assign(fresh(), o); } } catch (e) {} return null; }
@@ -1411,6 +1458,7 @@ function ordM(key, R, ans, a) { /* odpovede v rolovacom menu: správna odpoveď 
   const ids = ans.map((_, i) => i); let best = ids, bs = 1e9; for (let n = 0; n < 400 && bs; n++) { const o = shuffle(ids.slice()), h = hits(o); if (h < bs) { bs = h; best = o; } }
   S.ord[key] = best; S.ord[key + ":m"] = 1; save(); return best; }
 function ord(key, ids, keep) {
+  if (S.ord[key] && S.ord[key].length !== ids.length) delete S.ord[key];   /* staršia uložená verzia s iným počtom položiek */
   if (!S.ord[key]) { let o = ids.slice(); if (!keep) { let n = 0; do { shuffle(o); n++; } while (n < 10 && o.length > 1 && o.every((x, i) => x === ids[i])); } S.ord[key] = o; save(); }
   return S.ord[key];
 }
@@ -1570,7 +1618,7 @@ function guessBox() {
 VIEWS.start = function () {
   const stops = STEPS.filter(s => s.id !== "start" && s.id !== "vysledok");
   return `<div class="phero"><div><p class="kicker">Informatika · 2. ročník · hodina 3.2</p><h1>${LESSON.replace(/^\d+\.\d+ /, "")}</h1>
-      <p class="lead2">Ahoj! Som poník <b>Efektík</b>. Viem urobiť efektný vstup, ale aj vtedy, keď treba, iba nenápadne prejsť. 🐴 Čaká nás <b>${NSTOP - 1} zastávok</b> a <b>záverečný test</b>: prechody snímok, animácie objektov, hypertextové odkazy a nastavenie efektov. Hodina trvá <b>45 minút</b> a môžeš získať <b>${MAX} bodov</b>.</p>
+      <p class="lead2">Ahoj! Som poník <b>Efektík</b>. Viem urobiť efektný vstup, ale aj vtedy, keď treba, iba nenápadne prejsť. 🐴 Čaká nás <b>${NSTOP - 1} zastávok</b> a <b>záverečný test</b>: prechody snímok, animácie objektov, hypertextové odkazy a nastavenie efektov. Hodina trvá <b>30 minút</b> a môžeš získať <b>${MAX} bodov</b>.</p>
       <div class="mlist">${stops.map((s, i) => `<div class="mcard" style="background:${PST_COLS[i % PST_COLS.length]}">${PST_ICONS[s.id] || "📌"} ${s.id === "test" ? "Test" : "Zastávka " + (i + 1)}<small>${s.title}</small></div>`).join("")}</div></div>${PST_HERO}</div>
     <div class="pform"><label class="f" for="nm">Meno a priezvisko</label><input class="in" type="text" id="nm" data-field="name" value="${esc(S.name)}" autocomplete="name" placeholder="napr. Jana Nováková">
       <label class="f">Trieda</label><div class="clsrow">${CLASSES.map(c => `<button type="button" class="ghost ${S.cls === c ? "on" : ""}" data-pcls="${c}">${c}</button>`).join("")}</div>
@@ -1745,7 +1793,7 @@ document.addEventListener("dragleave", e => { const b = e.target.closest && e.ta
 document.addEventListener("drop", e => { const b = e.target.closest && e.target.closest("[data-bucket]"); if (!b) return; e.preventDefault(); const [t, bk] = b.dataset.bucket.split("|"); placeSel(t, bk); });
 document.addEventListener("dragend", () => document.querySelectorAll(".over").forEach(x => x.classList.remove("over")));
 /* ===== MILOSKO: odpovede sa dajú meniť do spustenia testu, potom sa ohodnotia; z testu hneď na Výsledok ===== */
-function SELDEFS() { return { px: [PX_I, "g_sit"] }; }
+function SELDEFS() { return {  }; }
 const STD_T = ["mc", "sort", "order", "input", "itest", "mix", "build", "pz"];
 function scoreOf(id) { const T = TASKS[id], d = S.d[id] || (T.type === "order" ? [] : {});
   if (!STD_T.includes(T.type)) {
@@ -1786,7 +1834,7 @@ function testFooter(T) { const n = T.qs.filter(q => !tAnswered(q)).length;
 
 /* MILOSKO: možnosti rovnakej dĺžky, líšia sa v detaile */
 (function () { const F = {"tq": {"2": ["Prechody › Použiť pre všetky", "Animácie › Použiť pre všetky", "Prechody › Iba pre túto snímku", "Návrh › Použiť pre všetky"], "3": ["prechod, ktorý plynulo presunie objekty medzi dvoma podobnými snímkami", "animácia, ktorá postupne odkryje body textu na jednej snímke", "prechod, ktorý náhodne zamieša objekty na všetkých snímkach", "motív, ktorý zjednotí farby a písma na všetkých snímkach"]}, "aq": {"1": ["vstupné, zvýraznenie, ukončovacie, dráhy pohybu", "vstupné, zvýraznenie, ukončovacie, prechody snímok", "vstupné, zvukové, video, dráhy pohybu", "prechody, motívy, rozloženia, dráhy pohybu"], "3": ["keď postupne odkrýva body, ktoré práve vysvetľujem", "keď naraz odkryje všetky body ešte pred vysvetlením", "keď je na každom slove iná a má hlasný zvuk", "keď je na každej snímke čo najviac animácií"]}, "kq": {"1": ["Domov", "Dopredu", "Koniec", "Späť"], "2": ["spustím prezentáciu (F5) a vyskúšam každé tlačidlo", "pozriem sa na miniatúry snímok v Radiči snímok", "vytlačím si snímky aj s poznámkami", "uložím prezentáciu ako PDF a pozriem obrázky"], "3": ["Vložiť › Tvary › Akčné tlačidlá", "Vložiť › Ikony › Akčné tlačidlá", "Návrh › Motívy › Akčné tlačidlá", "Animácie › Spúšťač › Akčné tlačidlá"]}};
-  for (const t in F) { const T = TASKS[t]; if (!T || !T.qs) { console.warn("MCFIX task", t); continue; } T.qs.forEach(q => { const o = F[t][q.id]; if (!o) return; if (o.length !== q.opts.length) { console.warn("MCFIX len", t, q.id); return; } const n = new Array(o.length); n[q.a] = o[0]; let j = 1; for (let i = 0; i < o.length; i++) if (i !== q.a) n[i] = o[j++]; q.opts = n; }); } })();
+  for (const t in F) { const T = TASKS[t]; if (!T || !T.qs) continue; T.qs.forEach(q => { const o = F[t][q.id]; if (!o) return; if (o.length !== q.opts.length) { console.warn("MCFIX len", t, q.id); return; } const n = new Array(o.length); n[q.a] = o[0]; let j = 1; for (let i = 0; i < o.length; i++) if (i !== q.a) n[i] = o[j++]; q.opts = n; }); } })();
 if (!S.started) S.cur = 0;
 if (S.testLocked && !S.t.test) S.cur = STEPS.findIndex(x => x.id === "test");
 /* ===== MIEŠANIE: odpovede v rolovacích menu premiešané pre každého žiaka (poradie uložené v S.ord) ===== */

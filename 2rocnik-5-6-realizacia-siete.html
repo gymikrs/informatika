@@ -398,10 +398,13 @@ code{font-family:var(--mono);background:var(--surface2);border:1px solid var(--b
 </style>
 <link rel="stylesheet" href="sablona.css">
 <link rel="stylesheet" href="anim.css">
+<link rel="stylesheet" href="durina.css">
 </head>
 <body>
 <header class="top" id="top"></header>
 <main id="main" tabindex="-1"></main>
+<script src="durina.js"></script>
+<script>if (typeof DURINA === "undefined") document.getElementById("main").innerHTML = "<p><b>Hodina sa nenačítala celá: chýba súbor durina.js.</b> Obnov stránku (Ctrl + F5) alebo to povedz pánovi učiteľovi.</p>";</script>
 <script>
 const GLI = (ok, t) => REVEAL() ? `<li class="${ok ? "gok" : "gbad"}"><span class="gi">${ok ? "✅" : "❌"}</span> ${t}${ok ? "" : " <b>– nesplnené</b>"}</li>` : `<li>• ${t}</li>`; /* ciele: po odoslaní výsledku ✅/❌ pri každom */
 /* ===== LENKA: typografia a pomôcky ===== */
@@ -600,14 +603,14 @@ const HK = (() => {
 function awardP(id, n, of) { const m = maxOf(TASKS[id]), s = n >= of ? m : Math.floor(n * m / of); if (!S.t[id] || S.t[id].score < s) award(id, s); }
 
 const STEPS = [
-  { id: "start", title: "Štart", min: 3 },
-  { id: "plan", title: "Plán siete", min: 9 },
-  { id: "stavba", title: "Postav a nastav sieť", min: 21 },
-  { id: "precvic", title: "Precvičovanie: nájdi chybu", min: 6 },
-  { id: "test", title: "Záverečný test", min: 6 },
+  { id: "start", title: "Štart", min: 2 },
+  { id: "plan", title: "Plán siete", min: 6 },
+  { id: "stavba", title: "Postav a nastav sieť", min: 10 },
+  { id: "precvic", title: "Precvičovanie: nájdi chybu", min: 7 },
+  { id: "test", title: "Záverečný test", min: 5 },
   { id: "vysledok", title: "Výsledok", min: 0 }
 ];
-const STEP_TASKS = { plan: ["order", "addr", "dq"], stavba: ["g_net"], precvic: ["px"], test: ["test"] };
+const STEP_TASKS = { plan: ["order", "p_prt", "p_pln"], stavba: ["g_net"], precvic: ["p_chy", "p_rad"], test: ["test"] };
 
 /* ===== SABLONA: motív z DÚ (pakôň Staviteľ) ===== */
 const PST_SVG = { "": "<svg viewBox=\"0 0 104 98\" role=\"img\" aria-label=\"Pakôň Staviteľ\" font-family=\"Rubik,Segoe UI,Arial,sans-serif\"><g transform=\"translate(0,0) scale(1)\">\n    <ellipse cx=\"52\" cy=\"95\" rx=\"34\" ry=\"3.6\" fill=\"#000\" opacity=\".12\"/>\n    <path d=\"M24 94 Q20 62 52 60 Q84 62 80 94 Z\" fill=\"#6A6A72\" stroke=\"#16213A\" stroke-width=\"2.4\"/><path d=\"M36 94 Q36 72 52 70 Q68 72 68 94 Z\" fill=\"#A8A8B0\"/>\n    <path d=\"M34 20 Q28 4 36 2 Q38 12 42 20Z\" fill=\"#F2E6D0\" stroke=\"#16213A\" stroke-width=\"2\"/><path d=\"M70 20 Q76 4 68 2 Q66 12 62 20Z\" fill=\"#F2E6D0\" stroke=\"#16213A\" stroke-width=\"2\"/><ellipse cx=\"24\" cy=\"30\" rx=\"10\" ry=\"5\" fill=\"#6A6A72\" stroke=\"#16213A\" stroke-width=\"2\"/><ellipse cx=\"80\" cy=\"30\" rx=\"10\" ry=\"5\" fill=\"#6A6A72\" stroke=\"#16213A\" stroke-width=\"2\"/><circle cx=\"52\" cy=\"44\" r=\"27\" fill=\"#6A6A72\" stroke=\"#16213A\" stroke-width=\"2.5\"/>\n    <ellipse cx=\"52\" cy=\"56\" rx=\"14\" ry=\"10\" fill=\"#3A3A42\"/><ellipse cx=\"52\" cy=\"52\" rx=\"4.6\" ry=\"3.4\" fill=\"#1A1A1A\"/>\n    <circle cx=\"33\" cy=\"56\" r=\"3.4\" fill=\"#F4B6C2\" opacity=\".85\"/><circle cx=\"71\" cy=\"56\" r=\"3.4\" fill=\"#F4B6C2\" opacity=\".85\"/><circle cx=\"42\" cy=\"44\" r=\"4.6\" fill=\"#16213A\"/><circle cx=\"43.5\" cy=\"42.5\" r=\"1.5\" fill=\"#fff\"/><circle cx=\"62\" cy=\"44\" r=\"4.6\" fill=\"#16213A\"/><circle cx=\"63.5\" cy=\"42.5\" r=\"1.5\" fill=\"#fff\"/><path d=\"M45 60 Q52 66 59 60\" fill=\"none\" stroke=\"#16213A\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n    <path d=\"M30 74 Q52 84 74 74 L74 80 Q52 90 30 80Z\" fill=\"#C2560C\" stroke=\"#16213A\" stroke-width=\"1.6\"/><path d=\"M66 80 L72 96 L62 94Z\" fill=\"#C2560C\" stroke=\"#16213A\" stroke-width=\"1.6\"/></g></svg>", wow: "<svg viewBox=\"0 0 104 98\" role=\"img\" aria-label=\"Pakôň Staviteľ\" font-family=\"Rubik,Segoe UI,Arial,sans-serif\"><g transform=\"translate(0,0) scale(1)\">\n    <ellipse cx=\"52\" cy=\"95\" rx=\"34\" ry=\"3.6\" fill=\"#000\" opacity=\".12\"/>\n    <path d=\"M24 94 Q20 62 52 60 Q84 62 80 94 Z\" fill=\"#6A6A72\" stroke=\"#16213A\" stroke-width=\"2.4\"/><path d=\"M36 94 Q36 72 52 70 Q68 72 68 94 Z\" fill=\"#A8A8B0\"/>\n    <path d=\"M34 20 Q28 4 36 2 Q38 12 42 20Z\" fill=\"#F2E6D0\" stroke=\"#16213A\" stroke-width=\"2\"/><path d=\"M70 20 Q76 4 68 2 Q66 12 62 20Z\" fill=\"#F2E6D0\" stroke=\"#16213A\" stroke-width=\"2\"/><ellipse cx=\"24\" cy=\"30\" rx=\"10\" ry=\"5\" fill=\"#6A6A72\" stroke=\"#16213A\" stroke-width=\"2\"/><ellipse cx=\"80\" cy=\"30\" rx=\"10\" ry=\"5\" fill=\"#6A6A72\" stroke=\"#16213A\" stroke-width=\"2\"/><circle cx=\"52\" cy=\"44\" r=\"27\" fill=\"#6A6A72\" stroke=\"#16213A\" stroke-width=\"2.5\"/>\n    <ellipse cx=\"52\" cy=\"56\" rx=\"14\" ry=\"10\" fill=\"#3A3A42\"/><ellipse cx=\"52\" cy=\"52\" rx=\"4.6\" ry=\"3.4\" fill=\"#1A1A1A\"/>\n    <circle cx=\"33\" cy=\"56\" r=\"3.4\" fill=\"#F4B6C2\" opacity=\".85\"/><circle cx=\"71\" cy=\"56\" r=\"3.4\" fill=\"#F4B6C2\" opacity=\".85\"/><circle cx=\"42\" cy=\"44\" r=\"8\" fill=\"#fff\" stroke=\"#16213A\" stroke-width=\"1.5\"/><circle cx=\"43\" cy=\"45\" r=\"4.4\" fill=\"#16213A\"/><circle cx=\"62\" cy=\"44\" r=\"8\" fill=\"#fff\" stroke=\"#16213A\" stroke-width=\"1.5\"/><circle cx=\"63\" cy=\"45\" r=\"4.4\" fill=\"#16213A\"/><ellipse cx=\"52\" cy=\"62\" rx=\"4\" ry=\"4.5\" fill=\"#7A1F3A\"/>\n    <path d=\"M30 74 Q52 84 74 74 L74 80 Q52 90 30 80Z\" fill=\"#C2560C\" stroke=\"#16213A\" stroke-width=\"1.6\"/><path d=\"M66 80 L72 96 L62 94Z\" fill=\"#C2560C\" stroke=\"#16213A\" stroke-width=\"1.6\"/></g></svg>" };
@@ -716,18 +719,19 @@ const VIEWS = {
     ${ltfigs(TF2.adresy, NFG.schema)}
     ${VEDEL("Profesionálni sieťari kreslia schémy sietí v programoch ako draw.io alebo Visio. Bez dokumentácie by po rokoch nikto nevedel, kam vedie ktorý kábel.")}
     <h3>Úloha 1: zoraď postup realizácie</h3><div class="task">${taskHTML("order")}</div>
-    <h3>Úloha 2: počítaj</h3><div class="task">${taskHTML("addr")}</div>
-    <h3>Úloha 3: rozhodni v praxi</h3><div class="task"><div class="ins">Pri každej zákazke vyber, čo urobíš alebo čo platí. Riešenie odovzdaj tlačidlom 📤 Odovzdať.</div>${ptHTML("p_dq")}</div>` + nextBar(),
+    <h3>Úloha 2: vyber switch</h3><div class="task"><div class="ins">Vyber switch, nastav obsadené porty a sleduj, koľko ostane voľných.</div>${ptHTML("p_prt")}</div>
+    <h3>Úloha 3: skontroluj adresný plán</h3><div class="task"><div class="ins">Klikni na chybný riadok a vyber opravu.</div>${ptHTML("p_pln")}</div>` + nextBar(),
   stavba: () => head() + `<h2>Postav a nastav sieť</h2>
     <div class="theory tsplit"><div><p>Zapoj káble (vyber dve zariadenia a klikni Zapojiť), potom klikni na zariadenie v schéme a nastav ho. Funkčnosť over príkazom ping.</p></div><div>${TF2.kroky}</div></div>
     <div class="task" id="netgoals">${goalsHTML(netGoals(), "g_net")}</div><div class="tool" id="netbox">${ptWrap("g_net", buildHTML())}</div>${ptSubT("g_net", "úlohu", "Najprv úlohu vyrieš.")}` + nextBar(),
   precvic: () => head() + `<h2>Precvičovanie: nájdi chybu</h2>
     <div class="theory tsplit"><div><p>V hotovej sieti sa objavili problémy. Podľa príznakov urči príčinu.</p></div><div>${TF2.vyber}</div></div>
-    <div class="task">${ptWrap("px", selBlock("pxs", PX, PXO))}${ptSubT("px", "odpovede", "Najprv vyber aspoň jednu odpoveď.")}${S.t.px && !REVEAL() ? `<div class="checkbar">${S.t.px.skip ? `<span class="score part">Úlohu si pred testom nevyriešil.</span>` : SUBMITTED}</div>` : S.t.px ? `<div class="checkbar"><span class="score ${S.t.px.score < 8 ? "part" : ""}">Správne: ${S.t.px.score} z 8</span></div>` : ""}</div>` + nextBar(),
+    <h3>Úloha 1: oprav sieť</h3><div class="task"><div class="ins">Klikni na zariadenie, kde treba zasiahnuť, a vyber zásah. Každá porucha je za 2 body.</div>${ptHTML("p_chy")}</div>
+    <h3>Úloha 2: hlásenia z učebne</h3><div class="task"><div class="ins">Zisti, čoho sa problém týka, a poraď.</div>${ptHTML("p_rad")}</div>` + nextBar(),
   test: () => head() + `<h2>Záverečný test</h2><div class="task">${taskHTML("test")}</div>` + nextBar()
 };
 function nRe(full) { const b = document.getElementById("netbox"); if (b) { if (full) b.innerHTML = buildHTML(); else { b.querySelector(".nsvg").outerHTML = netSVG(); } } const up = goalAward("g_net", netGoals()), g = document.getElementById("netgoals"); if (g) g.innerHTML = goalsHTML(netGoals(), "g_net"); if (up) renderTop(); save(); }
-function CUSTOM_CLICK(e) { if (WPclick(e)) return true; if (selClick(e, { pxs: [PX, "px"] })) return true; const c = s => e.target.closest && e.target.closest(s); let el;
+function CUSTOM_CLICK(e) { if (WPclick(e)) return true; if (selClick(e, { })) return true; const c = s => e.target.closest && e.target.closest(s); let el;
   if ((el = c("[data-nd]"))) { S.sel = el.dataset.nd; nRe(true); return true; }
   if (c("[data-link]")) { const a = S.la, b = S.lb; if (a === b || !OKP[a].includes(b)) { MSG("Takto sa zariadenia nezapájajú. Internet ide do routera (WAN), počítače a tlačiareň do switcha, switch do routera (LAN)."); return true; } if (lk(a, b)) return true; if (a !== "inet" && b !== "inet" && (a === "rt" || b === "rt") && S.links.filter(l => l.includes("rt") && !l.includes("inet")).length >= 4) { MSG("Router má iba 4 porty LAN."); return true; } S.links.push([a, b]); nRe(true); return true; }
   if ((el = c("[data-unl]"))) { S.links.splice(+el.dataset.unl, 1); nRe(true); return true; }
@@ -944,7 +948,62 @@ document.addEventListener("click", e => { const t = e.target; if (!t.closest || 
 {
 ptDef("p_dq", {"type": "cfg", "lab": "Zákazka", "zak": [{"ic": "🧩", "t": "Prečo sa sieť dokumentuje?", "f": [{"k": "o", "l": "Tvoja voľba", "t": "opt", "o": ["lebo to vyžaduje autorský zákon (schéma, licencie)", "aby sa dala neskôr spravovať a opraviť (schéma, adresy, porty)", "aby bola rýchlejšia a mala menej výpadkov (schéma, káble)", "aby sa dala predať inej firme (schéma, ceny)"]}], "a": {"o": "aby sa dala neskôr spravovať a opraviť (schéma, adresy, porty)"}}, {"ic": "💡", "t": "Kam patrí statická adresa tlačiarne?", "f": [{"k": "o", "l": "Tvoja voľba", "t": "opt", "o": ["na adresu routera, aby bola vždy dostupná", "do stredu rozsahu DHCP, aby ju našli všetci", "na broadcast adresu, aby ju videli všetci", "mimo rozsahu DHCP, aby nevznikol konflikt"]}], "a": {"o": "mimo rozsahu DHCP, aby nevznikol konflikt"}}, {"ic": "🔎", "t": "Čo overíš ako prvé, keď počítač nemá sieť?", "f": [{"k": "o", "l": "Tvoja voľba", "t": "opt", "o": ["či funguje tlačiareň a má papier", "či je správne heslo k e-mailu", "či je kábel zapojený a svieti kontrolka na porte", "či je zapnutý monitor a svieti jeho kontrolka"]}], "a": {"o": "či je kábel zapojený a svieti kontrolka na porte"}}, {"ic": "🛠️", "t": "Prečo sa káble a porty označujú štítkami?", "f": [{"k": "o", "l": "Tvoja voľba", "t": "opt", "o": ["aby boli káble farebne zladené", "aby sa káble neprehrievali", "aby bolo jasné, ktorý kábel vedie ku ktorému počítaču", "aby bolo jasné, ktorý kábel je rýchlejší"]}], "a": {"o": "aby bolo jasné, ktorý kábel vedie ku ktorému počítaču"}}, {"ic": "📌", "t": "Kde je správne uložiť heslá k routeru a Wi-Fi?", "f": [{"k": "o", "l": "Tvoja voľba", "t": "opt", "o": ["v správcovi hesiel alebo zabezpečenej dokumentácii", "v nezabezpečenom súbore na ploche", "na lepíku na routeri, aby ich mal každý poruke", "v názve Wi-Fi siete, aby sa nezabudli"]}], "a": {"o": "v správcovi hesiel alebo zabezpečenej dokumentácii"}}, {"ic": "🎯", "t": "Akú adresu dostanú počítače nastavené na DHCP, keď DHCP server nefunguje?", "f": [{"k": "o", "l": "Tvoja voľba", "t": "opt", "o": ["169.254.x.x (APIPA)", "8.8.8.8", "127.0.0.1", "192.168.10.1"]}], "a": {"o": "169.254.x.x (APIPA)"}}, {"ic": "🗂️", "t": "Ktorým príkazom overíš, či počítač dosiahne tlačiareň?", "f": [{"k": "o", "l": "Tvoja voľba", "t": "opt", "o": ["cls 192.168.10.20", "dir 192.168.10.20", "ipconfig 192.168.10.20", "ping 192.168.10.20"]}], "a": {"o": "ping 192.168.10.20"}}, {"ic": "⚙️", "t": "Prečo má tlačiareň statickú adresu?", "f": [{"k": "o", "l": "Tvoja voľba", "t": "opt", "o": ["tlačiareň nemá sieťovú kartu na DHCP", "statická adresa zrýchli tlač dokumentov", "počítače ju musia nájsť vždy na tej istej adrese", "statickú adresu musí mať každé zariadenie"]}], "a": {"o": "počítače ju musia nájsť vždy na tej istej adrese"}}]}, ["dq"]);
 }
-ptX("g_net", "px");
+ptX("g_net");
+/* ===== DURINA: pomôcky na obrázky v tejto hodine ===== */
+const DQ = (() => { const { TX, RC, EM, bob } = DURINA.H, BL = "#2F5BEA", K = "abcdefgh";
+  /* vloží hotový obrázok hodiny do scény (bez klikania) */
+  const img = (s, x, y, w, h) => s.replace(/ (data-(zone|ctx|cz|hz|hctx)|tabindex|role|aria-label)="[^"]*"/g, "").replace(/class="zone[^"]*"/g, "").replace(/<rect class="hit"[^>]*>|<circle class="hit"[^>]*>|<text class="silk"[^>]*>[^<]*<\/text>/g, "").replace(/^\s*<svg[^>]*?viewBox="([^"]*)"[^>]*>/, `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="$1">`);
+  const wr = (s, n) => { const L = []; let l = ""; String(s).split(" ").forEach(w => { if (l && (l + " " + w).length > n) { L.push(l); l = w; } else l = (l + " " + w).trim(); }); L.push(l); return L; };
+  const card = (c, x, y, w, h, on) => { const n = Math.floor((w - 12) / 8.2), t = wr(c[1], n), u = c[2] ? wr(c[2], Math.floor((w - 12) / 7.2)) : [], pic = c[0].startsWith("<svg") ? img(c[0], x + 6, y + 8, w - 12, h - 26 - t.length * 18 - u.length * 16) : EM(x + w / 2, y + (h - t.length * 18 - u.length * 16) / 2 + 14, c[0], Math.min(52, h * .36));
+    return RC(x, y, w, h, on ? "#D5DFFB" : "#fff", on ? BL : "#9AA7C4", 12, on ? 4 : 1.8) + pic + t.map((q, i) => TX(x + w / 2, y + h - 12 - u.length * 16 - (t.length - 1 - i) * 18, q, { a: "middle", fs: 14.5, b: 1 })).join("") + u.map((q, i) => TX(x + w / 2, y + h - 10 - (u.length - 1 - i) * 16, q, { a: "middle", fs: 13, c: "#3A4A6B" })).join(""); };
+  const pos = (n, i, h, cols) => { cols = cols || n; const w = 700 / cols; return [14 + (i % cols) * w, 12 + Math.floor(i / cols) * (h + 10), w - 8, h]; };
+  /* polica s tovarom: klikateľné kartičky [obrázok, názov, údaj] */
+  const shelf = (cs, h, cols) => { h = h || 170; const R = Math.ceil(cs.length / (cols || cs.length)); return { h: R * (h + 10) + 16, spots: Object.fromEntries(cs.map((c, i) => [K[i], [...pos(cs.length, i, h, cols), c[1]]])), draw: () => cs.map((c, i) => card(c, ...pos(cs.length, i, h, cols))).join("") }; };
+  /* dlaždice s možnosťami, vybraná sa zvýrazní; zákazky preberie z existujúcej úlohy */
+  const tiles = (id, ics, zaks) => DURINA.pic(id, zaks.map(z => { const f = z.f[0], cols = 3, H = 92; return Object.assign({}, z, { h: 18 + Math.ceil(f.o.length / cols) * (H + 10), al: "Prehľad možností", draw: v => f.o.map((t, i) => { const on = v[f.k] === i, p = pos(0, i, H, cols), c = card([ics[i], t], ...p, on); return on ? bob(c, 4) : c; }).join("") }); }));
+  /* riadky s mierkou vyťaženia: [emoji, názov, percentá] */
+  const load = (title, rows) => ({ h: 58 + rows.length * 44, spots: Object.fromEntries(rows.map((w, q) => [K[q], [26, 48 + q * 44, 668, 40, w[1]]])), draw: () => RC(14, 8, 692, 42 + rows.length * 44, "#fff", "#9AA7C4", 12) + RC(14, 8, 692, 34, "#E9EDF3", null, 12) + TX(32, 30, title, { fs: 14.5, b: 1 }) + rows.map((w, q) => { const y = 48 + q * 44; return EM(52, y + 28, w[0], 22) + TX(78, y + 26, w[1], { fs: 16, b: 1 }) + RC(290, y + 9, 320, 22, "#EEF1F6", "#C9D1DF", 6, 1) + RC(291, y + 10, 318 * w[2] / 100, 20, w[2] > 89 ? "#C0392B" : "#5E9C76", null, 5) + TX(680, y + 26, w[2] + " %", { a: "end", fs: 16, b: 1 }); }).join("") });
+  const fault = (id, z, lb) => DURINA.fault(id, z, lb);
+  const Z = (scene, ic, t, m, o) => Object.assign({}, scene, { ic, t, m, o });
+  return { img, shelf, tiles, load, fault, Z, card }; })();
+/* sieťové schémy do obrázkov */
+const NT = (() => { const { TX, RC, EM } = DURINA.H;
+  const nd = (x, y, e, l, s, o = {}) => RC(x - (o.w || 62), y - 30, (o.w || 62) * 2, s ? 74 : 58, o.f || "#fff", o.c || "#566381", 10, o.c ? 3 : 1.6) + EM(x, y, e, 26) + TX(x, y + 20, l, { a: "middle", fs: 14, b: 1 }) + (s ? TX(x, y + 37, s, { a: "middle", fs: 13, c: "#3A4A6B" }) : "");
+  const li = (a, b, c, d, o = {}) => `<path d="M${a} ${b} L${c} ${d}" stroke="${o.c || "#7D8596"}" stroke-width="${o.w || 4}" fill="none"${o.d ? ` stroke-dasharray="${o.d}"` : ""}/>`;
+  const sp = (x, y, l, s, w) => [x - (w || 62), y - 30, (w || 62) * 2, s ? 74 : 58, l];
+  const pkt = (p, c) => `<circle r="8" fill="${c || "#F0B429"}" stroke="#16213A"><animateMotion dur="1.8s" repeatCount="indefinite" path="${p}"/></circle>`;
+  /* okno príkazového riadka: [riadky]; klikateľné sú tie s kľúčom */
+  const cmd = (L, fs) => ({ h: 46 + L.length * 32, spots: Object.fromEntries(L.map((s, i) => ["abcdefgh"[i], [16, 38 + i * 32, 688, 31, "riadok " + (i + 1)]]).filter((_, i) => L[i] && !L[i].startsWith("C:"))), draw: () => RC(10, 6, 700, 36 + L.length * 32, "#0C0C14", null, 10) + TX(26, 27, "⬛ Príkazový riadok", { fs: 13.5, c: "#C9D1DF" }) + L.map((s, i) => `<text x="26" y="${59 + i * 32}" font-size="${fs || 16.5}" font-family="Consolas,Menlo,monospace" xml:space="preserve" style="white-space:pre" fill="${s.startsWith("C:") ? "#FFE9A8" : "#F3F1FA"}">${s.replace(/</g, "&lt;")}</text>`).join("") });
+  return { nd, li, sp, pkt, cmd }; })();
+/* ===== DURINA: praktické úlohy hodiny 5.6 ===== */
+{ const { TX, RC, EM } = DURINA.H, PW = [5, 8, 16];
+  const Z = (ic, t, need, sp, n) => ({ ic, t, h: 210, al: "Switch s portmi", f: [{ k: "p", l: "Switch v obchode", t: "opt", o: PW.map(x => x + " portov") }, { k: "n", l: "Obsadené porty", t: "num", min: 0, max: 16, st: [5, 1], v0: 0 }], a: { p: PW.indexOf(sp), n }, draw: v => { const k = PW[v.p] || 0, w = k > 8 ? 40 : 66; return TX(24, 30, need, { fs: 16, b: 1 }) + (k ? RC(20, 50, k * w + 24, 96, "#34425F", null, 12) + Array.from({ length: k }, (_, i) => RC(34 + i * w, 72, w - 10, 46, i < v.n ? "#2F5BEA" : "#16213A", "#fff", 5, 1.6) + TX(34 + i * w + (w - 10) / 2, 138, i + 1, { a: "middle", fs: 13, c: "#fff" })).join("") : TX(24, 104, "vyber switch", { fs: 18 })) + TX(24, 186, k ? (v.n > k ? `⚠️ chýba ${v.n - k} portov` : `voľné porty: ${k - v.n}`) : "", { fs: 20, b: 1, c: k && v.n > k ? "#A02A1F" : "#1E6B41" }); } });
+  ptDef("p_prt", { type: "cfg", lab: "Miestnosť", zak: DURINA.pic("p_prt", [
+    Z("🏫", "V učebni je <b>5 počítačov, tlačiareň a prepojenie s routerom</b>. Nastav obsadené porty a <b>najmenší</b> switch, ktorý stačí.", "5 × 💻  +  🖨️  +  🌐", 8, 7), Z("🧪", "Laboratórium: <b>8 počítačov, server a prepojenie s routerom</b>. Vyber <b>najmenší</b> switch, ktorý stačí.", "8 × 💻  +  🗄️  +  🌐", 16, 10), Z("👩‍🏫", "Kabinet: <b>2 počítače, tlačiareň a router</b>. Vyber <b>najmenší</b> switch, ktorý stačí.", "2 × 💻  +  🖨️  +  🌐", 5, 4) ]) });
+  const F = (r, ic, t, m, o) => DQ.Z(DURINA.files("📋 Adresný plán učebne · sieť 192.168.10.0/24 · DHCP .120 – .220", r), ic, t, m, o);
+  ptDef("p_pln", { type: "cfg", lab: "Plán", zak: DQ.fault("p_pln", [
+    F([["🌐", "Router", "192.168.10.1"], ["🖨️", "Tlačiareň (statická)", "192.168.10.150"], ["🗄️", "Server (statická)", "192.168.10.11"]], "⚔️", "Jedna statická adresa sa môže <b>zraziť s DHCP</b>.", "b", ["zmeniť na 192.168.10.10", "zmeniť na 192.168.10.200", "zmeniť na 192.168.10.1", "zmeniť na 192.168.20.150"]),
+    F([["🌐", "Router", "192.168.10.1"], ["🖨️", "Tlačiareň (statická)", "192.168.1.20"], ["🗄️", "Server (statická)", "192.168.10.11"]], "🙈", "Na jedno zariadenie sa z učebne <b>nikto nedostane</b>.", "b", ["zmeniť na 192.168.10.20", "zmeniť na 192.168.1.21", "zmeniť na 192.168.10.255", "zmeniť na 192.168.10.11"]),
+    F([["💻", "PC1 (DHCP)", "192.168.10.120"], ["💻", "PC2 (DHCP)", "192.168.10.121"], ["💻", "PC3 (DHCP)", "169.254.7.9"], ["💻", "PC4 (DHCP)", "192.168.10.123"]], "🆘", "Jeden počítač <b>nedostal adresu</b> od routera.", "c", ["skontrolovať kábel a obnoviť adresu", "zmeniť adresu tlačiarne", "vypnúť DHCP pre všetkých", "zmeniť masku routera"]),
+    F([["🔑", "Heslo routera", "v uzamknutej skrini správcu"], ["📶", "Heslo Wi-Fi učiteľov", "na lístku na tabuli"], ["🗺️", "Schéma siete", "v dokumentácii"]], "📌", "Jeden údaj je uložený <b>nebezpečne</b>.", "b", ["zmeniť heslo a uložiť do správcu hesiel", "napísať ho aj na dvere", "prečítať ho v rozhlase", "nastaviť heslo 12345678"]) ],
+    ["Klikni na chybný riadok", "Ako ho opravíš?", "riadok", "oprava", "Adresný plán"]) });
+  const N = { a: [360, 44, "🌐", "router", "192.168.10.1"], b: [360, 150, "🔀", "switch", ""], c: [110, 236, "💻", "PC1", ""], d: [280, 236, "💻", "PC2", ""], e: [450, 236, "💻", "PC3", ""], f: [620, 236, "🖨️", "tlačiareň", ""], g: [620, 60, "🌍", "internet", ""] };
+  const S = (sub, bad, ic, t, m, o) => { const n = Object.fromEntries(Object.entries(N).map(([k, a]) => [k, [...a.slice(0, 4), sub[k] !== undefined ? sub[k] : a[4]]])), L = [["a", "b"], ["b", "c"], ["b", "d"], ["b", "e"], ["b", "f"], ["a", "g"]]; return { ic, t, m, o, h: 296, spots: Object.fromEntries(Object.entries(n).map(([k, a]) => [k, NT.sp(a[0], a[1], a[3], a[4], 76)])), draw: () => L.map(([p, q]) => NT.li(n[p][0], n[p][1], n[q][0], n[q][1], bad === p + q ? { d: "8 8", c: "#C0392B" } : {})).join("") + Object.values(n).map(a => NT.nd(a[0], a[1], a[2], a[3], a[4], { w: 76 })).join("") }; };
+  const ok = { c: "192.168.10.120", d: "192.168.10.121", e: "192.168.10.122", f: "192.168.10.10" };
+  ptDef("p_chy", { type: "cfg", w: 2, lab: "Porucha", zak: DQ.fault("p_chy", [
+    S(ok, "be", "🔌", "Jeden počítač je <b>celkom bez siete</b>, na porte switcha mu nesvieti kontrolka. Prerušované spojenie je červené.", "e", ["zapojiť alebo vymeniť kábel", "zmeniť heslo Wi-Fi", "zmeniť DNS server", "reštartovať tlačiareň"]),
+    S({ c: "169.254.3.8", d: "169.254.9.1", e: "169.254.6.5", f: "192.168.10.10" }, "", "🆘", "Všetky počítače majú adresu <b>169.254…</b> Na ktorom zariadení je chyba?", "a", ["zapnúť na ňom DHCP server", "vypnúť na ňom Wi-Fi", "zmeniť mu MAC adresu", "vymeniť mu napájací kábel"]),
+    S(Object.assign({}, ok, { d: "brána .99" }), "", "🚪", "PC2 tlačí, ale <b>nemá internet</b>. Ostatní ho majú.", "d", ["nastaviť bránu 192.168.10.1", "nastaviť bránu 192.168.10.121", "zapnúť DHCP na tlačiarni", "vymeniť switch"]),
+    S(ok, "ag", "🌍", "V sieti všetko funguje, ale <b>nikto nemá internet</b>. Kde budeš hľadať?", "a", ["skontrolovať jeho pripojenie WAN", "skontrolovať masku na PC1", "pridať ďalší switch", "zmeniť adresu tlačiarne"]),
+    S(Object.assign({}, ok, { d: "192.168.10.10" }), "", "⚔️", "Tlačiareň občas netlačí a Windows hlási <b>konflikt adries</b>. Ktorý počítač to spôsobuje?", "d", ["prepnúť ho na automatickú adresu", "vypnúť mu monitor", "nastaviť mu masku /8", "odpojiť router"]) ],
+    ["Klikni na zariadenie, kde treba zasiahnuť", "Čo urobíš?", "zariadenie", "zásah", "Schéma siete"]) }); }
+ptDef("p_rad", { type: "cfg", lab: "Hlásenie", zak: DURINA.call("p_rad", [["🔌", "kábel"], ["🔢", "IP adresa"], ["📇", "DNS"], ["📶", "Wi-Fi"]],
+  ["Zadaj správne heslo siete", "Nastav DNS server", "Použi štítky na kábloch a schému", "Daj tlačiarni statickú adresu", "Odinštaluj prehliadač"], [
+  { ic: "👨‍🔧", t: "<b>Nový technik:</b> „V skrini je 40 rovnakých káblov a neviem, ktorý kam vedie.“", l: 0, r: 2 }, { ic: "👩‍🏫", t: "<b>Učiteľka:</b> „Tlačiareň má každý deň inú adresu a počítače ju nenájdu.“", l: 1, r: 3 },
+  { ic: "👦", t: "<b>Samo:</b> „ping 8.8.8.8 ide, ale žiadna stránka sa podľa mena neotvorí.“", l: 2, r: 1 }, { ic: "📱", t: "<b>Hana:</b> „Mobil sieť vidí, ale stále píše Nedá sa pripojiť.“", l: 3, r: 0 } ], "Čoho sa problém týka?") });
+/* v hodine ostávajú iba úlohy, ktoré sú na stránke */
+Object.keys(TASKS).forEach(k => { if (!Object.values(STEP_TASKS).some(a => a.includes(k))) delete TASKS[k]; });
+DURINA.install({ min: 30 });
 const MAX = Object.values(TASKS).reduce((a, T) => a + maxOf(T), 0);
 function fresh() { return Object.assign({ v: 1, name: "", cls: CLASS_DEFAULT, guess: null, cur: 0, started: null, finished: null, testLocked: false, tconfirm: false, econfirm: false, revealed: false, t: {}, d: {}, ord: {} }, typeof EXTRA_STATE === "function" ? EXTRA_STATE() : {}); }
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 1) return Object.assign(fresh(), o); } } catch (e) {} return null; }
@@ -1113,6 +1172,7 @@ function ordM(key, R, ans, a) { /* odpovede v rolovacom menu: správna odpoveď 
   const ids = ans.map((_, i) => i); let best = ids, bs = 1e9; for (let n = 0; n < 400 && bs; n++) { const o = shuffle(ids.slice()), h = hits(o); if (h < bs) { bs = h; best = o; } }
   S.ord[key] = best; S.ord[key + ":m"] = 1; save(); return best; }
 function ord(key, ids, keep) {
+  if (S.ord[key] && S.ord[key].length !== ids.length) delete S.ord[key];   /* staršia uložená verzia s iným počtom položiek */
   if (!S.ord[key]) { let o = ids.slice(); if (!keep) { let n = 0; do { shuffle(o); n++; } while (n < 10 && o.length > 1 && o.every((x, i) => x === ids[i])); } S.ord[key] = o; save(); }
   return S.ord[key];
 }
@@ -1272,7 +1332,7 @@ function guessBox() {
 VIEWS.start = function () {
   const stops = STEPS.filter(s => s.id !== "start" && s.id !== "vysledok");
   return `<div class="phero"><div><p class="kicker">Informatika · 2. ročník · hodina 5.6</p><h1>${LESSON.replace(/^\d+\.\d+ /, "")}</h1>
-      <p class="lead2">Ahoj! Som pakôň <b>Staviteľ</b>. Pri veľkej migrácii musí mať stádo plán, inak sa stratí. 🐃 Čaká nás <b>${NSTOP - 1} zastávok</b> a <b>záverečný test</b>: plán siete, stavba a nastavenie siete a hľadanie chýb. Hodina trvá <b>45 minút</b> a môžeš získať <b>${MAX} bodov</b>.</p>
+      <p class="lead2">Ahoj! Som pakôň <b>Staviteľ</b>. Pri veľkej migrácii musí mať stádo plán, inak sa stratí. 🐃 Čakajú nás <b>${NSTOP - 1} zastávky</b> a <b>záverečný test</b>: plán siete, stavba a nastavenie siete a hľadanie chýb. Hodina trvá <b>30 minút</b> a môžeš získať <b>${MAX} bodov</b>.</p>
       <div class="mlist">${stops.map((s, i) => `<div class="mcard" style="background:${PST_COLS[i % PST_COLS.length]}">${PST_ICONS[s.id] || "📌"} ${s.id === "test" ? "Test" : "Zastávka " + (i + 1)}<small>${s.title}</small></div>`).join("")}</div></div>${PST_HERO}</div>
     <div class="pform"><label class="f" for="nm">Meno a priezvisko</label><input class="in" type="text" id="nm" data-field="name" value="${esc(S.name)}" autocomplete="name" placeholder="napr. Jana Nováková">
       <label class="f">Trieda</label><div class="clsrow">${CLASSES.map(c => `<button type="button" class="ghost ${S.cls === c ? "on" : ""}" data-pcls="${c}">${c}</button>`).join("")}</div>
@@ -1441,7 +1501,7 @@ document.addEventListener("dragleave", e => { const b = e.target.closest && e.ta
 document.addEventListener("drop", e => { const b = e.target.closest && e.target.closest("[data-bucket]"); if (!b) return; e.preventDefault(); const [t, bk] = b.dataset.bucket.split("|"); placeSel(t, bk); });
 document.addEventListener("dragend", () => document.querySelectorAll(".over").forEach(x => x.classList.remove("over")));
 /* ===== MILOSKO: odpovede sa dajú meniť do spustenia testu, potom sa ohodnotia; z testu hneď na Výsledok ===== */
-function SELDEFS() { return { pxs: [PX, "px"] }; }
+function SELDEFS() { return { }; }
 const STD_T = ["mc", "sort", "order", "input", "itest", "mix", "build", "pz"];
 function scoreOf(id) { const T = TASKS[id], d = S.d[id] || (T.type === "order" ? [] : {});
   if (!STD_T.includes(T.type)) {
@@ -1482,7 +1542,7 @@ function testFooter(T) { const n = T.qs.filter(q => !tAnswered(q)).length;
 
 /* MILOSKO: možnosti rovnakej dĺžky, líšia sa v detaile */
 (function () { const F = {"dq": {"1": ["aby sa dala neskôr spravovať a opraviť (schéma, adresy, porty)", "aby bola rýchlejšia a mala menej výpadkov (schéma, káble)", "lebo to vyžaduje autorský zákon (schéma, licencie)", "aby sa dala predať inej firme (schéma, ceny)"], "2": ["mimo rozsahu DHCP, aby nevznikol konflikt", "do stredu rozsahu DHCP, aby ju našli všetci", "na adresu routera, aby bola vždy dostupná", "na broadcast adresu, aby ju videli všetci"], "3": ["či je kábel zapojený a svieti kontrolka na porte", "či je zapnutý monitor a svieti jeho kontrolka", "či funguje tlačiareň a má papier", "či je správne heslo k e-mailu"], "4": ["aby bolo jasné, ktorý kábel vedie ku ktorému počítaču", "aby bolo jasné, ktorý kábel je rýchlejší", "aby boli káble farebne zladené", "aby sa káble neprehrievali"], "5": ["v správcovi hesiel alebo zabezpečenej dokumentácii", "na lepíku na routeri, aby ich mal každý poruke", "v názve Wi-Fi siete, aby sa nezabudli", "v nezabezpečenom súbore na ploche"], "7": ["ping 192.168.10.20", "dir 192.168.10.20", "ipconfig 192.168.10.20", "cls 192.168.10.20"], "9": ["počítače ju musia nájsť vždy na tej istej adrese", "statická adresa zrýchli tlač dokumentov", "tlačiareň nemá sieťovú kartu na DHCP", "statickú adresu musí mať každé zariadenie"]}};
-  for (const t in F) { const T = TASKS[t]; if (!T || !T.qs) { console.warn("MCFIX task", t); continue; } T.qs.forEach(q => { const o = F[t][q.id]; if (!o) return; if (o.length !== q.opts.length) return; const n = new Array(o.length); n[q.a] = o[0]; let j = 1; for (let i = 0; i < o.length; i++) if (i !== q.a) n[i] = o[j++]; q.opts = n; }); } })();
+  for (const t in F) { const T = TASKS[t]; if (!T || !T.qs) continue; T.qs.forEach(q => { const o = F[t][q.id]; if (!o) return; if (o.length !== q.opts.length) return; const n = new Array(o.length); n[q.a] = o[0]; let j = 1; for (let i = 0; i < o.length; i++) if (i !== q.a) n[i] = o[j++]; q.opts = n; }); } })();
 if (!S.started) S.cur = 0;
 if (S.testLocked && !S.t.test) S.cur = STEPS.findIndex(x => x.id === "test");
 render(true);
