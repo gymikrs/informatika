@@ -952,3 +952,82 @@
     if (!node) { try { node = f(); } catch (e) { console.warn("du-anim", e); return; } } th.insertAdjacentElement("afterend", node); };
   new MutationObserver(() => place()).observe(main, { childList: true, subtree: false }); place();
 })();
+
+/* ===== KRESLENIE KROK ZA KROKOM v Python DÚ (Kvarta, 3. ročník) – rovnako ako v hodinách =====
+   Po spustení programu (F5 / Run) sa korytnačka alebo plocha canvas kreslí postupne, v editore svieti práve
+   vykonávaný riadok. Rýchlosť 🐢 / 🐇 / ⚡ je spoločná s hodinami (localStorage animDrawSpeed). Iba vzhľad. */
+(() => {
+  if (window.__DUD_ON) return; window.__DUD_ON = true;
+  const main = document.getElementById("main"); if (!main) return;
+  const RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+  const SPD = () => LS("animDrawSpeed") || "slow";
+  const SEL = 'svg[aria-label="Kresba korytnačky"],svg[aria-label="plocha canvas"],svg[aria-label^="Grafická plocha"]';
+  const TA = "textarea[data-ed],textarea[data-pyed],textarea[data-ped],textarea[data-ied],input[data-pyin]";
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  let RUN = null; const PLAY = new WeakMap();
+  const taKey = ta => { for (const a of ["data-ed", "data-pyed", "data-ped", "data-ied", "data-pyin"]) if (ta.hasAttribute(a)) return `${ta.tagName.toLowerCase()}[${a}="${CSS.escape(ta.getAttribute(a))}"]`; return null; };
+  const isRunBtn = b => /(^|\b)(Run|F5|Spusti)|▶/.test(b.textContent || "") || [...b.attributes].some(a => /^data-.*run/.test(a.name));
+  const onRun = e => { const b = e.target.closest && e.target.closest("button"); if (!b || b.disabled || b.closest(".wdtb") || !isRunBtn(b)) return;
+    let n = b, ta = null; while (n && n !== document.body && !(ta = n.querySelector && n.querySelector(TA))) n = n.parentElement; if (ta) RUN = { t: Date.now(), key: taKey(ta) }; };
+  ["pointerdown", "mousedown", "click"].forEach(ev => document.addEventListener(ev, onRun, true));
+  document.addEventListener("keydown", e => { if (e.key === "F5" && e.target.matches && e.target.matches(TA)) RUN = { t: Date.now(), key: taKey(e.target) }; }, true);
+  const winOf = svg => svg.closest(".win,.tkwin") || svg.parentElement;
+  function svgNear(ta) { let n = ta.parentElement; while (n && n !== document.body) { const s = [...n.querySelectorAll(SEL)].filter(x => !x.closest("figure,.gfig,.tkgoal,.pgoal,.pzad,.goal,.tgt")); if (s.length) return s[0]; n = n.parentElement; } return null; }
+  function itemsOf(svg) {
+    const tur = svg.getAttribute("aria-label") === "Kresba korytnačky";
+    if (tur) { const it = [...svg.querySelectorAll("line,circle,polyline")].filter(e => !e.closest("g[transform]") && !(e.parentElement && e.parentElement.getAttribute("stroke") === "#EEF1F5") && !(e.tagName === "circle" && +e.getAttribute("cx") === 0 && +e.getAttribute("cy") === 0 && /#3CCB8E|#12805A/i.test(e.getAttribute("fill") || "")));
+      return { kind: "t", items: it, head: [...svg.querySelectorAll("g[transform]")].pop() || null }; }
+    const kids = [...svg.children].filter(e => !/^(defs|title|style)$/i.test(e.tagName) && !(e.tagName === "g" && /rgba\(0,0,0,\.08\)|#EEF1F5/i.test(e.getAttribute("stroke") || ""))); const vbk = (svg.getAttribute("viewBox") || "").split(/\s+/).map(Number); if (kids[0] && kids[0].tagName === "rect" && !(+kids[0].getAttribute("x")) && !(+kids[0].getAttribute("y")) && +kids[0].getAttribute("width") === vbk[2] && +kids[0].getAttribute("height") === vbk[3]) kids.shift();
+    return { kind: "k", items: kids, head: null };
+  }
+  function srcLines(ta, kind, n) { if (!ta) return null; const L = ta.value.split("\n").map(s => s.replace(/#.*$/, "").trim());
+    if (L.some(s => /^(for|while|def|if|elif|else)\b/.test(s))) return null;
+    const re = kind === "t" ? /^(\w+\.)?(fd|forward|bk|back|backward|goto|setpos|setposition|setx|sety|dot)\s*\(/ : /\.create_\w+\s*\(/;
+    const out = []; L.forEach((s, i) => s.split(";").forEach(p => { if (re.test(p.trim())) out.push(i + 1); })); return out.length === n ? out : null; }
+  function hl(ta, ln) { if (!ta || ta.tagName !== "TEXTAREA") return; let b = ta.parentElement.querySelector(":scope > .dud-hl");
+    if (!ln) { if (b) b.style.opacity = 0; return; }
+    if (!b) { const p = ta.parentElement; if (getComputedStyle(p).position === "static") p.style.position = "relative"; b = document.createElement("div"); b.className = "dud-hl"; b.style.cssText = "position:absolute;pointer-events:none;background:rgba(255,214,0,.35);border-left:4px solid #F2A516;transition:top .18s ease,opacity .2s;z-index:2;opacity:0"; p.appendChild(b); }
+    const cs = getComputedStyle(ta), lh = parseFloat(cs.lineHeight) || 1.5 * parseFloat(cs.fontSize) || 22, pt = parseFloat(cs.paddingTop) || 0, top = pt + (ln - 1) * lh;
+    if (top < ta.scrollTop || top + lh > ta.scrollTop + ta.clientHeight) ta.scrollTop = Math.max(0, top - ta.clientHeight / 2);
+    b.style.left = ta.offsetLeft + "px"; b.style.width = ta.offsetWidth + "px"; b.style.height = lh + "px"; b.style.top = (ta.offsetTop + top - ta.scrollTop) + "px"; b.style.opacity = 1; }
+  const ACT = new Map();
+  async function play(svg, ta, speed, from, key) { if (key) ACT.set(key, { svg, from: from || 0, speed, t: Date.now() });
+    const I = itemsOf(svg); if (!I.items.length || RM || speed === "instant") return; const tok = {}; PLAY.set(svg, tok); const live = () => PLAY.get(svg) === tok && svg.isConnected;
+    const all = I.items, f0 = from || 0, it = all.slice(f0), slow = speed !== "fast", head = I.head, headT = head ? head.getAttribute("transform") : null, map0 = f0 ? null : srcLines(ta, I.kind, all.length), map = map0;
+    it.forEach(e => { e.style.opacity = 0; });
+    const lens = it.map(e => e.tagName === "line" ? Math.hypot(+e.getAttribute("x2") - +e.getAttribute("x1"), +e.getAttribute("y2") - +e.getAttribute("y1")) : 0);
+    const vb = (svg.getAttribute("viewBox") || "0 0 440 320").split(/\s+/).map(Number), sc = Math.max(1, (vb[2] || 440) / 440);
+    let per = I.kind === "t" ? lens.map(l => Math.max(slow ? 90 : 25, l / sc / (slow ? 0.13 : 0.55))) : it.map(() => slow ? 650 : 200);
+    const tot = per.reduce((a, b) => a + b, 0), cap = slow ? 24000 : 6000; if (tot > cap) per = per.map(p => p * cap / tot);
+    if (head) { head.style.transformBox = "view-box"; head.style.transformOrigin = "0 0"; }
+    for (let i = 0; i < it.length; i++) { if (!live()) return; const e = it[i], d = per[i]; hl(ta, map ? map[i] : 0); e.style.opacity = "";
+      if (e.tagName === "line" || e.tagName === "polyline") { let L = lens[i]; if (!L) { try { L = e.getTotalLength(); } catch (er) { L = 0; } } L = L || 1;
+        e.style.strokeDasharray = L; e.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: d, easing: "linear", fill: "forwards" });
+        if (head && e.tagName === "line") { const x1 = +e.getAttribute("x1"), y1 = +e.getAttribute("y1"), x2 = +e.getAttribute("x2"), y2 = +e.getAttribute("y2"), ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+          const sk = (/scale\(([\d.]+)\)/.exec(headT || "") || [0, 1])[1];
+          head.removeAttribute("transform"); head.animate([{ transform: `translate(${x1}px,${y1}px) rotate(${ang}deg) scale(${sk})` }, { transform: `translate(${x2}px,${y2}px) rotate(${ang}deg) scale(${sk})` }], { duration: d, easing: "linear", fill: "forwards" }); } }
+      else if (e.tagName === "text") e.animate([{ clipPath: "inset(-30% 100% -30% 0)" }, { clipPath: "inset(-30% -5% -30% 0)" }], { duration: d * 1.3, easing: "linear" });
+      else { e.style.transformBox = "fill-box"; e.style.transformOrigin = "center"; e.animate([{ transform: "scale(.2)", opacity: 0 }, { transform: "scale(1.06)", opacity: 1, offset: .7 }, { transform: "none", opacity: 1 }], { duration: Math.max(120, d), easing: "ease-out" }); }
+      await sleep(d + (I.kind === "t" ? 0 : (slow ? 120 : 30))); }
+    if (!live()) return; hl(ta, 0); it.forEach(e => { e.style.strokeDasharray = ""; e.getAnimations().forEach(a => a.cancel()); });
+    if (head) { head.getAnimations().forEach(a => a.cancel()); if (headT) head.setAttribute("transform", headT); head.style.transform = ""; }
+    PLAY.delete(svg); if (key && ACT.get(key) && ACT.get(key).svg === svg) ACT.delete(key); }
+  function toolbar(svg, ta) { const w = winOf(svg); if (!w || w.querySelector(".wdtb")) return; const bar = w.querySelector(".wt,.tkbar,.wtitle,.bar") ; const sp = SPD();
+    const b = document.createElement("span"); b.className = "wdtb dud-tb"; b.style.cssText = bar ? "" : "display:flex;justify-content:flex-end;margin:4px 6px";
+    b.innerHTML = `<button data-dwsp="slow" class="${sp === "slow" ? "on" : ""}" title="Kresliť pomaly">🐢</button><button data-dwsp="fast" class="${sp === "fast" ? "on" : ""}" title="Kresliť rýchlo">🐇</button><button data-dwsp="instant" class="${sp === "instant" ? "on" : ""}" title="Hneď celé">⚡</button><button data-dwplay="1" title="Prehrať kreslenie znova">▶</button>`;
+    if (bar) { bar.style.display = bar.style.display || ""; bar.appendChild(b); } else w.insertBefore(b, w.firstChild);
+    b.addEventListener("click", e => { const x = e.target.closest("button"); if (!x) return; e.preventDefault(); e.stopPropagation(); const s2 = w.querySelector(SEL);
+      if (x.dataset.dwsp) { LS("animDrawSpeed", x.dataset.dwsp); b.querySelectorAll("[data-dwsp]").forEach(y => y.classList.toggle("on", y === x)); if (x.dataset.dwsp === "instant" && s2) PLAY.delete(s2); else if (s2) play(s2, ta, x.dataset.dwsp); }
+      else if (s2) play(s2, ta, SPD() === "instant" ? "slow" : SPD()); }); }
+  let pend = 0; const SIG = new Map();
+  const sigOf = svg => itemsOf(svg).items.map(e => e.tagName + [...e.attributes].filter(a => /^(x|y|x1|y1|x2|y2|cx|cy|r|points|width|height)$/.test(a.name)).map(a => a.value).join(","));
+  function scan() { pend = 0; const seen = new Set();
+    main.querySelectorAll(TA).forEach(ta => { const svg = svgNear(ta); if (!svg || seen.has(svg)) return; seen.add(svg); toolbar(svg, ta);
+      const key = taKey(ta), sig = sigOf(svg), prev = SIG.get(key); SIG.set(key, sig);
+      if (RUN && Date.now() - RUN.t < 2500 && key === RUN.key) { RUN = null; play(svg, ta, SPD(), 0, key); return; }
+      const A = ACT.get(key); if (A && A.svg !== svg && A.svg && !A.svg.isConnected && Date.now() - A.t < 5000) { if (!prev || sig.length >= prev.length) { play(svg, ta, A.speed, A.from, key); return; } }
+      if (prev && sig.length > prev.length && prev.every((x, i) => x === sig[i]) && !PLAY.has(svg)) play(svg, ta, SPD(), prev.length, key); }); }
+  new MutationObserver(() => { if (!pend) pend = setTimeout(scan, 40); }).observe(main, { childList: true, subtree: true });
+  setTimeout(scan, 300);
+})();
