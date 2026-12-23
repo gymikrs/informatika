@@ -10701,3 +10701,853 @@
     an: { w: 800, h: 640, pw: 380, ph: 1106, frame, ptr }
   };
 })();
+/* ===== SUPER SIMULÁTOR: Vyhľadávač s operátormi (Prima 3.2 – kľúčové slová a operátory) ===== */
+(function () {
+  "use strict";
+  const { SIMS } = window.SIMDU, D = window.SIMDU.D, G = window.SIMDU.G, Q = window.SIMDU.Q, H = window.SIMDU.HQ, T = H.T;
+  // výsledky: titulok, doména, text
+  const R = [
+    ["Jaguár – mačkovitá šelma Južnej Ameriky", "sk.wikipedia.org", "jaguár šelma zviera dažďový prales lov mačka"],
+    ["Jaguar F-Pace – nové SUV, cena od 60 000 €", "jaguar.sk", "jaguar auto suv cena predaj"],
+    ["Ako žije jaguár v pralese? Dokument", "youtube.com", "jaguár zviera prales dokument video"],
+    ["Predám auto Jaguar XF, 2015", "bazos.sk", "jaguar auto predaj bazár"],
+    ["Jaguár americký – referát o zvieratách", "referaty.sk", "jaguár zviera referát šelma prales"],
+    ["ZOO Bojnice: jaguáre majú mláďatá", "zoobojnice.sk", "jaguár zoo mláďatá zviera"],
+    ["Jaguar Land Rover hlási rekordný predaj", "sme.sk", "jaguar auto firma predaj správy"],
+    ["Mačkovité šelmy: lev, tiger, jaguár, leopard", "sk.wikipedia.org", "šelma lev tiger jaguár leopard mačka zviera"],
+    ["Fender Jaguar – elektrická gitara", "muzikant.sk", "jaguar gitara hudba nástroj"],
+    ["Rýchlosť jaguára: ako rýchlo beží?", "zvierata.sk", "jaguár rýchlosť beh zviera šelma"]
+  ];
+  const WORDS = [["jaguár", "jaguár"], ["zviera", "zviera"], ["šelma", "šelma"], ["auto", "auto"], ["prales", "prales"], ["referát", "referát"]];
+  const OPS = [["phrase", "„…“ presná fráza"], ["minus", "-slovo (vylúčiť)"], ["or", "OR (alebo)"], ["site", "site:wikipedia.org"]];
+  const init = () => ({ q: [], ph: 0, site: 0, ran: 0, best: 0, refOk: 0, runs: 0 });
+  const N = st => H.norm(st, "q", init);
+  // q = [[slovo, mod]] mod: "", "-", "OR"
+  const norm = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  function match(st, r) { const txt = norm(r[2] + " " + r[0]); const has = w => txt.includes(norm(w).slice(0, 5));
+    if (st.site && !r[1].includes("wikipedia")) return false; const pos = st.q.filter(q => q[1] !== "-"), neg = st.q.filter(q => q[1] === "-");
+    if (neg.some(q => has(q[0]))) return false; if (!pos.length) return !neg.length && !st.site ? false : true;
+    // OR: skupiny – slovo s OR sa spája s predchádzajúcim
+    const groups = []; pos.forEach(q => { if (q[1] === "OR" && groups.length) groups[groups.length - 1].push(q[0]); else groups.push([q[0]]); });
+    if (!groups.every(g => g.some(has))) return false;
+    if (st.ph && pos.length >= 2) { const a = norm(pos[0][0]).slice(0, 5), b = norm(pos[1][0]).slice(0, 5); const t = norm(r[0]); if (!(t.includes(a) && t.includes(b) && t.indexOf(b) - t.indexOf(a) < 20 && t.indexOf(b) > t.indexOf(a))) return false; }
+    return true; }
+  const results = st => R.filter(r => match(st, r));
+  const animalOnly = st => { const rs = results(st); return rs.length >= 3 && rs.every(r => !norm(r[2]).includes("auto") && !norm(r[2]).includes("gitara")); };
+  function act(st, a, v) {
+    N(st);
+    if (a === "add") { const [w, md] = String(v).split(":"); if (!WORDS.some(q => q[0] === w) || !["", "-", "OR"].includes(md || "")) return false; if (st.q.length >= 5) return false; st.q.push([w, md || ""]); return "save"; }
+    if (a === "pop") { st.q.pop(); return "save"; }
+    if (a === "clear") { st.q = []; st.ph = 0; st.site = 0; return "save"; }
+    if (a === "ph") { st.ph = st.ph ? 0 : 1; return "save"; }
+    if (a === "site") { st.site = st.site ? 0 : 1; return "save"; }
+    if (a === "search") { st.ran++; if (animalOnly(st)) st.best = 1; const rs = results(st); if (st.site && rs.length && rs.length <= 2 && rs.every(r => r[1].includes("wikipedia"))) st.refOk = 1; return "save"; }
+    if (a === "reset") { H.reset(st, init); return true; }
+    return false;
+  }
+  const qstr = st => { let s = st.q.map((q, i) => (q[1] === "-" ? "-" : q[1] === "OR" ? "OR " : "") + q[0]); if (st.ph && s.length >= 2 && !s[0].startsWith("-") && !s[1].startsWith("-") && !s[1].startsWith("OR")) s = ["„" + s[0] + " " + s[1] + "“"].concat(s.slice(2)); return s.join(" ") + (st.site ? " site:wikipedia.org" : ""); };
+  const LAY = { l: { W: 800, H: 640, br: [12, 12, 520, 588], side: [544, 12, 244, 588] }, p: { W: 380, H: 954, br: [12, 12, 356, 480], side: [12, 504, 356, 400] } };
+  function frame(c, W, Hh, t, dt, st, m, port) {
+    N(st); const L = LAY[port ? "p" : "l"]; m.ui = [];
+    D.bg(c, W, Hh, "#F0FDF4", "#DCFCE7");
+    const [x, y, w, h] = L.br; D.box(c, x, y, w, h, 12, "#fff", "#94A3B8", 1.2);
+    T(c, "G", x + 22, y + 30, { s: 24, b: 1, c: "#4285F4" }); T(c, "o", x + 38, y + 30, { s: 24, b: 1, c: "#EA4335" }); T(c, "Hľadaj", x + 80, y + 30, { s: 20, b: 1, c: "#34A853" });
+    D.box(c, x + 12, y + 50, w - 24, 38, 19, "#fff", "#CBD5E1", 1.5); const qs = qstr(st) || "poskladaj dopyt z tlačidiel vpravo…"; T(c, "🔍 " + qs, x + 28, y + 69, { s: 12.5, a: "left", c: st.q.length || st.site ? "#0F172A" : "#94A3B8" });
+    const rs = m.shown ? results(st) : []; let yy = y + 106;
+    T(c, m.shown ? `Približne ${rs.length * 1270000 + (rs.length ? 31000 : 0)} výsledkov` : "Stlač Hľadať", x + 16, yy, { s: 10, a: "left", c: "#64748B" }); yy += 16;
+    const rh = port ? 56 : 46;
+    (m.shown ? rs : []).forEach((r, i) => { if (yy + rh > y + h - 8) return; const isA = !norm(r[2]).includes("auto") && !norm(r[2]).includes("gitara"); T(c, r[1], x + 16, yy + 8, { s: 10, a: "left", c: "#15803D" }); H.wrap(c, r[0], w - 60, 12.5, 1).slice(0, 2).forEach((q, j) => T(c, q, x + 16, yy + 24 + j * 15, { s: 12.5, b: 1, a: "left", c: "#1A0DAB" })); T(c, isA ? "🐆" : r[2].includes("gitara") ? "🎸" : "🚗", x + w - 28, yy + 18, { s: 16 }); yy += rh; });
+    if (m.shown && !rs.length) T(c, "😶 Žiadne výsledky – dopyt je príliš prísny.", x + w / 2, yy + 30, { s: 12, c: "#B91C1C" });
+    /* --- skladanie --- */
+    const [sx, sy, sw, sh] = L.side; D.box(c, sx, sy, sw, sh, 12, "#fff", "#CBD5E1", 1); yy = sy + 18; T(c, "🧩 Poskladaj dopyt", sx + 12, yy, { s: 12, b: 1, a: "left" }); yy += 10;
+    const md = m.mode || ""; [["", "+ slovo"], ["-", "− vylúčiť"], ["OR", "OR"]].forEach(([k, lb], i) => H.btn(c, m, "mode:" + (k || "plus"), [sx + 12 + i * ((sw - 24) / 3), yy, (sw - 24) / 3 - 4, 26], lb, { on: md === k, col: "#16A34A", s: 10.5 })); yy += 32;
+    const ww = (sw - 24) / 2; WORDS.forEach(([k, lb], i) => H.btn(c, m, "w:" + k, [sx + 12 + (i % 2) * ww, yy + Math.floor(i / 2) * 30, ww - 4, 26], (md === "-" ? "−" : md === "OR" ? "OR " : "") + lb, { s: 10.5, en: st.q.length < 5 })); yy += 96;
+    H.btn(c, m, "ph", [sx + 12, yy, sw - 24, 26], (st.ph ? "✅ " : "⬜ ") + "„prvé dve slová“ ako fráza", { on: !!st.ph, col: "#7C3AED", s: 10 }); yy += 30;
+    H.btn(c, m, "site", [sx + 12, yy, sw - 24, 26], (st.site ? "✅ " : "⬜ ") + "len site:wikipedia.org", { on: !!st.site, col: "#7C3AED", s: 10 }); yy += 32;
+    H.btn(c, m, "pop", [sx + 12, yy, ww - 4, 26], "⌫ Späť", { s: 10.5 }); H.btn(c, m, "clear", [sx + 12 + ww, yy, ww - 4, 26], "🗑 Vymazať", { s: 10.5 }); yy += 32;
+    H.btn(c, m, "search", [sx + 12, yy, sw - 24, 36], "🔍 Hľadať", { on: true, col: "#2563EB", s: 13 }); yy += 46;
+    T(c, "📋 Úlohy", sx + 12, yy, { s: 11.5, b: 1, a: "left" }); yy += 6; [["Len o zvierati jaguár (žiadne autá, gitary)", st.best], ["Na referát: max. 2 výsledky z Wikipédie", st.refOk]].forEach(([lb, ok]) => H.wrap(c, (ok ? "✅ " : "⬜ ") + lb, sw - 24, 10.5, !!ok).forEach(q => { yy += 15; T(c, q, sx + 12, yy, { s: 10.5, b: !!ok, a: "left", c: ok ? "#15803D" : "#475569" }); }));
+    H.btn(c, m, "reset", [sx + 12, sy + sh - 32, sw - 24, 24], "🔁 Odznova", { s: 10 });
+    H.toast(c, W, m, t);
+    D.status(c, W, Hh, "🔍 Slovo „jaguár“ znamená zviera aj auto. Pomocou operátorov nájdi len to, čo potrebuješ.", st.best && st.refOk ? "ok" : "");
+  }
+  function ptr(type, x, y, m, st, tid, port, t) {
+    N(st); const u = H.hit(m, x, y);
+    if (type === "hover" || type === "hit") return !!u;
+    if (type === "down") { H.ac(); m.tap = u ? u[0] : null; return !!u; }
+    if (type === "up") { const tp = m.tap; m.tap = null; if (!u || u[0] !== tp) return true; const [k, v] = tp.split(":");
+      if (k === "mode") m.mode = v === "plus" ? "" : v;
+      else if (k === "w") { window.SIMDU.fire(tid, "add", v + ":" + (m.mode || "")); m.mode = ""; m.shown = 0; }
+      else if (k === "search") { const was = st.best && st.refOk; window.SIMDU.fire(tid, "search", "1"); m.shown = 1; H.snd.click(); if (!was && st.best && st.refOk) H.snd.win(); }
+      else if (k === "reset") { window.SIMDU.fire(tid, "reset", "1"); m.shown = 0; m.mode = ""; }
+      else { window.SIMDU.fire(tid, k, "1"); m.shown = 0; }
+      H.snd.tap(); return true; }
+    if (type === "cancel") { m.tap = null; return true; }
+    return type === "move";
+  }
+  SIMS.h_hladaj = {
+    name: "Vyhľadávač s operátormi", ic: "🔍",
+    intro: "Píšeš referát o zvierati <b>jaguár</b>, no vyhľadávač ti ukazuje aj autá a gitary. Poskladaj dopyt z kľúčových slov a <b>operátorov</b>: <b>-slovo</b> vylúči, <b>OR</b> znamená alebo, <b>„fráza“</b> hľadá slová tesne za sebou, <b>site:</b> hľadá len na jednej stránke.",
+    init, act,
+    view(st, tid) { N(st); return H.view(tid, 800, 640, "👆 Vpravo vyber režim (+, −, OR), ťukaj na slová a stlač 🔍 Hľadať."); },
+    snap(st) { N(st); return { best: st.best, ref: st.refOk, ran: st.ran }; },
+    desc: s => `len zvieratá ${s.best ? "áno" : "nie"}, Wikipédia na referát ${s.ref ? "áno" : "nie"}, hľadaní ${s.ran}`,
+    goals: { a: [
+      G("Nájdi aspoň <b>3 výsledky</b> len o <b>zvierati</b> – žiadne autá ani gitary.", s => s.best, "jaguár + −auto … alebo jaguár + zviera"),
+      G("S operátorom <b>site:</b> nájdi na referát najviac <b>2 výsledky z Wikipédie</b>.", s => s.ref, "jaguár + šelma + site:wikipedia.org"),
+      Q("Čo nájde dopyt <b>jaguár -auto</b>?", ["stránky so slovom jaguár, na ktorých nie je slovo auto", "len stránky o autách značky Jaguar", "stránky so slovom jaguár alebo auto", "stránky, kde je jaguár hneď pred slovom auto"], "mínus slovo vylučuje")] },
+    memo: ["<b>Kľúčové slová</b> vyberaj presné a podstatné.", "<b>-slovo</b> vylúči výsledky so slovom, <b>OR</b> = alebo, <b>„fráza“</b> = slová presne za sebou.", "<b>site:stránka.sk</b> hľadá len na jednej stránke."],
+    vedel: "Vyhľadávač Google spracuje každú sekundu desaťtisíce dopytov – a asi 15 % z nich ešte nikto nikdy predtým nehľadal.",
+    an: { w: 800, h: 640, pw: 380, ph: 954, frame, ptr }
+  };
+})();
+/* ===== SUPER SIMULÁTOR: Plán zálohovania (Prima 8.2 – ochrana počítača a dát) ===== */
+(function () {
+  "use strict";
+  const { SIMS } = window.SIMDU, D = window.SIMDU.D, G = window.SIMDU.G, Q = window.SIMDU.Q, H = window.SIMDU.HQ, T = H.T;
+  const DEST = [["usb", "🔌", "USB kľúč (vždy pripojený)", "home", 1], ["ext", "💽", "Externý disk (odpojený v šuplíku)", "home", 0], ["cloud", "☁️", "Cloud (OneDrive / Google Disk)", "away", 0], ["babka", "👵", "Disk u babky", "away", 0]];
+  const FREQ = [["never", "nikdy"], ["month", "raz za mesiac"], ["week", "raz za týždeň"], ["day", "denne (automaticky)"]];
+  const DIS = [["disk", "💥", "Disk v počítači odišiel"], ["theft", "🦹", "Krádež notebooku aj s USB"], ["ransom", "🔒", "Ransomvér zašifroval disky"], ["fire", "🔥", "Požiar v byte"]];
+  const init = () => ({ dest: {}, freq: "never", tried: {}, saved: {}, runs: 0 });
+  const N = st => H.norm(st, "dest", init);
+  const lostDays = st => ({ never: 365, month: 15, week: 4, day: 0 })[st.freq];
+  function survive(st, d) { const ok = DEST.filter(q => st.dest[q[0]]).filter(q => { if (d === "disk") return true; if (d === "theft") return q[0] !== "usb"; if (d === "ransom") return !q[4] && q[0] !== "usb" ; if (d === "fire") return q[3] === "away"; return 0; }); return st.freq !== "never" && ok.length > 0; }
+  const copies = st => 1 + DEST.filter(q => st.dest[q[0]]).length;
+  const rule321 = st => copies(st) >= 3 && DEST.some(q => st.dest[q[0]] && q[3] === "away") && st.freq !== "never";
+  function act(st, a, v) {
+    N(st);
+    if (a === "dest") { if (!DEST.some(q => q[0] === v)) return false; st.dest[v] = st.dest[v] ? 0 : 1; return "save"; }
+    if (a === "freq") { if (!FREQ.some(q => q[0] === v)) return false; st.freq = v; return "save"; }
+    if (a === "dis") { if (!DIS.some(q => q[0] === v)) return false; st.tried[v] = 1; st.saved[v] = survive(st, v) ? 1 : 0; return true; }
+    if (a === "reset") { H.reset(st, init); return true; }
+    return false;
+  }
+  const allSaved = st => DIS.every(d => st.saved[d[0]]);
+  const LAY = { l: { W: 800, H: 640, room: [12, 12, 470, 330], plan: [494, 12, 294, 588], dis: [12, 354, 470, 246] }, p: { W: 380, H: 1016, room: [12, 12, 356, 300], plan: [12, 324, 356, 370], dis: [12, 706, 356, 260] } };
+  function frame(c, W, Hh, t, dt, st, m, port) {
+    N(st); const L = LAY[port ? "p" : "l"]; m.ui = []; const A = m.an, k = A && t - A.t0 < 3.2 ? A.d : null, p = A ? Math.min(1, (t - A.t0) / 1.4) : 0;
+    D.bg(c, W, Hh, "#FFF7ED", "#FFEDD5");
+    const [x, y, w, h] = L.room; D.box(c, x, y, w, h, 14, "#FEF3C7", "#F59E0B", 1.2); T(c, "🏠 Doma", x + 12, y + 18, { s: 12, b: 1, a: "left", c: "#92400E" });
+    const ax = x + w * .72; c.strokeStyle = "#D97706"; c.lineWidth = 2; c.setLineDash([6, 5]); c.beginPath(); c.moveTo(ax, y + 8); c.lineTo(ax, y + h - 8); c.stroke(); c.setLineDash([]); T(c, "🌍 Mimo domu", ax + (x + w - ax) / 2, y + 18, { s: 11, b: 1, c: "#92400E" });
+    // počítač
+    const pcx = x + w * .3, pcy = y + h * .45; let pcIc = "💻"; if (k === "disk") pcIc = p > .5 ? "💀" : "💻"; if (k === "theft") pcIc = p > .5 ? "" : "💻"; if (k === "ransom") pcIc = "🔒"; D.e(c, pcIc, pcx, pcy, 54); if (k === "theft") D.e(c, "🦹", D.lerp(pcx, x - 30, p), pcy + 10, 40);
+    T(c, "📷 1 240 fotiek, 📚 projekty", pcx, pcy + 44, { s: 10.5, b: 1, c: "#78350F" });
+    DEST.forEach(([id, ic, nm, where, conn], i) => { if (!st.dest[id]) return; let dx, dy; if (where === "home") { dx = x + w * (.52 + (i % 2) * .12); dy = y + h * (.3 + i * .22); } else { dx = ax + (x + w - ax) / 2; dy = y + h * (.4 + (i - 2) * .3); } let ic2 = ic; if (k === "theft" && id === "usb" && p > .5) ic2 = ""; if (k === "ransom" && (conn || id === "usb")) ic2 = "🔒"; if (k === "fire" && where === "home") ic2 = p > .4 ? "🔥" : ic; D.e(c, ic2, dx, dy, 30); if (where === "home" && conn) { c.strokeStyle = "#94A3B8"; c.lineWidth = 2; c.beginPath(); c.moveTo(pcx + 24, pcy); c.lineTo(dx - 14, dy); c.stroke(); } });
+    if (k === "fire") for (let i = 0; i < 9; i++) D.e(c, "🔥", x + 20 + (i % 5) * (ax - x - 30) / 4, y + h - 30 - Math.floor(i / 5) * 46 - Math.abs(Math.sin(t * 6 + i)) * 10, 28 * p);
+    if (k && p >= 1) { const ok = st.saved[k]; D.box(c, x + 20, y + h - 60, w - 40, 46, 10, ok ? "rgba(220,252,231,.96)" : "rgba(254,226,226,.96)", ok ? "#22C55E" : "#EF4444", 2); T(c, ok ? `✅ Dáta zachránené! ${lostDays(st) ? "Prišiel si len o posledných ~" + lostDays(st) + " dní." : "Nestratil si nič."}` : "❌ Všetky fotky a projekty sú preč…", x + w / 2, y + h - 37, { s: 12, b: 1, c: ok ? "#166534" : "#991B1B" }); }
+    /* --- plán --- */
+    const [px, py, pw, ph] = L.plan; D.box(c, px, py, pw, ph, 12, "#fff", "#CBD5E1", 1); let yy = py + 18; T(c, "💾 Kam zálohujem?", px + 12, yy, { s: 12, b: 1, a: "left" }); yy += 10;
+    DEST.forEach(([id, ic, nm]) => { H.btn(c, m, "dest:" + id, [px + 12, yy, pw - 24, 32], (st.dest[id] ? "✅ " : "⬜ ") + ic + " " + nm, { on: !!st.dest[id], col: "#EA580C", s: 10 }); yy += 36; }); yy += 8;
+    T(c, "⏰ Ako často?", px + 12, yy, { s: 12, b: 1, a: "left" }); yy += 10; const fw = (pw - 24) / 2; FREQ.forEach(([id, lb], i) => H.btn(c, m, "freq:" + id, [px + 12 + (i % 2) * fw, yy + Math.floor(i / 2) * 30, fw - 4, 26], lb, { on: st.freq === id, col: "#2563EB", s: 10 })); yy += 70;
+    T(c, `📦 Kópie dát: ${copies(st)} (originál + ${copies(st) - 1} zálohy)`, px + 12, yy, { s: 10.5, b: 1, a: "left" }); yy += 18;
+    T(c, (rule321(st) ? "✅" : "⬜") + " Pravidlo 3-2-1", px + 12, yy, { s: 11, b: 1, a: "left", c: rule321(st) ? "#15803D" : "#475569" }); yy += 6;
+    H.wrap(c, "3 kópie dát, na 2 rôznych médiách, 1 kópia mimo domu. A zálohuj pravidelne – ideálne automaticky.", pw - 24, 10).forEach(q => { yy += 13; T(c, q, px + 12, yy, { s: 10, a: "left", c: "#64748B" }); });
+    H.btn(c, m, "reset", [px + 12, py + ph - 32, pw - 24, 24], "🔁 Odznova", { s: 10 });
+    /* --- nehody --- */
+    const [dx2, dy2, dw, dh] = L.dis; D.box(c, dx2, dy2, dw, dh, 12, "#fff", "#CBD5E1", 1); yy = dy2 + 18; T(c, "⚠️ Spusti nehodu a over svoj plán", dx2 + 12, yy, { s: 12, b: 1, a: "left" }); yy += 10;
+    const cols = port ? 1 : 2, bw = (dw - 24) / cols; DIS.forEach(([id, ic, lb], i) => { const tr = st.tried[id], ok = st.saved[id]; H.btn(c, m, "dis:" + id, [dx2 + 12 + (i % cols) * bw, yy + Math.floor(i / cols) * 46, bw - 6, 40], (tr ? (ok ? "✅ " : "❌ ") : "") + ic + " " + lb, { s: 10, fill: tr ? (ok ? "#DCFCE7" : "#FEE2E2") : "#F8FAFC", stroke: tr ? (ok ? "#86EFAC" : "#FCA5A5") : "#CBD5E1", en: !A || t - A.t0 > 1.6 }); }); yy += Math.ceil(DIS.length / cols) * 46 + 8;
+    T(c, `Prežité nehody: ${DIS.filter(d => st.saved[d[0]]).length} / 4`, dx2 + 12, yy + 6, { s: 12, b: 1, a: "left", c: allSaved(st) ? "#15803D" : "#B45309" });
+    H.toast(c, W, m, t);
+    D.status(c, W, Hh, "💾 Naplánuj zálohy tak, aby si neprišiel o fotky pri žiadnej nehode.", allSaved(st) ? "ok" : "");
+  }
+  function ptr(type, x, y, m, st, tid, port, t) {
+    N(st); const u = H.hit(m, x, y);
+    if (type === "hover" || type === "hit") return !!u;
+    if (type === "down") { H.ac(); m.tap = u ? u[0] : null; return !!u; }
+    if (type === "up") { const tp = m.tap; m.tap = null; if (!u || u[0] !== tp) return true; const [k, v] = tp.split(":");
+      if (k === "dis") { window.SIMDU.fire(tid, "dis", v); m.an = { t0: t, d: v }; H.snd.bad(); setTimeout(() => { try { (st.saved[v] ? H.snd.ok : H.snd.bad)(); if (allSaved(st)) H.snd.win(); } catch (e) {} }, 1400); }
+      else if (k === "reset") { window.SIMDU.fire(tid, "reset", "1"); m.an = null; }
+      else { window.SIMDU.fire(tid, k, v); m.an = null; }
+      H.snd.tap(); return true; }
+    if (type === "cancel") { m.tap = null; return true; }
+    return type === "move";
+  }
+  SIMS.h_zaloha = {
+    name: "Plán zálohovania", ic: "💾",
+    intro: "Máš v počítači 1 240 fotiek a všetky projekty do školy. Naplánuj <b>zálohovanie</b> – kam a ako často. Potom spusti <b>nehody</b>: pokazený disk, krádež, ransomvér aj požiar. Prežijú tvoje dáta všetko?",
+    init, act,
+    view(st, tid) { N(st); return H.view(tid, 800, 640, "👆 Vpravo nastav, kam a ako často zálohuješ. Dole spúšťaj nehody."); },
+    snap(st) { N(st); return { saved: DIS.filter(d => st.saved[d[0]]).length, all: allSaved(st), r321: rule321(st), tried: Object.keys(st.tried).length }; },
+    desc: s => `prežité nehody ${s.saved}/4, pravidlo 3-2-1 ${s.r321 ? "áno" : "nie"}`,
+    goals: { a: [
+      G("Vyskúšaj aspoň <b>3 rôzne nehody</b> a pozri, čo prežije.", s => s.tried >= 3, "spusti nehody aj so slabým plánom"),
+      G("Nastav plán podľa <b>pravidla 3-2-1</b>, s ktorým prežiješ <b>všetky 4 nehody</b>.", s => s.all && s.r321, "externý disk odpojený + cloud, zálohuj pravidelne – a znova spusti každú nehodu"),
+      Q("Prečo nestačí záloha na <b>USB kľúči, ktorý je stále v počítači</b>?", ["ransomvér, krádež alebo požiar ho zničia spolu s počítačom", "USB kľúč je príliš pomalý", "na USB kľúč sa nezmestia fotky", "USB kľúč sa nedá zálohovať automaticky"], "pozri, čo sa stalo s USB pri krádeži a ransomvéri")] },
+    memo: ["<b>Záloha</b> = kópia dát na inom mieste; zálohuj <b>pravidelne</b>, najlepšie automaticky.", "<b>Pravidlo 3-2-1</b>: 3 kópie, 2 rôzne médiá, 1 mimo domu (napr. cloud).", "Zálohovací disk po zálohe <b>odpoj</b> – ransomvér zašifruje všetko pripojené."],
+    vedel: "Bežný pevný disk má životnosť asi 3 až 5 rokov – a pokaziť sa môže bez akéhokoľvek varovania.",
+    an: { w: 800, h: 640, pw: 380, ph: 1016, frame, ptr }
+  };
+})();
+/* ===== SUPER SIMULÁTOR: Žiacka knižka (Sekunda 7.2 – informačný systém školy) ===== */
+(function () {
+  "use strict";
+  const { SIMS } = window.SIMDU, D = window.SIMDU.D, G = window.SIMDU.G, Q = window.SIMDU.Q, H = window.SIMDU.HQ, T = H.T;
+  const TYP = [["pis", "📝 Písomka", 3, "#DC2626"], ["ust", "🗣️ Ústne", 2, "#2563EB"], ["du", "🏠 Domáca úloha", 1, "#16A34A"]];
+  const START = [["pis", 3], ["ust", 3], ["du", 2], ["pis", 3], ["du", 4]];
+  const init = () => ({ g: START.map(q => q.slice()), typ: "pis", added: 0, aritSeen: 0, target: 0, runs: 0 });
+  const N = st => H.norm(st, "g", init);
+  const wavg = g => { const w = g.reduce((a, q) => a + TYP.find(t => t[0] === q[0])[2], 0); return w ? g.reduce((a, q) => a + q[1] * TYP.find(t => t[0] === q[0])[2], 0) / w : 0; };
+  const avg = g => g.length ? g.reduce((a, q) => a + q[1], 0) / g.length : 0;
+  const fin = v => v < 1.5 ? 1 : v < 2.5 ? 2 : v < 3.5 ? 3 : v < 4.5 ? 4 : 5;
+  function act(st, a, v) {
+    N(st);
+    if (a === "typ") { if (!TYP.some(t => t[0] === v)) return false; st.typ = v; return "save"; }
+    if (a === "add") { const z = +v; if (!(z >= 1 && z <= 5) || st.g.length >= 12) return false; st.g.push([st.typ, z]); st.added++; if (fin(wavg(st.g)) <= 2) st.target = 1; if (Math.abs(avg(st.g) - wavg(st.g)) >= .3) st.aritSeen = 1; return "save"; }
+    if (a === "del") { const i = +v; if (!(i >= 0 && i < st.g.length)) return false; st.g.splice(i, 1); return "save"; }
+    if (a === "reset") { H.reset(st, init); return true; }
+    return false;
+  }
+  const LAY = { l: { W: 800, H: 640, book: [12, 12, 500, 588], side: [524, 12, 264, 588] }, p: { W: 380, H: 1034, book: [12, 12, 356, 560], side: [12, 584, 356, 400] } };
+  function frame(c, W, Hh, t, dt, st, m, port) {
+    N(st); const L = LAY[port ? "p" : "l"]; m.ui = []; const wa = wavg(st.g), aa = avg(st.g);
+    D.bg(c, W, Hh, "#EFF6FF", "#DBEAFE");
+    const [x, y, w, h] = L.book; D.box(c, x, y, w, h, 12, "#fff", "#93C5FD", 1.2); D.box(c, x, y, w, 40, 12, "#1D4ED8"); c.fillStyle = "#1D4ED8"; c.fillRect(x, y + 28, w, 12); T(c, "📒 Žiacka knižka – Informatika · Adam K., Sekunda", x + 14, y + 20, { s: 12, b: 1, a: "left", c: "#fff" });
+    let yy = y + 56; const cols = port ? 4 : 6, cw = (w - 28) / cols;
+    st.g.forEach(([ty, z], i) => { const tt = TYP.find(q => q[0] === ty), bx = x + 14 + (i % cols) * cw, by = yy + Math.floor(i / cols) * 74; const isNew = i >= START.length;
+      D.box(c, bx + 3, by, cw - 6, 66, 10, isNew ? "#FEF9C3" : "#F8FAFC", tt[3], 1.5); T(c, String(z), bx + cw / 2, by + 26, { s: 26, b: 1, c: z <= 2 ? "#15803D" : z === 3 ? "#B45309" : "#B91C1C" }); T(c, tt[1].split(" ")[0] + " váha " + tt[2], bx + cw / 2, by + 54, { s: 9, b: 1, c: tt[3] }); m.ui.push(["del:" + i, bx + 3, by, cw - 6, 66]); });
+    yy += Math.ceil(Math.max(1, st.g.length) / cols) * 74 + 6; T(c, "ťukni na známku = vymazať (skúšaš „čo keby“)", x + w / 2, yy, { s: 9.5, c: "#94A3B8" }); yy += 18;
+    // vzorec
+    D.box(c, x + 14, yy, w - 28, port ? 92 : 78, 10, "#F1F5F9"); const num = st.g.map(q => q[1] + "·" + TYP.find(t => t[0] === q[0])[2]).join(" + "), den = st.g.map(q => TYP.find(t => t[0] === q[0])[2]).join(" + ");
+    T(c, "Vážený priemer = (známka × váha) spolu ÷ súčet váh", x + 24, yy + 14, { s: 10.5, b: 1, a: "left", c: "#334155" });
+    c.font = `11px ui-monospace,Consolas,monospace`; c.fillStyle = "#1E293B"; c.textAlign = "left"; H.wrap(c, `(${num}) ÷ (${den})`, w - (port ? 170 : 110), 10.5).slice(0, port ? 3 : 2).forEach((q, i) => { c.font = `11px ui-monospace,Consolas,monospace`; c.fillStyle = "#1E293B"; c.textAlign = "left"; c.textBaseline = "middle"; c.fillText(q, x + 24, yy + 34 + i * 15); });
+    yy += (port ? 92 : 78) + 14;
+    // veľké čísla
+    const half = (w - 40) / 2; D.box(c, x + 14, yy, half, 96, 12, "#EEF2FF", "#6366F1", 2); T(c, "Vážený priemer", x + 14 + half / 2, yy + 18, { s: 11, b: 1, c: "#4338CA" }); T(c, wa.toFixed(2).replace(".", ","), x + 14 + half / 2, yy + 52, { s: 30, b: 1, c: "#312E81" }); T(c, "→ známka " + fin(wa), x + 14 + half / 2, yy + 82, { s: 11.5, b: 1, c: fin(wa) <= 2 ? "#15803D" : "#B45309" });
+    D.box(c, x + 26 + half, yy, half, 96, 12, "#F8FAFC", "#CBD5E1", 1.5); T(c, "Obyčajný priemer", x + 26 + half * 1.5, yy + 18, { s: 11, b: 1, c: "#64748B" }); T(c, aa.toFixed(2).replace(".", ","), x + 26 + half * 1.5, yy + 52, { s: 30, b: 1, c: "#64748B" }); T(c, "(bez váh)", x + 26 + half * 1.5, yy + 82, { s: 10.5, c: "#94A3B8" });
+    /* --- pridávanie --- */
+    const [sx, sy, sw, sh] = L.side; D.box(c, sx, sy, sw, sh, 12, "#fff", "#CBD5E1", 1); yy = sy + 18; T(c, "➕ Pridaj známku", sx + 12, yy, { s: 12, b: 1, a: "left" }); yy += 10;
+    TYP.forEach(([id, lb, wv, col]) => { H.btn(c, m, "typ:" + id, [sx + 12, yy, sw - 24, 30], `${lb} (váha ${wv})`, { on: st.typ === id, col, s: 10.5 }); yy += 34; }); yy += 4;
+    const zw = (sw - 24) / 5; [1, 2, 3, 4, 5].forEach(z => H.btn(c, m, "add:" + z, [sx + 12 + (z - 1) * zw, yy, zw - 4, 40], String(z), { s: 17, en: st.g.length < 12, fill: z <= 2 ? "#DCFCE7" : z === 3 ? "#FEF3C7" : "#FEE2E2", stroke: "#CBD5E1" })); yy += 52;
+    // čo potrebujem
+    const need = TYP.map(([id, lb, wv]) => { for (let z = 1; z <= 5; z++) if (fin(wavg(st.g.concat([[id, 6 - z]]))) <= 2) { } let best = null; for (let z = 5; z >= 1; z--) if (fin(wavg(st.g.concat([[id, z]]))) <= 2) { best = z; break; } return [lb, best]; });
+    T(c, "🎯 Na dvojku mi stačí z ďalšej:", sx + 12, yy, { s: 11, b: 1, a: "left" }); yy += 4; need.forEach(([lb, z]) => { yy += 17; T(c, `${lb}: ${z ? "stačí " + z + " alebo lepšia" : "jedna známka nestačí"}`, sx + 16, yy, { s: 10.5, a: "left", c: z ? "#334155" : "#B91C1C" }); }); yy += 20;
+    [["Pridaj známky a dostaň sa na dvojku", st.target], ["Vážený a obyčajný priemer sa líšia o 0,3+", st.aritSeen]].forEach(([lb, ok]) => H.wrap(c, (ok ? "✅ " : "⬜ ") + lb, sw - 24, 10.5, !!ok).forEach(q => { T(c, q, sx + 12, yy, { s: 10.5, b: !!ok, a: "left", c: ok ? "#15803D" : "#475569" }); yy += 15; }));
+    H.btn(c, m, "reset", [sx + 12, sy + sh - 32, sw - 24, 24], "🔁 Pôvodné známky", { s: 10 });
+    H.toast(c, W, m, t);
+    D.status(c, W, Hh, "📒 Písomka má váhu 3, domáca úloha 1. Pridávaj známky a sleduj, ako sa mení vážený priemer.", st.target && st.aritSeen ? "ok" : "");
+  }
+  function ptr(type, x, y, m, st, tid, port, t) {
+    N(st); const u = H.hit(m, x, y);
+    if (type === "hover" || type === "hit") return !!u;
+    if (type === "down") { H.ac(); m.tap = u ? u[0] : null; return !!u; }
+    if (type === "up") { const tp = m.tap; m.tap = null; if (!u || u[0] !== tp) return true; const [k, v] = tp.split(":");
+      if (k === "add") { const was = st.target && st.aritSeen; window.SIMDU.fire(tid, "add", v); H.tone(400 + (6 - +v) * 90, .1, 0, .06); if (!was && st.target && st.aritSeen) H.snd.win(); }
+      else if (k === "reset") window.SIMDU.fire(tid, "reset", "1");
+      else window.SIMDU.fire(tid, k, v);
+      H.snd.tap(); return true; }
+    if (type === "cancel") { m.tap = null; return true; }
+    return type === "move";
+  }
+  SIMS.h_znamky = {
+    name: "Žiacka knižka", ic: "📒",
+    intro: "V školskom informačnom systéme má každá známka <b>váhu</b>: písomka 3, ústne 2, domáca úloha 1. Adam má z informatiky trojku. Pridávaj mu známky, sleduj <b>vážený priemer</b> a porovnaj ho s obyčajným priemerom. Čo potrebuje, aby mal <b>dvojku</b>?",
+    init, act,
+    view(st, tid) { N(st); return H.view(tid, 800, 640, "👆 Vpravo vyber typ a ťukni na známku. Ťuknutím na známku v knižke ju vymažeš."); },
+    snap(st) { N(st); return { target: st.target, arit: st.aritSeen, wavg: +wavg(st.g).toFixed(2) }; },
+    desc: s => `vážený priemer ${s.wavg}, dvojka ${s.target ? "áno" : "nie"}`,
+    goals: { a: [
+      G("Pridaj Adamovi známky tak, aby mal z váženého priemeru <b>dvojku</b>.", s => s.target, "najviac pomôže jednotka z písomky (váha 3)"),
+      G("Dosiahni, aby sa <b>vážený a obyčajný priemer</b> líšili aspoň o <b>0,3</b>.", s => s.arit, "pridaj zlú známku z písomky a dobré z domácich úloh – alebo naopak"),
+      Q("Adam má jednu <b>5 z písomky (váha 3)</b> a jednu <b>1 z domácej úlohy (váha 1)</b>. Aký je vážený priemer?", ["4", "3", "2", "3,5"], "(5·3 + 1·1) ÷ (3 + 1) = 16 ÷ 4")] },
+    memo: ["<b>Vážený priemer</b> = súčet (známka × váha) ÷ súčet váh.", "Známka s <b>väčšou váhou</b> (písomka) ovplyvní priemer viac ako domáca úloha.", "Školský informačný systém (napr. EduPage) počíta priemer automaticky – rodičia ho vidia hneď."],
+    vedel: "V EduPage si učiteľ môže nastaviť vlastné váhy známok – napríklad aj váhu 0,5 pre krátke testy.",
+    an: { w: 800, h: 640, pw: 380, ph: 1034, frame, ptr }
+  };
+})();
+/* ===== SUPER SIMULÁTOR: Streamovanie a mobilné dáta (Sekunda 8.3 – film a hudba v digitálnom svete) ===== */
+(function () {
+  "use strict";
+  const { SIMS } = window.SIMDU, D = window.SIMDU.D, G = window.SIMDU.G, Q = window.SIMDU.Q, H = window.SIMDU.HQ, T = H.T;
+  const Q_ = [["144p", .1, 2], ["480p", .7, 5], ["720p", 1.5, 7], ["1080p", 3, 9], ["4K", 7, 10]]; // GB/h, ostrosť
+  const ACT = [["serial", "📺 Seriál (Netflix)", "video"], ["yt", "▶️ YouTube", "video"], ["hud", "🎵 Hudba (Spotify)", "audio"], ["tt", "📱 TikTok", "video"]];
+  const AUDIO = [["low", "nízka 96 kb/s", .04], ["high", "vysoká 320 kb/s", .15]];
+  const init = () => ({ q: 3, aq: 1, h: { serial: 10, yt: 8, hud: 20, tt: 10 }, wifi: 0, dl: 0, over: 0, ok: 0, runs: 0 });
+  const N = st => H.norm(st, "h", init);
+  function usage(st) { let mob = 0; ACT.forEach(([id, , kind]) => { const h = st.h[id]; let gbh = kind === "audio" ? AUDIO[st.aq][2] : Q_[st.q][1] * (id === "tt" ? .8 : 1); let frac = 1 - st.wifi / 100; if (st.dl && id === "serial") frac = 0; if (st.dl && id === "hud") frac = 0; mob += h * gbh * frac; }); return mob; }
+  function act(st, a, v) {
+    N(st);
+    if (a === "q") { const i = +v; if (!(i >= 0 && i < Q_.length)) return false; st.q = i; chk(st); return "save"; }
+    if (a === "aq") { const i = +v; if (!(i >= 0 && i < AUDIO.length)) return false; st.aq = i; chk(st); return "save"; }
+    if (a === "h") { const [id, d] = String(v).split(":"); if (!(id in st.h)) return false; st.h[id] = Math.max(0, Math.min(60, st.h[id] + (+d))); chk(st); return "save"; }
+    if (a === "wifi") { const n = +v; if (![0, 50, 80].includes(n)) return false; st.wifi = n; chk(st); return "save"; }
+    if (a === "dl") { st.dl = st.dl ? 0 : 1; chk(st); return "save"; }
+    if (a === "reset") { H.reset(st, init); return true; }
+    return false;
+  }
+  function chk(st) { const u = usage(st); if (u > 10) st.over = 1; if (u <= 10 && st.q >= 2 && ACT.reduce((a, q) => a + st.h[q[0]], 0) >= 48) st.ok = 1; }
+  const LAY = { l: { W: 800, H: 640, ph: [12, 12, 300, 588], mid: [324, 12, 464, 360], ctl: [324, 384, 464, 216] }, p: { W: 380, H: 1076, ph: [12, 12, 356, 400], mid: [12, 424, 356, 330], ctl: [12, 766, 356, 260] } };
+  function frame(c, W, Hh, t, dt, st, m, port) {
+    N(st); const L = LAY[port ? "p" : "l"]; m.ui = []; const u = usage(st), over = u > 10;
+    D.bg(c, W, Hh, "#FDF4FF", "#FAE8FF");
+    /* --- mobil s videom --- */
+    const [x, y, w, h] = L.ph; const pw = Math.min(w - 40, 230), phh = Math.min(h - 30, pw * 2), px = x + w / 2 - pw / 2, py = y + 8;
+    D.box(c, px, py, pw, phh, 26, "#0F172A"); const sx = px + 10, sy = py + 34, sw = pw - 20, sh = sw * 9 / 16;
+    T(c, `📶 ${st.wifi ? "Wi-Fi " + st.wifi + " %" : "4G"}   🔋 76 %`, px + pw / 2, py + 18, { s: 10, b: 1, c: "#E2E8F0" });
+    // video – kvalitou sa mení ostrosť
+    const off = m.off || (m.off = document.createElement("canvas")); const res = [12, 32, 64, 110, 200][st.q]; off.width = res; off.height = Math.round(res * 9 / 16); const oc = off.getContext("2d"); const g = oc.createLinearGradient(0, 0, 0, off.height); g.addColorStop(0, "#38BDF8"); g.addColorStop(1, "#FDE68A"); oc.fillStyle = g; oc.fillRect(0, 0, off.width, off.height);
+    oc.fillStyle = "#F97316"; oc.beginPath(); oc.arc(off.width * .78, off.height * .3, off.height * .16, 0, 6.29); oc.fill(); oc.fillStyle = "#15803D"; oc.fillRect(0, off.height * .72, off.width, off.height); const bx = (t * .15 % 1) * off.width; oc.fillStyle = "#7C3AED"; oc.fillRect(bx, off.height * .5, off.width * .12, off.height * .22); oc.fillStyle = "#fff"; oc.font = `bold ${off.height * .14}px sans-serif`; oc.fillText("Seriál S2E4", off.width * .05, off.height * .18);
+    c.imageSmoothingEnabled = false; c.drawImage(off, sx, sy, sw, sh); c.imageSmoothingEnabled = true; D.box(c, sx + sw - 44, sy + 6, 38, 16, 4, "rgba(0,0,0,.6)"); T(c, Q_[st.q][0], sx + sw - 25, sy + 14, { s: 9, b: 1, c: "#fff" });
+    const bar = Math.min(1, u / 10); let yy = sy + sh + 24; T(c, "Mobilné dáta tento mesiac", px + pw / 2, yy, { s: 10.5, b: 1, c: "#CBD5E1" }); yy += 14;
+    D.box(c, sx, yy, sw, 16, 8, "#334155"); D.box(c, sx, yy, sw * bar, 16, 8, over ? "#EF4444" : bar > .8 ? "#F59E0B" : "#22C55E"); yy += 30;
+    T(c, `${u.toFixed(1).replace(".", ",")} GB / 10 GB`, px + pw / 2, yy, { s: 18, b: 1, c: over ? "#F87171" : "#F8FAFC" }); yy += 24;
+    if (over) { const day = Math.max(1, Math.round(30 * 10 / u)); T(c, `⚠️ Dáta minieš už ${day}. deň!`, px + pw / 2, yy, { s: 11, b: 1, c: "#FCA5A5" }); yy += 16; T(c, `potom 64 kb/s – video sa nenačíta 🐌`, px + pw / 2, yy, { s: 10, c: "#FCA5A5" }); }
+    else T(c, "✅ Vystačí na celý mesiac", px + pw / 2, yy, { s: 11, b: 1, c: "#86EFAC" });
+    /* --- hodiny --- */
+    const [mx, my, mw, mh] = L.mid; D.box(c, mx, my, mw, mh, 12, "#fff", "#CBD5E1", 1); yy = my + 18; T(c, "⏱️ Koľko hodín mesačne (mimo domu aj doma)", mx + 12, yy, { s: 12, b: 1, a: "left" }); yy += 16;
+    ACT.forEach(([id, lb, kind]) => { const hh = st.h[id], gbh = kind === "audio" ? AUDIO[st.aq][2] : Q_[st.q][1] * (id === "tt" ? .8 : 1), gb = hh * gbh; T(c, lb, mx + 12, yy + 14, { s: 11.5, b: 1, a: "left" });
+      H.btn(c, m, `h:${id}:-5`, [mx + mw - 178, yy, 36, 28], "−5", { s: 10.5 }); T(c, hh + " h", mx + mw - 115, yy + 14, { s: 13, b: 1 }); H.btn(c, m, `h:${id}:5`, [mx + mw - 88, yy, 36, 28], "+5", { s: 10.5 }); T(c, gb.toFixed(1).replace(".", ",") + " GB", mx + mw - 14, yy + 14, { s: 10, a: "right", c: "#64748B" });
+      const bw = (mw - 24) * Math.min(1, gb / 30); D.box(c, mx + 12, yy + 31, bw, 5, 3, kind === "audio" ? "#A855F7" : "#EC4899"); yy += 48; });
+    T(c, `Spolu ${ACT.reduce((a, q) => a + st.h[q[0]], 0)} h mesačne`, mx + 12, yy + 4, { s: 11, b: 1, a: "left", c: "#475569" }); yy += 22;
+    [["Prekroč balík a pozri, čo sa stane", st.over], ["Aspoň 48 h, 720p+ a vystačí 10 GB", st.ok]].forEach(([lb, ok]) => { T(c, (ok ? "✅ " : "⬜ ") + lb, mx + 12, yy, { s: 10.5, b: !!ok, a: "left", c: ok ? "#15803D" : "#475569" }); yy += 17; });
+    /* --- nastavenia --- */
+    const [cx, cy, cw, ch] = L.ctl; D.box(c, cx, cy, cw, ch, 12, "#fff", "#CBD5E1", 1); yy = cy + 18;
+    T(c, "🎞️ Kvalita videa", cx + 12, yy, { s: 11.5, b: 1, a: "left" }); yy += 8; const qb = (cw - 24) / 5; Q_.forEach(([lb, gb], i) => H.btn(c, m, "q:" + i, [cx + 12 + i * qb, yy, qb - 4, 34], lb, { on: st.q === i, col: "#DB2777", s: 10.5 })); Q_.forEach(([lb, gb], i) => T(c, gb + " GB/h", cx + 12 + i * qb + qb / 2 - 2, yy + 42, { s: 8.5, c: "#94A3B8" })); yy += 58;
+    T(c, "🎵 Hudba:", cx + 12, yy + 13, { s: 11, b: 1, a: "left" }); AUDIO.forEach(([id, lb], i) => H.btn(c, m, "aq:" + i, [cx + 80 + i * ((cw - 92) / 2), yy, (cw - 92) / 2 - 4, 26], lb, { on: st.aq === i, col: "#9333EA", s: 9.5 })); yy += 34;
+    T(c, "📶 Doma na Wi-Fi:", cx + 12, yy + 13, { s: 11, b: 1, a: "left" }); [0, 50, 80].forEach((n, i) => H.btn(c, m, "wifi:" + n, [cx + 130 + i * ((cw - 142) / 3), yy, (cw - 142) / 3 - 4, 26], n + " %", { on: st.wifi === n, col: "#0891B2", s: 10 })); yy += 34;
+    H.btn(c, m, "dl", [cx + 12, yy, cw - 24, 28], (st.dl ? "✅ " : "⬜ ") + "Seriál a hudbu si stiahnem doma na Wi-Fi (offline)", { on: !!st.dl, col: "#16A34A", s: 10 }); yy += 32;
+    H.btn(c, m, "reset", [cx + cw - 104, cy + 4, 92, 22], "🔁 Odznova", { s: 9.5 });
+    H.toast(c, W, m, t);
+    D.status(c, W, Hh, "📶 Máš 10 GB mobilných dát mesačne. Nastav kvalitu, Wi-Fi a sťahovanie tak, aby ti dáta vydržali.", st.ok ? "ok" : "");
+  }
+  function ptr(type, x, y, m, st, tid, port, t) {
+    N(st); const u = H.hit(m, x, y);
+    if (type === "hover" || type === "hit") return !!u;
+    if (type === "down") { H.ac(); m.tap = u ? u[0] : null; return !!u; }
+    if (type === "up") { const tp = m.tap; m.tap = null; if (!u || u[0] !== tp) return true; const i = tp.indexOf(":"), k = i < 0 ? tp : tp.slice(0, i), v = i < 0 ? "1" : tp.slice(i + 1);
+      if (k === "reset") window.SIMDU.fire(tid, "reset", "1"); else { const wo = usage(st) > 10, was = st.ok; window.SIMDU.fire(tid, k, v); const no = usage(st) > 10; if (no && !wo) { H.snd.bad(); H.say(m, "📵 Prekročil si balík!", "bad", t); } if (!was && st.ok) H.snd.win(); }
+      H.snd.tap(); return true; }
+    if (type === "cancel") { m.tap = null; return true; }
+    return type === "move";
+  }
+  SIMS.h_stream = {
+    name: "Streamovanie a mobilné dáta", ic: "📶",
+    intro: "Máš v mobile <b>10 GB dát</b> na mesiac a rád pozeráš seriály, YouTube, TikTok a počúvaš hudbu. Každá hodina videa „zje“ podľa <b>kvality</b> iné množstvo dát. Nastav kvalitu, využi <b>Wi-Fi</b> a <b>sťahovanie offline</b> tak, aby ti dáta vydržali celý mesiac.",
+    init, act,
+    view(st, tid) { N(st); return H.view(tid, 800, 640, "👆 Meň kvalitu videa a hodiny, pozri, ako sa mení obraz aj spotreba dát."); },
+    snap(st) { N(st); return { over: st.over, ok: st.ok, gb: +usage(st).toFixed(1) }; },
+    desc: s => `spotreba ${s.gb} GB z 10, prekročené ${s.over ? "áno" : "nie"}, plán vyšiel ${s.ok ? "áno" : "nie"}`,
+    goals: { a: [
+      G("<b>Prekroč</b> mesačný balík a pozri, kedy dáta minieš.", s => s.over, "stačí 4K alebo veľa hodín"),
+      G("Pozeraj aspoň <b>48 h</b> mesačne v kvalite <b>720p alebo lepšej</b> a vystačí ti <b>10 GB</b>.", s => s.ok, "Wi-Fi doma + stiahnuť seriál a hudbu offline"),
+      Q("Prečo 4K video míňa oveľa viac dát ako 480p?", ["má oveľa viac pixelov v každom snímku", "4K video je dlhšie", "4K obsahuje viac zvukových stôp", "4K sa sťahuje dvakrát"], "porovnaj ostrosť obrazu v mobile")] },
+    memo: ["<b>Streamovanie</b> = prehrávanie cez internet bez uloženia celého súboru.", "Vyššia <b>kvalita</b> (rozlíšenie) = viac dát: 480p ≈ 0,7 GB/h, 1080p ≈ 3 GB/h, 4K ≈ 7 GB/h.", "Šetri dáta: <b>Wi-Fi</b>, nižšia kvalita na mobile, <b>sťahovanie offline</b> doma."],
+    vedel: "Streamovanie videa tvorí viac ako polovicu všetkých dát, ktoré prúdia internetom.",
+    an: { w: 800, h: 640, pw: 380, ph: 1076, frame, ptr }
+  };
+})();
+/* ===== SUPER SIMULÁTOR: Internet banking (Tercia 11.1 – digitálne technológie v bankovníctve) ===== */
+(function () {
+  "use strict";
+  const { SIMS } = window.SIMDU, D = window.SIMDU.D, G = window.SIMDU.G, Q = window.SIMDU.Q, H = window.SIMDU.HQ, T = H.T;
+  // faktúra: výlet 25 €, IBAN SK31 1200 0000 1987 4263 7541, VS 20261205, správa: Výlet Tatry – Novák
+  const IBAN = ["SK31 1200 0000 1987 4263 7541", "SK31 1200 0000 1987 4263 7514", "CZ65 0800 0000 1920 0014 5399"];
+  const AMT = ["25,00", "250,00", "2,50"], VS = ["20261205", "20261250", ""], MSG = ["Výlet Tatry – Novák", "výlet", ""];
+  const init = () => ({ f: { iban: -1, amt: -1, vs: -1, msg: -1 }, sent: 0, confirmed: 0, phish: 0, phishSeen: 0, bal: 312.4, runs: 0 });
+  const N = st => H.norm(st, "f", init);
+  const allOk = st => st.f.iban === 0 && st.f.amt === 0 && st.f.vs === 0 && st.f.msg === 0;
+  function act(st, a, v) {
+    N(st);
+    if (a === "f") { const [k, i] = String(v).split(":"); if (!(k in st.f)) return false; st.f[k] = +i; return "save"; }
+    if (a === "send") { st.sent = 1; return true; }
+    if (a === "confirm") { if (!st.sent) return false; if (v === "ok" && allOk(st)) { st.confirmed = 1; st.bal = 287.4; } st.sent = 0; return true; }
+    if (a === "phish") { st.phishSeen = 1; st.phish = v === "ignore" ? 1 : v === "click" ? -1 : st.phish; return true; }
+    if (a === "reset") { H.reset(st, init); return true; }
+    return false;
+  }
+  const LAY = { l: { W: 800, H: 640, inv: [12, 12, 300, 588], app: [324, 12, 464, 588] }, p: { W: 380, H: 1100, inv: [12, 12, 356, 390], app: [12, 414, 356, 640] } };
+  function frame(c, W, Hh, t, dt, st, m, port) {
+    N(st); const L = LAY[port ? "p" : "l"]; m.ui = [];
+    D.bg(c, W, Hh, "#ECFDF5", "#D1FAE5");
+    /* --- pokyny školy --- */
+    const [x, y, w, h] = L.inv; D.box(c, x, y, w, h, 10, "#FFFBEB", "#FCD34D", 1.2); T(c, "📄 Pokyny na úhradu – výlet", x + 14, y + 20, { s: 12.5, b: 1, a: "left", c: "#92400E" });
+    let yy = y + 46; [["Príjemca", "Gymnázium I. Kraska – rodičovské združenie"], ["IBAN", IBAN[0]], ["Suma", "25,00 €"], ["Variabilný symbol", "20261205"], ["Správa pre príjemcu", "Výlet Tatry – priezvisko žiaka"], ["Splatnosť", "do 15. 1. 2027"]].forEach(([a, b]) => { T(c, a, x + 14, yy, { s: 10, a: "left", c: "#92400E" }); yy += 14; H.wrap(c, b, w - 28, 12, 1).forEach(q => { T(c, q, x + 14, yy, { s: 12, b: 1, a: "left", c: "#1E293B" }); yy += 15; }); yy += 8; });
+    yy += 6; T(c, "Žiak: Adam Novák, Tercia", x + 14, yy, { s: 11, a: "left", c: "#475569" });
+    // SMS podvod
+    if (st.confirmed && st.phish === 0) { const sy = y + h - (port ? 140 : 170); D.box(c, x + 10, sy, w - 20, port ? 130 : 160, 12, "#1E293B", "#F87171", 2); T(c, "💬 SMS od „SLSP-Banka“", x + 22, sy + 18, { s: 11, b: 1, a: "left", c: "#FCA5A5" });
+      H.wrap(c, "Vaša platba bola zablokovaná! Overte účet do 2 hodín: slsp-overenie.top/login", w - 44, 11).forEach((q, i) => T(c, q, x + 22, sy + 40 + i * 15, { s: 11, a: "left", c: "#F8FAFC" }));
+      const bw = (w - 44) / 2; H.btn(c, m, "phish:click", [x + 22, sy + (port ? 92 : 118), bw - 4, 28], "🔗 Otvoriť odkaz", { s: 10, fill: "#334155", stroke: "#475569", tc: "#fff" }); H.btn(c, m, "phish:ignore", [x + 22 + bw, sy + (port ? 92 : 118), bw - 4, 28], "🚫 Zmazať a nahlásiť", { s: 10, on: true, col: "#16A34A" }); }
+    if (st.phish === -1) { D.box(c, x + 10, y + h - 90, w - 20, 80, 10, "#FEE2E2", "#EF4444", 2); H.wrap(c, "❌ Podvodná stránka chce tvoje prihlasovacie údaje! Banka ti nikdy nepošle SMS s odkazom na prihlásenie.", w - 40, 10.5, 1).forEach((q, i) => T(c, q, x + 20, y + h - 72 + i * 14, { s: 10.5, b: 1, a: "left", c: "#991B1B" })); }
+    if (st.phish === 1) { D.box(c, x + 10, y + h - 60, w - 20, 50, 10, "#DCFCE7", "#22C55E", 2); T(c, "✅ Správne – to bol phishing!", x + w / 2, y + h - 35, { s: 11.5, b: 1, c: "#166534" }); }
+    /* --- banková aplikácia --- */
+    const [ax, ay, aw, ah] = L.app; D.box(c, ax, ay, aw, ah, 16, "#fff", "#10B981", 1.5); D.box(c, ax, ay, aw, 54, 16, "#047857"); c.fillStyle = "#047857"; c.fillRect(ax, ay + 40, aw, 14);
+    T(c, "🏦 Moja banka – 🔒 internet banking", ax + 16, ay + 18, { s: 12, b: 1, a: "left", c: "#fff" }); T(c, `Zostatok: ${st.bal.toFixed(2).replace(".", ",")} €`, ax + aw - 16, ay + 38, { s: 12, b: 1, a: "right", c: "#A7F3D0" });
+    yy = ay + 74; T(c, "Nový platobný príkaz", ax + 16, yy, { s: 13, b: 1, a: "left" }); yy += 14;
+    const field = (k, lb, opts) => { T(c, lb, ax + 16, yy + 6, { s: 10.5, b: 1, a: "left", c: "#475569" }); yy += 12; const per = port ? 1 : opts.length, bw = (aw - 32) / per; opts.forEach((o, i) => { const sel = st.f[k] === i; H.btn(c, m, `f:${k}:${i}`, [ax + 16 + (i % per) * bw, yy + Math.floor(i / per) * 30, bw - 4, 26], o === "" ? "(prázdne)" : o, { on: sel, col: "#059669", s: k === "iban" ? (port ? 10 : 8.5) : 10.5 }); }); yy += Math.ceil(opts.length / per) * 30 + 8; };
+    field("iban", "IBAN príjemcu", IBAN); field("amt", "Suma (€)", AMT); field("vs", "Variabilný symbol", VS); field("msg", "Správa pre príjemcu", MSG);
+    H.btn(c, m, "send", [ax + 16, yy + 2, aw - 32, 36], "➡️ Odoslať platbu", { on: true, col: "#047857", s: 12.5, en: Object.values(st.f).every(v => v >= 0) && !st.sent && !st.confirmed }); yy += 48;
+    if (m.res) H.wrap(c, m.res, aw - 32, 11, 1).forEach(q => { T(c, q, ax + 16, yy, { s: 11, b: 1, a: "left", c: m.resOk ? "#15803D" : "#B91C1C" }); yy += 15; });
+    // potvrdenie v mobile (2FA)
+    if (st.sent) { c.fillStyle = "rgba(15,23,42,.6)"; c.fillRect(ax, ay, aw, ah); const pw = Math.min(260, aw - 40), ph = 300, px = ax + aw / 2 - pw / 2, py = ay + 90; D.box(c, px, py, pw, ph, 22, "#0F172A"); D.box(c, px + 10, py + 30, pw - 20, ph - 50, 12, "#fff");
+      T(c, "📱 Potvrď platbu", px + pw / 2, py + 54, { s: 13, b: 1 }); const lines = [`Suma: ${AMT[st.f.amt]} €`, `Na účet: …${IBAN[st.f.iban].slice(-9)}`, `VS: ${VS[st.f.vs] || "–"}`]; lines.forEach((q, i) => T(c, q, px + pw / 2, py + 86 + i * 20, { s: 11.5, b: 1, c: "#334155" }));
+      T(c, "Skontroluj údaje! Potom zadaj PIN.", px + pw / 2, py + 158, { s: 10, c: "#64748B" }); H.btn(c, m, "confirm:ok", [px + 22, py + 180, pw - 44, 34], "✅ Potvrdiť (PIN ••••)", { on: true, col: "#16A34A", s: 11.5 }); H.btn(c, m, "confirm:no", [px + 22, py + 222, pw - 44, 30], "✖ Zamietnuť", { s: 11 }); }
+    H.btn(c, m, "reset", [ax + aw - 110, ay + ah - 32, 98, 24], "🔁 Odznova", { s: 10 });
+    H.toast(c, W, m, t);
+    D.status(c, W, Hh, "🏦 Vyplň platobný príkaz presne podľa pokynov, potvrď ho v mobile a nedaj sa nachytať podvodníkom.", st.confirmed && st.phish === 1 ? "ok" : "");
+  }
+  function ptr(type, x, y, m, st, tid, port, t) {
+    N(st); const u = H.hit(m, x, y);
+    if (type === "hover" || type === "hit") return !!u;
+    if (type === "down") { H.ac(); m.tap = u ? u[0] : null; return !!u; }
+    if (type === "up") { const tp = m.tap; m.tap = null; if (!u || u[0] !== tp) return true; const i = tp.indexOf(":"), k = i < 0 ? tp : tp.slice(0, i), v = i < 0 ? "1" : tp.slice(i + 1);
+      if (st.sent && k !== "confirm") return true;
+      if (k === "confirm") { const bad = []; if (st.f.iban === 1) bad.push("IBAN má prehodené číslice – peniaze by išli niekomu inému"); if (st.f.iban === 2) bad.push("český IBAN – to nie je účet školy"); if (st.f.amt) bad.push("zlá suma"); if (st.f.vs) bad.push(st.f.vs === 2 ? "chýba variabilný symbol – škola nespozná, kto platil" : "zlý variabilný symbol"); if (st.f.msg === 2) bad.push("chýba správa s menom"); if (st.f.msg === 1) bad.push("v správe chýba meno žiaka");
+        window.SIMDU.fire(tid, "confirm", v); if (v === "ok") { m.resOk = !bad.length; m.res = bad.length ? "❌ Platba odišla s chybou: " + bad.join("; ") + "." : "✅ Platba odoslaná. Škola ju spáruje podľa VS."; (bad.length ? H.snd.bad : H.snd.ok)(); } else { m.res = "↩ Platbu si zamietol – môžeš opraviť údaje."; m.resOk = 1; } }
+      else if (k === "phish") { window.SIMDU.fire(tid, "phish", v); (v === "ignore" ? H.snd.win : H.snd.bad)(); }
+      else if (k === "reset") { window.SIMDU.fire(tid, "reset", "1"); m.res = null; }
+      else { window.SIMDU.fire(tid, k, v); if (k === "send") H.snd.click(); }
+      H.snd.tap(); return true; }
+    if (type === "cancel") { m.tap = null; return true; }
+    return type === "move";
+  }
+  SIMS.h_platba = {
+    name: "Internet banking", ic: "🏦",
+    intro: "Treba zaplatiť <b>25 € za školský výlet</b>. Otvor internet banking a vyplň <b>platobný príkaz</b> presne podľa pokynov: <b>IBAN</b>, sumu, <b>variabilný symbol</b> a správu. Platbu potvrď v mobile – a daj si pozor na SMS, ktorá príde potom.",
+    init, act,
+    view(st, tid) { N(st); return H.view(tid, 800, 640, "👆 Vľavo sú pokyny, vpravo bankovú aplikáciu. Pri každom poli vyber správnu hodnotu."); },
+    snap(st) { N(st); return { conf: st.confirmed, phish: st.phish }; },
+    desc: s => `platba ${s.conf ? "odoslaná správne" : "nie"}, podvodná SMS ${s.phish === 1 ? "odhalená" : s.phish === -1 ? "otvorená" : "–"}`,
+    goals: { a: [
+      G("Pošli platbu so <b>všetkými údajmi správne</b> a potvrď ju v mobile.", s => s.conf === 1, "porovnaj IBAN číslicu po číslici – jeden má prehodené posledné dve"),
+      G("Po platbe príde SMS – <b>nedaj sa oklamať</b>.", s => s.phish === 1, "banka nikdy neposiela odkaz na prihlásenie"),
+      Q("Na čo slúži pri platbe <b>variabilný symbol</b>?", ["príjemca podľa neho spozná, kto a za čo platí", "je to PIN na potvrdenie platby", "určuje, z ktorej banky platba odíde", "je to číslo tvojho účtu"], "škola dostane platby od 30 žiakov")] },
+    memo: ["<b>IBAN</b> = medzinárodné číslo účtu (SK + 22 číslic); jedna chybná číslica = peniaze idú inam.", "<b>Variabilný symbol</b> určuje, kto/za čo platí; platbu vždy <b>potvrď</b> až po kontrole údajov (2FA v mobile).", "Banka <b>nikdy</b> nežiada heslo ani PIN cez SMS, e-mail či telefón – to je <b>phishing</b>."],
+    vedel: "Okamžité platby na Slovensku dorazia na účet príjemcu do 10 sekúnd – aj v noci a cez víkend.",
+    an: { w: 800, h: 640, pw: 380, ph: 1100, frame, ptr }
+  };
+})();
+/* ===== SUPER SIMULÁTOR: Zverejni web (Tercia 8.3 – postup publikovania stránky) ===== */
+(function () {
+  "use strict";
+  const { SIMS } = window.SIMDU, D = window.SIMDU.D, G = window.SIMDU.G, Q = window.SIMDU.Q, H = window.SIMDU.HQ, T = H.T;
+  const DOM = [["miskova-kuchyna.sk", "voľná ✓", 12, 1], ["google.sk", "obsadená ✗", 0, 0], ["mojweb.sk", "obsadená ✗", 0, 0], ["miskova-kuchyna.eu", "voľná ✓", 9, 1]];
+  const HOST = [["free", "🆓 Zadarmo (s reklamou)", 0, 0, 1], ["basic", "📦 Webhosting Basic", 24, 1, 1], ["vps", "🖥️ Vlastný server VPS", 120, 1, 1]]; // cena/rok, https, ok
+  const FILES = [["index.html", "📄", 1], ["recepty.html", "📄", 1], ["style.css", "🎨", 1], ["fotky/", "📁", 1], ["Stránka – koncept.docx", "📘", 0], ["heslo.txt", "🔑", 0]];
+  const init = () => ({ dom: -1, host: -1, ssl: 0, up: {}, step: 0, opened: 0, okOpen: 0, badSeen: 0, runs: 0 });
+  const N = st => H.norm(st, "up", init);
+  function status(st) { const issues = []; if (st.dom < 0 || !DOM[st.dom][3]) issues.push("doména"); if (st.host < 0) issues.push("hosting"); if (!st.up["index.html"]) issues.push("index"); if (!st.up["style.css"]) issues.push("css"); if (!st.up["fotky/"]) issues.push("fotky"); if (!st.ssl) issues.push("https"); if (st.up["heslo.txt"]) issues.push("heslo"); return issues; }
+  function act(st, a, v) {
+    N(st);
+    if (a === "dom") { const i = +v; if (!(i >= 0 && i < DOM.length)) return false; if (!DOM[i][3]) { st.badSeen = 1; return "save"; } st.dom = i; return "save"; }
+    if (a === "host") { const i = +v; if (!(i >= 0 && i < HOST.length)) return false; st.host = i; return "save"; }
+    if (a === "ssl") { if (st.host < 0) return false; st.ssl = st.ssl ? 0 : 1; return "save"; }
+    if (a === "up") { if (!FILES.some(f => f[0] === v) || st.host < 0) return false; st.up[v] = st.up[v] ? 0 : 1; return "save"; }
+    if (a === "open") { st.opened++; const s = status(st); if (!s.length) st.okOpen = 1; return true; }
+    if (a === "reset") { H.reset(st, init); return true; }
+    return false;
+  }
+  const LAY = { l: { W: 800, H: 640, steps: [12, 12, 380, 588], br: [404, 12, 384, 588] }, p: { W: 380, H: 1114, steps: [12, 12, 356, 600], br: [12, 624, 356, 440] } };
+  function frame(c, W, Hh, t, dt, st, m, port) {
+    N(st); const L = LAY[port ? "p" : "l"]; m.ui = [];
+    D.bg(c, W, Hh, "#F5F3FF", "#EDE9FE");
+    const [x, y, w, h] = L.steps; D.box(c, x, y, w, h, 12, "#fff", "#C4B5FD", 1); let yy = y + 18;
+    const head = (n, lb, ok) => { D.box(c, x + 12, yy - 10, 22, 22, 11, ok ? "#16A34A" : "#7C3AED"); T(c, ok ? "✓" : String(n), x + 23, yy + 1, { s: 11, b: 1, c: "#fff" }); T(c, lb, x + 42, yy + 1, { s: 12, b: 1, a: "left" }); yy += 20; };
+    head(1, "Doména – adresa webu", st.dom >= 0); const dw = (w - 24) / 2; DOM.forEach(([d, s, p, ok], i) => { H.btn(c, m, "dom:" + i, [x + 12 + (i % 2) * dw, yy + Math.floor(i / 2) * 42, dw - 4, 38], "", { on: st.dom === i, col: "#7C3AED", s: 10 }); T(c, d, x + 12 + (i % 2) * dw + dw / 2 - 2, yy + Math.floor(i / 2) * 42 + 13, { s: 10, b: 1, c: st.dom === i ? "#fff" : "#1E293B" }); T(c, s + (ok ? ` · ${p} €/rok` : ""), x + 12 + (i % 2) * dw + dw / 2 - 2, yy + Math.floor(i / 2) * 42 + 28, { s: 9, c: st.dom === i ? "#EDE9FE" : ok ? "#15803D" : "#B91C1C" }); }); yy += 94;
+    head(2, "Hosting – miesto na serveri", st.host >= 0); HOST.forEach(([id, lb, p], i) => { H.btn(c, m, "host:" + i, [x + 12, yy, w - 24, 28], `${lb} · ${p ? p + " €/rok" : "0 €"}`, { on: st.host === i, col: "#7C3AED", s: 10.5 }); yy += 32; }); yy += 2;
+    H.btn(c, m, "ssl", [x + 12, yy, w - 24, 26], (st.ssl ? "✅ " : "⬜ ") + "Zapnúť certifikát SSL (HTTPS 🔒)", { on: !!st.ssl, col: "#16A34A", s: 10.5, en: st.host >= 0 }); yy += 40;
+    head(3, "Nahraj súbory cez FTP", ["index.html", "style.css", "fotky/"].every(f => st.up[f]) && !st.up["heslo.txt"]);
+    // dve okná FTP: počítač / server
+    const fw = (w - 30) / 2; D.box(c, x + 12, yy, fw, 22, 4, "#E0E7FF"); T(c, "💻 Môj počítač", x + 12 + fw / 2, yy + 11, { s: 10, b: 1 }); D.box(c, x + 18 + fw, yy, fw, 22, 4, "#DCFCE7"); T(c, "🌐 Server /www", x + 18 + fw * 1.5, yy + 11, { s: 10, b: 1 }); yy += 26;
+    FILES.forEach(([f, ic, need], i) => { const on = !!st.up[f]; H.btn(c, m, "up:" + f, [x + 12, yy, fw, 26], ic + " " + f + (on ? "" : "  ➜"), { s: 9.5, en: st.host >= 0, fill: on ? "#F1F5F9" : "#fff", stroke: "#CBD5E1", tc: on ? "#94A3B8" : "#1E293B" }); if (on) { D.box(c, x + 18 + fw, yy, fw, 26, 6, f === "heslo.txt" ? "#FEE2E2" : "#F0FDF4", f === "heslo.txt" ? "#F87171" : "#86EFAC", 1); T(c, ic + " " + f, x + 18 + fw + 8, yy + 13, { s: 9.5, a: "left", c: f === "heslo.txt" ? "#B91C1C" : "#166534" }); } yy += 30; });
+    T(c, st.host < 0 ? "Najprv si vyber hosting." : "ťukni na súbor vľavo = nahrať / zmazať zo servera", x + w / 2, yy + 4, { s: 9.5, c: "#94A3B8" }); yy += 18;
+    const price = (st.dom >= 0 ? DOM[st.dom][2] : 0) + (st.host >= 0 ? HOST[st.host][2] : 0); T(c, `💶 Spolu: ${price} € ročne`, x + 12, yy + 8, { s: 12, b: 1, a: "left", c: "#5B21B6" });
+    H.btn(c, m, "reset", [x + w - 96, y + 6, 86, 22], "🔁 Odznova", { s: 9.5 });
+    /* --- prehliadač --- */
+    const [bx, by, bw, bh] = L.br; D.box(c, bx, by, bw, bh, 12, "#fff", "#94A3B8", 1.2); D.box(c, bx, by, bw, 34, 12, "#E2E8F0"); c.fillStyle = "#E2E8F0"; c.fillRect(bx, by + 20, bw, 14);
+    const url = st.dom >= 0 ? (st.ssl ? "🔒 https://" : "⚠️ http://") + DOM[st.dom][0] : "(zatiaľ žiadna adresa)"; D.box(c, bx + 10, by + 6, bw - 110, 22, 11, "#fff"); T(c, url, bx + 20, by + 17, { s: 10.5, a: "left", c: st.ssl ? "#15803D" : "#B45309" });
+    H.btn(c, m, "open", [bx + bw - 94, by + 5, 84, 24], "▶ Otvoriť", { on: true, col: "#2563EB", s: 10.5, en: st.dom >= 0 });
+    const vy = by + 44, vh = bh - 54; const S = m.view;
+    if (!S) { T(c, "🌐", bx + bw / 2, vy + vh / 2 - 20, { s: 40 }); T(c, "Zverejni web a otvor ho v prehliadači", bx + bw / 2, vy + vh / 2 + 24, { s: 11.5, c: "#64748B" }); }
+    else if (S.includes("hosting")) { T(c, "🚫", bx + bw / 2, vy + 80, { s: 40 }); T(c, "Server sa nenašiel", bx + bw / 2, vy + 130, { s: 14, b: 1 }); T(c, "Doména nie je nasmerovaná na žiadny hosting.", bx + bw / 2, vy + 154, { s: 11, c: "#64748B" }); }
+    else if (S.includes("index")) { T(c, "Index of /www", bx + 20, vy + 20, { s: 14, b: 1, a: "left" }); FILES.filter(f => st.up[f[0]]).forEach((f, i) => T(c, "📄 " + f[0], bx + 24, vy + 48 + i * 18, { s: 11, a: "left", c: f[0] === "heslo.txt" ? "#DC2626" : "#1D4ED8" })); H.wrap(c, "Chýba index.html – server ukáže len zoznam súborov (aj heslo, ak si ho nahral!).", bw - 40, 10.5, 1).forEach((q, i) => T(c, q, bx + 20, vy + vh - 50 + i * 14, { s: 10.5, b: 1, a: "left", c: "#B91C1C" })); }
+    else { const css = !S.includes("css"), img = !S.includes("fotky"); if (css) { const g = c.createLinearGradient(bx, vy, bx + bw, vy); g.addColorStop(0, "#F97316"); g.addColorStop(1, "#EC4899"); c.fillStyle = g; c.fillRect(bx + 1, vy, bw - 2, 64); }
+      T(c, "🍰 Mišková kuchyňa", bx + (css ? bw / 2 : 20), vy + 32, { s: css ? 20 : 15, b: 1, a: css ? "center" : "left", c: css ? "#fff" : "#000" }); let ry = vy + 86;
+      ["Bábovka od babky", "Palacinky za 10 minút", "Domáca pizza"].forEach((rc, i) => { if (css) D.box(c, bx + 16, ry, bw - 32, 74, 10, "#FFF7ED", "#FDBA74", 1); if (img) D.e(c, ["🍰", "🥞", "🍕"][i], bx + 50, ry + 37, 34); else { c.strokeStyle = "#94A3B8"; c.strokeRect(bx + 30, ry + 14, 40, 40); T(c, "✖", bx + 50, ry + 34, { s: 12, c: "#DC2626" }); } T(c, rc, bx + 86, ry + 28, { s: css ? 13 : 12, b: css, a: "left", c: css ? "#9A3412" : "#1D4ED8" }); T(c, "Recept ›", bx + 86, ry + 48, { s: 10, a: "left", c: "#64748B" }); ry += css ? 84 : 66; });
+      const notes = []; if (!css) notes.push("bez style.css – stránka nemá dizajn"); if (!img) notes.push("chýba priečinok fotky/ – obrázky sa nenačítajú"); if (S.includes("https")) notes.push("bez HTTPS – prehliadač píše „Nezabezpečené“"); if (S.includes("heslo")) notes.push("heslo.txt je verejne dostupný!"); if (S.includes("doména")) notes.push("doména");
+      notes.forEach((q, i) => T(c, "⚠️ " + q, bx + 16, vy + vh - 16 - (notes.length - 1 - i) * 16, { s: 10.5, b: 1, a: "left", c: "#B91C1C" })); if (!notes.length) T(c, "✅ Web je online – ktokoľvek ho môže otvoriť!", bx + bw / 2, vy + vh - 16, { s: 11.5, b: 1, c: "#15803D" }); }
+    H.toast(c, W, m, t);
+    D.status(c, W, Hh, "🌍 Vyber doménu a hosting, nahraj správne súbory cez FTP, zapni HTTPS a otvor svoj web.", st.okOpen ? "ok" : "");
+  }
+  function ptr(type, x, y, m, st, tid, port, t) {
+    N(st); const u = H.hit(m, x, y);
+    if (type === "hover" || type === "hit") return !!u;
+    if (type === "down") { H.ac(); m.tap = u ? u[0] : null; return !!u; }
+    if (type === "up") { const tp = m.tap; m.tap = null; if (!u || u[0] !== tp) return true; const i = tp.indexOf(":"), k = i < 0 ? tp : tp.slice(0, i), v = i < 0 ? "1" : tp.slice(i + 1);
+      if (k === "dom" && !DOM[+v][3]) { window.SIMDU.fire(tid, "dom", v); H.say(m, `❌ ${DOM[+v][0]} už niekto vlastní – vyber inú.`, "bad", t); H.snd.bad(); return true; }
+      if (k === "open") { window.SIMDU.fire(tid, "open", "1"); m.view = status(st); if (!m.view.length) H.snd.win(); else H.snd.bad(); m.view.push("_"); }
+      else if (k === "reset") { window.SIMDU.fire(tid, "reset", "1"); m.view = null; }
+      else { window.SIMDU.fire(tid, k, v); m.view = null; if (k === "up") H.tone(700, .05, 0, .04); }
+      H.snd.tap(); return true; }
+    if (type === "cancel") { m.tap = null; return true; }
+    return type === "move";
+  }
+  SIMS.h_hosting = {
+    name: "Zverejni web", ic: "🌍",
+    intro: "Misa má hotovú stránku s receptami. Pomôž jej dostať ju na internet: vyber <b>doménu</b> (adresu), <b>hosting</b> (miesto na serveri), cez <b>FTP</b> nahraj správne súbory a zapni <b>HTTPS</b>. Potom web otvor v prehliadači.",
+    init, act,
+    view(st, tid) { N(st); return H.view(tid, 800, 640, "👆 Postupuj krokmi 1 – 3 vľavo, potom ▶ Otvoriť v prehliadači vpravo."); },
+    snap(st) { N(st); return { ok: st.okOpen, bad: st.badSeen, opened: st.opened }; },
+    desc: s => `web online ${s.ok ? "áno" : "nie"}, otvorené ${s.opened}×`,
+    goals: { a: [
+      G("Zverejni web tak, aby sa otvoril <b>s dizajnom, obrázkami a HTTPS</b> – a bez súkromných súborov.", s => s.ok, "index.html, style.css, fotky/ – heslo.txt ani koncept nie"),
+      G("Skús zaregistrovať <b>obsadenú doménu</b>.", s => s.bad, "napr. google.sk"),
+      Q("Na čo slúži <b>hosting</b>?", ["je to miesto na serveri, kde sú uložené súbory webu", "je to adresa webu, napr. mojweb.sk", "je to program na písanie HTML", "je to certifikát pre HTTPS"], "doména = adresa, hosting = …")] },
+    memo: ["<b>Doména</b> = adresa webu (musí byť voľná, platí sa ročne); <b>hosting</b> = miesto na serveri.", "Súbory nahráš cez <b>FTP</b>; hlavná stránka sa musí volať <b>index.html</b>.", "<b>SSL certifikát</b> zapne HTTPS 🔒. Nenahrávaj na server súkromné súbory."],
+    vedel: "Slovenské domény .sk spravuje firma SK-NIC – zaregistrovaných je ich vyše 450 000.",
+    an: { w: 800, h: 640, pw: 380, ph: 1114, frame, ptr }
+  };
+})();
+/* ===== SUPER SIMULÁTOR: Funkcie v Exceli (1. ročník 7.3 – PRIEMER, MAX, MIN, IF, graf) ===== */
+(function () {
+  "use strict";
+  const { SIMS } = window.SIMDU, D = window.SIMDU.D, G = window.SIMDU.G, Q = window.SIMDU.Q, H = window.SIMDU.HQ, T = H.T;
+  const ST = [["Adam", 42], ["Bea", 27], ["Cyril", 35], ["Dana", 18], ["Ema", 49], ["Filip", 30], ["Gréta", 38]];
+  const FN = [["PRIEMER", "AVERAGE"], ["MAX", "MAX"], ["MIN", "MIN"], ["SUM", "SUM"], ["COUNT", "COUNT"]];
+  const RNG = [["B2:B8", 0, 7], ["B2:B5", 0, 4], ["A2:A8", -1, 7]];
+  const init = () => ({ fn: 0, rng: 0, cell: "B10", res: {}, ifOp: ">=", ifN: 30, ifYes: 0, ifDone: 0, chart: "bar", runs: 0 });
+  const N = st => H.norm(st, "res", init);
+  const val = st => { const [, c, n] = RNG[st.rng]; if (c < 0) return null; return ST.slice(0, n).map(q => q[1]); };
+  function calc(fnI, v) { if (!v) return "#HODNOTA!"; const f = FN[fnI][0]; if (f === "PRIEMER") return +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2); if (f === "MAX") return Math.max(...v); if (f === "MIN") return Math.min(...v); if (f === "SUM") return v.reduce((a, b) => a + b, 0); return v.length; }
+  const TARGET = { B10: "PRIEMER", B11: "MAX", B12: "MIN" };
+  const ifRes = (st, b) => { const ok = st.ifOp === ">=" ? b >= st.ifN : st.ifOp === ">" ? b > st.ifN : b < st.ifN; return ok ? (st.ifYes ? "neprospel" : "prospel") : (st.ifYes ? "prospel" : "neprospel"); };
+  const ifCorrect = st => ST.every(([, b]) => ifRes(st, b) === (b >= 30 ? "prospel" : "neprospel"));
+  function act(st, a, v) {
+    N(st);
+    if (a === "fn") { const i = +v; if (!(i >= 0 && i < FN.length)) return false; st.fn = i; return "save"; }
+    if (a === "rng") { const i = +v; if (!(i >= 0 && i < RNG.length)) return false; st.rng = i; return "save"; }
+    if (a === "cell") { if (!["B10", "B11", "B12"].includes(v)) return false; st.cell = v; return "save"; }
+    if (a === "enter") { const r = calc(st.fn, val(st)); st.res[st.cell] = { f: FN[st.fn][0], rng: RNG[st.rng][0], r, ok: FN[st.fn][0] === TARGET[st.cell] && st.rng === 0 }; return "save"; }
+    if (a === "ifop") { if (![">=", ">", "<"].includes(v)) return false; st.ifOp = v; return "save"; }
+    if (a === "ifn") { const n = +v; if (![25, 30, 35].includes(n)) return false; st.ifN = n; return "save"; }
+    if (a === "ifyes") { st.ifYes = st.ifYes ? 0 : 1; return "save"; }
+    if (a === "ifgo") { if (ifCorrect(st)) st.ifDone = 1; st.ifShown = 1; return "save"; }
+    if (a === "chart") { if (!["bar", "line", "pie"].includes(v)) return false; st.chart = v; return "save"; }
+    if (a === "reset") { H.reset(st, init); return true; }
+    return false;
+  }
+  const statsOk = st => ["B10", "B11", "B12"].every(k => st.res[k] && st.res[k].ok);
+  const LAY = { l: { W: 800, H: 640, xl: [12, 12, 420, 400], fx: [444, 12, 344, 400], ch: [12, 424, 776, 176] }, p: { W: 380, H: 1026, xl: [12, 12, 356, 380], fx: [12, 404, 356, 330], ch: [12, 746, 356, 230] } };
+  function frame(c, W, Hh, t, dt, st, m, port) {
+    N(st); const L = LAY[port ? "p" : "l"]; m.ui = [];
+    D.bg(c, W, Hh, "#F0FDF4", "#DCFCE7");
+    const [x, y, w, h] = L.xl; D.box(c, x, y, w, h, 8, "#fff", "#94A3B8", 1.2); D.box(c, x, y, w, 26, 8, "#217346"); c.fillStyle = "#217346"; c.fillRect(x, y + 14, w, 12); T(c, "📗 test_body.xlsx", x + 10, y + 13, { s: 11, b: 1, a: "left", c: "#fff" });
+    // riadok vzorca
+    const fstr = m.fbar || `=${FN[st.fn][0]}(${RNG[st.rng][0]})`; D.box(c, x + 6, y + 30, w - 12, 22, 3, "#fff", "#CBD5E1", 1); T(c, "fx  " + fstr, x + 14, y + 41, { s: 11, a: "left", c: "#0F172A" });
+    const gx = x + 8, gy = y + 58, rn = 24, cw = [port ? 92 : 110, port ? 70 : 84, port ? 150 : 180], rh = 22;
+    ["", "A", "B", "C"].forEach((l, i) => { const cx = i ? gx + rn + cw.slice(0, i - 1).reduce((a, b) => a + b, 0) : gx, ww = i ? cw[i - 1] : rn; D.box(c, cx, gy, ww, 16, 0, "#F1F5F9", "#E2E8F0", 1); T(c, l, cx + ww / 2, gy + 8, { s: 9.5, c: "#64748B" }); });
+    const rows = [["Meno", "Body", "Výsledok (IF)"]].concat(ST.map(([n, b]) => [n, b, st.ifShown ? ifRes(st, b) : ""])).concat([["", "", ""], ["Priemer", "", ""], ["Maximum", "", ""], ["Minimum", "", ""]]);
+    rows.forEach((r, j) => { const ry = gy + 16 + j * rh; D.box(c, gx, ry, rn, rh, 0, "#F1F5F9", "#E2E8F0", 1); T(c, String(j + 1), gx + rn / 2, ry + rh / 2, { s: 9, c: "#64748B" }); let cx = gx + rn;
+      r.forEach((v, i) => { const addr = "ABC"[i] + (j + 1); let txt = String(v), bg = j === 0 ? "#E7F5EC" : "#fff", col = "#0F172A", bold = j === 0;
+        if (i === 1 && j >= 9 && j <= 11) { const R = st.res[addr]; txt = R ? String(R.r).replace(".", ",") : ""; if (st.cell === addr) bg = "#DBEAFE"; if (R) col = R.ok ? "#15803D" : "#B91C1C"; m.ui.push(["cell:" + addr, cx, ry, cw[i], rh]); }
+        if (i === 2 && j >= 1 && j <= 7 && v) { col = v === "prospel" ? "#15803D" : "#B91C1C"; bg = v === "prospel" ? "#F0FDF4" : "#FEF2F2"; }
+        D.box(c, cx, ry, cw[i], rh, 0, bg, st.cell === addr ? "#2563EB" : "#E2E8F0", st.cell === addr ? 2 : 1); T(c, txt, i === 1 && typeof v !== "string" || (i === 1 && j >= 9) ? cx + cw[i] - 6 : cx + 6, ry + rh / 2, { s: 10.5, b: bold, a: i === 1 && j > 0 ? "right" : "left", c: col }); cx += cw[i]; }); });
+    /* --- funkcie --- */
+    const [fx, fy, fw, fh] = L.fx; D.box(c, fx, fy, fw, fh, 12, "#fff", "#CBD5E1", 1); let yy = fy + 18; T(c, `🧮 Vzorec do bunky ${st.cell}`, fx + 12, yy, { s: 12, b: 1, a: "left" }); yy += 10;
+    const bw = (fw - 24) / 5; FN.forEach(([f], i) => H.btn(c, m, "fn:" + i, [fx + 12 + i * bw, yy, bw - 4, 26], f, { on: st.fn === i, col: "#217346", s: 9.5 })); yy += 32;
+    const rb = (fw - 24) / 3; RNG.forEach(([r], i) => H.btn(c, m, "rng:" + i, [fx + 12 + i * rb, yy, rb - 4, 26], r, { on: st.rng === i, col: "#0891B2", s: 10 })); yy += 32;
+    H.btn(c, m, "enter", [fx + 12, yy, fw - 24, 30], `↵ Vložiť =${FN[st.fn][0]}(${RNG[st.rng][0]}) do ${st.cell}`, { on: true, col: "#16A34A", s: 10.5 }); yy += 40;
+    T(c, "🔀 =IF(B2 ? N; \"…\"; \"…\")", fx + 12, yy, { s: 12, b: 1, a: "left" }); yy += 10; const ob = (fw - 24) / 6;
+    [">=", ">", "<"].forEach((o, i) => H.btn(c, m, "ifop:" + o, [fx + 12 + i * ob, yy, ob - 4, 26], o, { on: st.ifOp === o, col: "#7C3AED", s: 11 })); [25, 30, 35].forEach((n, i) => H.btn(c, m, "ifn:" + n, [fx + 12 + (i + 3) * ob, yy, ob - 4, 26], String(n), { on: st.ifN === n, col: "#7C3AED", s: 11 })); yy += 32;
+    H.btn(c, m, "ifyes", [fx + 12, yy, fw - 24, 26], st.ifYes ? "ak áno → \"neprospel\", ak nie → \"prospel\"" : "ak áno → \"prospel\", ak nie → \"neprospel\"", { s: 10, col: "#7C3AED", on: false }); yy += 30;
+    H.btn(c, m, "ifgo", [fx + 12, yy, fw - 24, 28], `↵ =IF(B2${st.ifOp}${st.ifN};"${st.ifYes ? "neprospel" : "prospel"}";"${st.ifYes ? "prospel" : "neprospel"}") → C2:C8`, { on: true, col: "#16A34A", s: 9.5 }); yy += 36;
+    T(c, "Na úspech treba aspoň 30 bodov z 50.", fx + 12, yy, { s: 10, a: "left", c: "#64748B" }); yy += 20;
+    [["Priemer, max a min v B10:B12", statsOk(st)], ["IF správne pre všetkých žiakov", st.ifDone]].forEach(([lb, ok]) => { T(c, (ok ? "✅ " : "⬜ ") + lb, fx + 12, yy, { s: 10.5, b: !!ok, a: "left", c: ok ? "#15803D" : "#475569" }); yy += 17; });
+    H.btn(c, m, "reset", [fx + fw - 110, fy + fh - 30, 98, 22], "🔁 Odznova", { s: 9.5 });
+    /* --- graf --- */
+    const [cx2, cy2, cw2, ch2] = L.ch; D.box(c, cx2, cy2, cw2, ch2, 12, "#fff", "#CBD5E1", 1); T(c, "📊 Graf bodov", cx2 + 12, cy2 + 16, { s: 11.5, b: 1, a: "left" });
+    [["bar", "stĺpcový"], ["line", "čiarový"], ["pie", "koláčový"]].forEach(([k, lb], i) => H.btn(c, m, "chart:" + k, [cx2 + cw2 - 12 - (3 - i) * 74, cy2 + 4, 70, 22], lb, { on: st.chart === k, col: "#217346", s: 9.5 }));
+    const px0 = cx2 + 30, py0 = cy2 + ch2 - 22, pw0 = cw2 - 50, ph0 = ch2 - 52, n = ST.length, avgv = ST.reduce((a, b) => a + b[1], 0) / n;
+    if (st.chart === "pie") { const tot = ST.reduce((a, b) => a + b[1], 0); let a0 = -Math.PI / 2; const R = ph0 / 2, pcx = cx2 + cw2 / 2, pcy = py0 - ph0 / 2; ST.forEach(([nm, b], i) => { const a1 = a0 + b / tot * Math.PI * 2; c.fillStyle = `hsl(${i * 50},65%,55%)`; c.beginPath(); c.moveTo(pcx, pcy); c.arc(pcx, pcy, R, a0, a1); c.fill(); a0 = a1; }); T(c, "⚠️ Koláč sa hodí na časti celku, nie na body žiakov", pcx, cy2 + ch2 - 8, { s: 9.5, b: 1, c: "#B45309" }); }
+    else { c.strokeStyle = "#CBD5E1"; c.lineWidth = 1; c.beginPath(); c.moveTo(px0, py0); c.lineTo(px0 + pw0, py0); c.moveTo(px0, py0); c.lineTo(px0, py0 - ph0); c.stroke(); const sx = pw0 / n;
+      ST.forEach(([nm, b], i) => { const bh = b / 50 * ph0, xx = px0 + i * sx; if (st.chart === "bar") D.box(c, xx + sx * .2, py0 - bh, sx * .6, bh, 3, b >= 30 ? "#22C55E" : "#F87171"); T(c, nm, xx + sx / 2, py0 + 10, { s: 9, c: "#475569" }); });
+      if (st.chart === "line") { c.strokeStyle = "#2563EB"; c.lineWidth = 2.5; c.beginPath(); ST.forEach(([, b], i) => { const xx = px0 + i * sx + sx / 2, yy2 = py0 - b / 50 * ph0; i ? c.lineTo(xx, yy2) : c.moveTo(xx, yy2); }); c.stroke(); }
+      const ay = py0 - avgv / 50 * ph0; c.setLineDash([5, 4]); c.strokeStyle = "#7C3AED"; c.beginPath(); c.moveTo(px0, ay); c.lineTo(px0 + pw0, ay); c.stroke(); c.setLineDash([]); T(c, "priemer", px0 + pw0 - 4, ay - 7, { s: 9, a: "right", c: "#7C3AED" }); }
+    H.toast(c, W, m, t);
+    D.status(c, W, Hh, "📗 Doplň do tabuľky priemer, maximum a minimum a funkciou IF vyhodnoť, kto prospel.", statsOk(st) && st.ifDone ? "ok" : "");
+  }
+  function ptr(type, x, y, m, st, tid, port, t) {
+    N(st); const u = H.hit(m, x, y);
+    if (type === "hover" || type === "hit") return !!u;
+    if (type === "down") { H.ac(); m.tap = u ? u[0] : null; return !!u; }
+    if (type === "up") { const tp = m.tap; m.tap = null; if (!u || u[0] !== tp) return true; const i = tp.indexOf(":"), k = i < 0 ? tp : tp.slice(0, i), v = i < 0 ? "1" : tp.slice(i + 1);
+      if (k === "enter") { const was = statsOk(st); window.SIMDU.fire(tid, "enter", "1"); const R = st.res[st.cell]; if (R.r === "#HODNOTA!") { H.snd.bad(); H.say(m, "❌ #HODNOTA! – v stĺpci A sú mená, nie čísla.", "bad", t); } else if (!R.ok) { H.snd.bad(); H.say(m, st.rng === 1 ? "⚠️ Rozsah B2:B5 nezahŕňa všetkých žiakov." : `⚠️ Do ${st.cell} patrí ${TARGET[st.cell]}.`, "bad", t); } else H.snd.ok(); if (!was && statsOk(st)) H.snd.win(); const nx = { B10: "B11", B11: "B12" }[st.cell]; if (R.ok && nx && !st.res[nx]) window.SIMDU.fire(tid, "cell", nx); }
+      else if (k === "ifgo") { window.SIMDU.fire(tid, "ifgo", "1"); (st.ifDone && ifCorrect(st) ? H.snd.win : H.snd.bad)(); if (!ifCorrect(st)) H.say(m, "⚠️ Niekto je vyhodnotený zle – skontroluj podmienku.", "bad", t); }
+      else if (k === "reset") window.SIMDU.fire(tid, "reset", "1");
+      else window.SIMDU.fire(tid, k, v);
+      H.snd.tap(); return true; }
+    if (type === "cancel") { m.tap = null; return true; }
+    return type === "move";
+  }
+  SIMS.h_funkcie = {
+    name: "Funkcie v Exceli", ic: "📗",
+    intro: "Výsledky testu sú v tabuľke. Doplň do buniek B10 – B12 <b>priemer</b>, <b>maximum</b> a <b>minimum</b> – vyber funkciu aj správny <b>rozsah</b>. Potom funkciou <b>IF</b> vyhodnoť, kto prospel (aspoň 30 bodov), a vyber vhodný <b>graf</b>.",
+    init, act,
+    view(st, tid) { N(st); return H.view(tid, 800, 640, "👆 Ťukni na bunku B10/B11/B12, vyber funkciu a rozsah a stlač ↵ Vložiť."); },
+    snap(st) { N(st); return { stats: statsOk(st), ifDone: st.ifDone, chart: st.chart }; },
+    desc: s => `štatistiky ${s.stats ? "hotové" : "nie"}, IF ${s.ifDone ? "správne" : "nie"}, graf ${s.chart}`,
+    goals: { a: [
+      G("Vlož do B10, B11, B12 vzorce <b>PRIEMER</b>, <b>MAX</b> a <b>MIN</b> so správnym rozsahom.", s => s.stats, "rozsah B2:B8 obsahuje body všetkých žiakov"),
+      G("Nastav funkciu <b>IF</b> tak, aby každý žiak mal správne „prospel/neprospel“.", s => s.ifDone, "aspoň 30 = väčší alebo rovný"),
+      Q("Čo vráti <b>=IF(B2>=30;\"prospel\";\"neprospel\")</b>, keď je v B2 číslo <b>30</b>?", ["prospel", "neprospel", "30", "#HODNOTA!"], ">= znamená väčší alebo rovný")] },
+    memo: ["<b>=PRIEMER(B2:B8)</b>, <b>=MAX(…)</b>, <b>=MIN(…)</b> počítajú z rozsahu buniek; rozsah musí obsahovať všetky čísla.", "<b>=IF(podmienka; ak áno; ak nie)</b> – podmienka s >, <, >=, <=, =.", "Stĺpcový graf porovnáva hodnoty, koláčový ukazuje časti celku."],
+    vedel: "V slovenskom Exceli sa argumenty oddeľujú bodkočiarkou, v anglickom čiarkou – =IF(A1>5;\"áno\";\"nie\").",
+    an: { w: 800, h: 640, pw: 380, ph: 1026, frame, ptr }
+  };
+})();
+/* ===== SUPER SIMULÁTOR: Flipbook – princíp animácie (1. ročník 3.3) ===== */
+(function () {
+  "use strict";
+  const { SIMS } = window.SIMDU, D = window.SIMDU.D, G = window.SIMDU.G, Q = window.SIMDU.Q, H = window.SIMDU.HQ, T = H.T;
+  const FPS = [2, 6, 12, 24];
+  const EASE = [["lin", "lineárne"], ["inout", "spomaliť na koncoch"], ["bounce", "odraz"]];
+  const init = () => ({ fps: 1, n: 12, k0: [.12, .75], k1: [.85, .75], ease: "lin", onion: 1, playing: 0, seenFps: {}, keyMoved: 0, easeTried: {}, drawn: {}, runs: 0 });
+  const N = st => H.norm(st, "k0", init);
+  const ez = (k, p) => k === "inout" ? (p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2) : k === "bounce" ? (p < .7 ? Math.pow(p / .7, 2) : 1 - Math.abs(Math.sin((p - .7) / .3 * Math.PI * 2)) * (1 - (p - .7) / .3) * .25) : p;
+  const pos = (st, i) => { const p = st.n > 1 ? ez(st.ease, i / (st.n - 1)) : 0; return [st.k0[0] + (st.k1[0] - st.k0[0]) * p, st.k0[1] + (st.k1[1] - st.k0[1]) * p - (st.ease === "bounce" ? 0 : Math.sin(Math.PI * (i / (st.n - 1))) * .35)]; };
+  function act(st, a, v) {
+    N(st);
+    if (a === "fps") { const i = +v; if (!(i >= 0 && i < FPS.length)) return false; st.fps = i; return "save"; }
+    if (a === "n") { const n = +v; if (![4, 8, 12, 24].includes(n)) return false; st.n = n; return "save"; }
+    if (a === "ease") { if (!EASE.some(e => e[0] === v)) return false; st.ease = v; st.easeTried[v] = 1; return "save"; }
+    if (a === "onion") { st.onion = st.onion ? 0 : 1; return "save"; }
+    if (a === "key") { const [k, xs, ys] = String(v).split(":"); const xx = Math.max(.05, Math.min(.95, +xs)), yy = Math.max(.1, Math.min(.9, +ys)); if (k === "0") st.k0 = [xx, yy]; else if (k === "1") st.k1 = [xx, yy]; else return false; st.keyMoved = 1; return "save"; }
+    if (a === "play") { st.playing = st.playing ? 0 : 1; if (st.playing) st.seenFps[FPS[st.fps]] = 1; return "save"; }
+    if (a === "reset") { H.reset(st, init); return true; }
+    return false;
+  }
+  const LAY = { l: { W: 800, H: 640, stage: [12, 12, 520, 400], side: [544, 12, 244, 588], tl: [12, 424, 520, 176] }, p: { W: 380, H: 922, stage: [12, 12, 356, 300], side: [12, 512, 356, 360], tl: [12, 324, 356, 176] } };
+  function frame(c, W, Hh, t, dt, st, m, port) {
+    N(st); const L = LAY[port ? "p" : "l"]; m.ui = [];
+    D.bg(c, W, Hh, "#FFFBEB", "#FEF3C7");
+    const [x, y, w, h] = L.stage; D.box(c, x, y, w, h, 12, "#FFFDF7", "#D97706", 1.5); m.stage = [x, y, w, h];
+    for (let i = 0; i < 18; i++) { c.strokeStyle = "rgba(217,119,6,.08)"; c.beginPath(); c.moveTo(x, y + 20 + i * 22); c.lineTo(x + w, y + 20 + i * 22); c.stroke(); }
+    c.fillStyle = "#A3E635"; c.fillRect(x + 1, y + h * .82, w - 2, h * .18 - 1);
+    const fps = FPS[st.fps]; if (st.playing) { m.acc = (m.acc || 0) + dt; if (m.acc >= 1 / fps) { m.acc = 0; m.cur = ((m.cur || 0) + 1) % st.n; } } const cur = st.playing ? (m.cur || 0) % st.n : (m.sel != null ? m.sel : -1);
+    const P = i => { const p = pos(st, i); return [x + p[0] * w, y + p[1] * h]; };
+    if (!st.playing) { // cesta + onion skin
+      c.strokeStyle = "rgba(124,58,237,.35)"; c.setLineDash([4, 5]); c.lineWidth = 1.5; c.beginPath(); for (let i = 0; i < st.n; i++) { const [px, py] = P(i); i ? c.lineTo(px, py) : c.moveTo(px, py); } c.stroke(); c.setLineDash([]);
+      for (let i = 0; i < st.n; i++) { const [px, py] = P(i); c.globalAlpha = st.onion ? .25 : 0; if (st.onion) D.e(c, "⚽", px, py, 26); c.globalAlpha = 1; c.fillStyle = "#7C3AED"; c.beginPath(); c.arc(px, py, 3, 0, 6.29); c.fill(); }
+      [0, 1].forEach(k => { const kk = k ? st.k1 : st.k0, px = x + kk[0] * w, py = y + kk[1] * h; D.box(c, px - 20, py - 20, 40, 40, 8, "rgba(249,115,22,.15)", "#F97316", 2); D.e(c, "⚽", px, py, 30); T(c, k ? "kľúč 2" : "kľúč 1", px, py + 30, { s: 9.5, b: 1, c: "#C2410C" }); m.ui.push(["key:" + k, px - 22, py - 22, 44, 44]); });
+      if (cur >= 0) { const [px, py] = P(cur); D.e(c, "⚽", px, py, 30); } }
+    else { const [px, py] = P(cur); D.e(c, "⚽", px, py, 34); c.fillStyle = "rgba(0,0,0,.12)"; c.beginPath(); c.ellipse(px, y + h * .83, 18 * (1 - (y + h * .83 - py) / h), 4, 0, 0, 6.29); c.fill(); }
+    D.box(c, x + w - 120, y + 8, 110, 24, 6, "rgba(0,0,0,.55)"); T(c, `snímka ${Math.max(0, cur) + 1}/${st.n} · ${fps} fps`, x + w - 65, y + 20, { s: 10, b: 1, c: "#fff" });
+    const dur = (st.n / fps).toFixed(1).replace(".", ","); T(c, `⏱ dĺžka animácie: ${dur} s`, x + 12, y + 20, { s: 11, b: 1, a: "left", c: "#92400E" });
+    const smooth = fps >= 12 ? (fps >= 24 ? "plynulé ako film" : "plynulé") : fps >= 6 ? "trhané" : "ako prezentácia obrázkov";
+    T(c, `${fps >= 12 ? "😊" : "😬"} ${smooth}`, x + 12, y + 38, { s: 10.5, a: "left", c: fps >= 12 ? "#15803D" : "#B45309" });
+    /* --- časová os --- */
+    const [tx, ty, tw, th] = L.tl; D.box(c, tx, ty, tw, th, 12, "#fff", "#CBD5E1", 1); T(c, "🎞️ Časová os – snímky", tx + 12, ty + 16, { s: 11.5, b: 1, a: "left" });
+    const fw = Math.min(48, (tw - 24) / st.n); for (let i = 0; i < st.n; i++) { const fx = tx + 12 + i * fw, on = i === cur, key = i === 0 || i === st.n - 1; D.box(c, fx + 1, ty + 30, fw - 2, 52, 4, on ? "#FEF3C7" : "#F8FAFC", on ? "#F59E0B" : key ? "#F97316" : "#E2E8F0", on || key ? 2 : 1); const [px, py] = pos(st, i); c.fillStyle = "#7C3AED"; c.beginPath(); c.arc(fx + 1 + px * (fw - 2), ty + 30 + py * 52, Math.max(1.5, fw * .1), 0, 6.29); c.fill(); if (fw > 22) T(c, key ? "🔑" : String(i + 1), fx + fw / 2, ty + 92, { s: 9, c: "#64748B" }); m.ui.push(["sel:" + i, fx, ty + 30, fw, 52]); }
+    T(c, "🔑 = kľúčové snímky (ťaháš loptu), medzi nimi dopočíta počítač (tweening)", tx + 12, ty + 116, { s: 9.5, a: "left", c: "#64748B" });
+    H.btn(c, m, "play", [tx + 12, ty + th - 42, tw - 24, 34], st.playing ? "⏸ Zastaviť" : "▶ Prehrať animáciu", { on: true, col: st.playing ? "#DC2626" : "#16A34A", s: 12 });
+    /* --- nastavenia --- */
+    const [sx, sy, sw, sh] = L.side; D.box(c, sx, sy, sw, sh, 12, "#fff", "#CBD5E1", 1); let yy = sy + 18;
+    T(c, "⏩ Snímky za sekundu (fps)", sx + 12, yy, { s: 11.5, b: 1, a: "left" }); yy += 8; const bw = (sw - 24) / 4; FPS.forEach((f, i) => H.btn(c, m, "fps:" + i, [sx + 12 + i * bw, yy, bw - 4, 28], String(f), { on: st.fps === i, col: "#D97706", s: 11 })); yy += 38;
+    T(c, "🖼️ Počet snímok", sx + 12, yy, { s: 11.5, b: 1, a: "left" }); yy += 8; [4, 8, 12, 24].forEach((n, i) => H.btn(c, m, "n:" + n, [sx + 12 + i * bw, yy, bw - 4, 28], String(n), { on: st.n === n, col: "#D97706", s: 11 })); yy += 38;
+    T(c, "〰️ Priebeh pohybu (easing)", sx + 12, yy, { s: 11.5, b: 1, a: "left" }); yy += 8; EASE.forEach(([k, lb]) => { H.btn(c, m, "ease:" + k, [sx + 12, yy, sw - 24, 26], lb, { on: st.ease === k, col: "#7C3AED", s: 10.5 }); yy += 30; }); yy += 4;
+    H.btn(c, m, "onion", [sx + 12, yy, sw - 24, 26], (st.onion ? "✅ " : "⬜ ") + "Cibuľová šupka (onion skin)", { on: !!st.onion, col: "#0891B2", s: 10 }); yy += 36;
+    [["Prehraj pri 2 fps aj pri 24 fps", st.seenFps[2] && st.seenFps[24]], ["Potiahni kľúčovú snímku", st.keyMoved], ["Vyskúšaj iný priebeh pohybu", Object.keys(st.easeTried).some(k => k !== "lin")]].forEach(([lb, ok]) => H.wrap(c, (ok ? "✅ " : "⬜ ") + lb, sw - 24, 10.5, !!ok).forEach(q => { T(c, q, sx + 12, yy, { s: 10.5, b: !!ok, a: "left", c: ok ? "#15803D" : "#475569" }); yy += 15; }));
+    yy += 6; H.wrap(c, "💡 Oko vníma asi od 12 snímok za sekundu plynulý pohyb. Film má 24 fps.", sw - 24, 10).forEach(q => { T(c, q, sx + 12, yy, { s: 10, a: "left", c: "#64748B" }); yy += 13; });
+    H.btn(c, m, "reset", [sx + 12, sy + sh - 32, sw - 24, 24], "🔁 Odznova", { s: 10 });
+    H.toast(c, W, m, t);
+    D.status(c, W, Hh, "🎞️ Animácia je rýchly sled snímok. Potiahni kľúčové snímky, nastav fps a prehraj.", "");
+  }
+  function ptr(type, x, y, m, st, tid, port, t) {
+    N(st); const u = H.hit(m, x, y);
+    if (type === "hover" || type === "hit") return !!u;
+    if (type === "down") { H.ac(); if (u && u[0].startsWith("key:") && !st.playing) { m.drag = u[0].slice(4); return true; } m.tap = u ? u[0] : null; return !!u; }
+    if (type === "move") { if (m.drag != null) { const [sx, sy, sw, sh] = m.stage; window.SIMDU.fire(tid, "key", `${m.drag}:${((x - sx) / sw).toFixed(3)}:${((y - sy) / sh).toFixed(3)}`); return true; } return false; }
+    if (type === "up") { if (m.drag != null) { m.drag = null; H.snd.tap(); return true; } const tp = m.tap; m.tap = null; if (!u || u[0] !== tp) return true; const [k, v] = tp.split(":");
+      if (k === "sel") { m.sel = +v; if (st.playing) window.SIMDU.fire(tid, "play", "1"); }
+      else if (k === "play") { window.SIMDU.fire(tid, "play", "1"); m.cur = 0; m.acc = 0; }
+      else if (k === "reset") { window.SIMDU.fire(tid, "reset", "1"); m.sel = null; }
+      else window.SIMDU.fire(tid, k, v || "1");
+      H.snd.tap(); return true; }
+    if (type === "cancel") { m.tap = null; m.drag = null; return true; }
+    return false;
+  }
+  SIMS.h_flip = {
+    name: "Flipbook – princíp animácie", ic: "🎞️",
+    intro: "Animácia je rýchly sled <b>snímok</b> – ako keď listuješ zošitom s kresbami. Potiahni lopte <b>kľúčové snímky</b> (začiatok a koniec), medzisnímky dopočíta počítač. Meň <b>počet snímok</b>, <b>fps</b> a <b>priebeh pohybu</b> a sleduj plynulosť aj dĺžku.",
+    init, act,
+    view(st, tid) { N(st); return H.view(tid, 800, 640, "✋ Oranžové rámčeky s loptou môžeš ťahať. Dole časová os, vpravo nastavenia."); },
+    snap(st) { N(st); return { fps2: !!st.seenFps[2], fps24: !!st.seenFps[24], key: st.keyMoved, ease: Object.keys(st.easeTried).filter(k => k !== "lin").length }; },
+    desc: s => `prehrané 2 fps ${s.fps2 ? "áno" : "nie"}, 24 fps ${s.fps24 ? "áno" : "nie"}, kľúče ${s.key ? "posunuté" : "nie"}`,
+    goals: { a: [
+      G("Prehraj animáciu pri <b>2 fps</b> aj pri <b>24 fps</b> a porovnaj plynulosť.", s => s.fps2 && s.fps24, "vyber fps a stlač ▶ Prehrať"),
+      G("Potiahni <b>kľúčovú snímku</b> na iné miesto a vyskúšaj iný <b>priebeh pohybu</b>.", s => s.key && s.ease >= 1, "ťahaj oranžový rámček, potom vyber napr. „odraz“"),
+      Q("Animácia má <b>48 snímok</b> a prehráva sa pri <b>24 fps</b>. Ako dlho trvá?", ["2 sekundy", "24 sekúnd", "0,5 sekundy", "48 sekúnd"], "dĺžka = počet snímok ÷ fps")] },
+    memo: ["<b>Animácia</b> = rýchle striedanie snímok; <b>fps</b> = počet snímok za sekundu.", "<b>Dĺžka</b> = počet snímok ÷ fps; od ~12 fps vnímame pohyb ako plynulý, film má 24 fps.", "<b>Kľúčové snímky</b> nakreslí animátor, medzisnímky dopočíta počítač (tweening)."],
+    vedel: "Prvý celovečerný animovaný film Snehulienka (1937) mal vyše 250 000 ručne kreslených snímok.",
+    an: { w: 800, h: 640, pw: 380, ph: 922, frame, ptr }
+  };
+})();
+/* ===== SUPER SIMULÁTOR: Komprimácia dát (2. ročník 4.1 – RLE, slovníková, stratová) ===== */
+(function () {
+  "use strict";
+  const { SIMS } = window.SIMDU, D = window.SIMDU.D, G = window.SIMDU.G, Q = window.SIMDU.Q, H = window.SIMDU.HQ, T = H.T;
+  const TXT = [["pix", "🖼 Riadok pixelov", "BBBBBBBBWWWWWWWWWWWWBBBBRRRRRRRRRRRRRRRRWWWW"], ["song", "🎵 Refrén piesne", "la la la la ja ťa ľúbim la la la la ty ma ľúbiš la la la la"], ["rnd", "🎲 Náhodné heslo", "q7#Kp2!xZ9@mT4$wL1&vN8"]];
+  const METH = [["rle", "RLE (opakovanie)"], ["dict", "Slovník (ako ZIP)"], ["lossy", "Stratová (ako JPG/MP3)"]];
+  const init = () => ({ txt: 0, meth: "rle", step: 0, done: {}, decoded: 0, runs: 0 });
+  const N = st => H.norm(st, "done", init);
+  function rle(s) { const out = []; let i = 0; while (i < s.length) { let j = i; while (j < s.length && s[j] === s[i]) j++; out.push([j - i, s[i]]); i = j; } return out; }
+  function dict(s) { // nahradí najčastejšie opakované slová/dvojice tokenmi
+    const words = s.split(" "), cnt = {}; for (let n = 1; n <= 4; n++) for (let i = 0; i + n <= words.length; i++) { const p = words.slice(i, i + n).join(" "); cnt[p] = (cnt[p] || 0) + 1; }
+    const cand = Object.entries(cnt).filter(([k, n]) => n >= 2 && k.length >= 4).sort((a, b) => b[0].length - a[0].length || b[1] - a[1]); let enc = s; const tab = []; cand.forEach(([k]) => { if (tab.length >= 3 || enc.split(k).length - 1 < 2) return; const tok = "#" + (tab.length + 1); enc = enc.split(k).join(tok); tab.push([tok, k]); }); return { enc, tab }; }
+  function sizeOf(st) { const s = TXT[st.txt][2]; const orig = s.length; if (st.meth === "rle") { const r = rle(s); return { orig, comp: r.length * 2, r }; } if (st.meth === "dict") { const d = dict(s); return { orig, comp: d.enc.length + d.tab.reduce((a, q) => a + q[1].length + 2, 0), d }; } return { orig, comp: Math.ceil(orig * .35), lossy: 1 }; }
+  function act(st, a, v) {
+    N(st);
+    if (a === "txt") { const i = +v; if (!(i >= 0 && i < TXT.length)) return false; st.txt = i; st.step = 0; return "save"; }
+    if (a === "meth") { if (!METH.some(q => q[0] === v)) return false; st.meth = v; st.step = 0; return "save"; }
+    if (a === "run") { const S = sizeOf(st); st.done[TXT[st.txt][0] + "_" + st.meth] = +(S.comp / S.orig).toFixed(2); return "save"; }
+    if (a === "dec") { st.decoded = st.decoded || {}; st.decoded[st.meth] = 1; return "save"; }
+    if (a === "reset") { H.reset(st, init); return true; }
+    return false;
+  }
+  const LAY = { l: { W: 800, H: 640, io: [12, 12, 776, 360], ctl: [12, 384, 470, 216], tab: [494, 384, 294, 216] }, p: { W: 380, H: 1006, io: [12, 12, 356, 400], ctl: [12, 424, 356, 270], tab: [12, 706, 356, 250] } };
+  function chip(c, x, y, txt, col, s) { c.font = `700 ${s}px ui-monospace,Consolas,monospace`; const w = c.measureText(txt).width + 8; D.box(c, x, y, w, s + 8, 4, col); c.fillStyle = "#0F172A"; c.textAlign = "left"; c.textBaseline = "middle"; c.fillText(txt, x + 4, y + (s + 8) / 2); return w; }
+  function frame(c, W, Hh, t, dt, st, m, port) {
+    N(st); const L = LAY[port ? "p" : "l"]; m.ui = []; const S = sizeOf(st), s = TXT[st.txt][2];
+    D.bg(c, W, Hh, "#F0F9FF", "#E0F2FE");
+    const [x, y, w, h] = L.io; D.box(c, x, y, w, h, 14, "#0F172A"); T(c, `📥 Vstup (${S.orig} B)`, x + 14, y + 18, { s: 12, b: 1, a: "left", c: "#E2E8F0" });
+    const fs = port ? 10 : 12, maxW = w - 28; let cx = x + 14, cy = y + 34;
+    const COL = { B: "#1E293B", W: "#F8FAFC", R: "#EF4444" };
+    if (st.txt === 0) { const cw = Math.min(16, maxW / s.length); [...s].forEach((ch, i) => { D.box(c, x + 14 + i * cw, cy, cw - 1, 22, 2, COL[ch], "#475569", .5); }); cy += 34; }
+    else { H.wrap(c, s, maxW, fs).forEach((q, i) => { c.font = `${fs}px ui-monospace,Consolas,monospace`; c.fillStyle = "#CBD5E1"; c.textAlign = "left"; c.textBaseline = "middle"; c.fillText(q, x + 14, cy + 8 + i * 17); cy += 17; }); cy += 12; }
+    const ran = (TXT[st.txt][0] + "_" + st.meth) in st.done; const ar = ran ? Math.min(1, (t - (m.t0 || 0)) / 1.2) : 0;
+    T(c, "⬇ " + METH.find(q => q[0] === st.meth)[1], x + w / 2, cy + 6, { s: 11.5, b: 1, c: "#7DD3FC" }); cy += 24;
+    T(c, `📦 Výstup (${ran ? S.comp : "?"} B)`, x + 14, cy, { s: 12, b: 1, a: "left", c: "#E2E8F0" }); cy += 14;
+    if (ran) { cx = x + 14;
+      if (st.meth === "rle") { const n = Math.ceil(S.r.length * ar); S.r.slice(0, n).forEach(([k, ch]) => { const lbl = k + (ch === " " ? "␣" : ch); c.font = `700 ${fs}px ui-monospace`; const wd = c.measureText(lbl).width + 12; if (cx + wd > x + w - 14) { cx = x + 14; cy += fs + 14; } chip(c, cx, cy, lbl, k > 2 ? "#86EFAC" : "#FCA5A5", fs); cx += wd; }); cy += fs + 18; }
+      else if (st.meth === "dict") { const enc = S.d.enc; const n = Math.ceil(enc.length * ar); H.wrap(c, enc.slice(0, n), maxW, fs).forEach(q => { let xx = x + 14; q.split(/(#\d)/).forEach(part => { if (!part) return; if (/^#\d$/.test(part)) { xx += chip(c, xx, cy, part, "#FDE68A", fs) + 2; } else { c.font = `${fs}px ui-monospace,Consolas,monospace`; c.fillStyle = "#CBD5E1"; c.textAlign = "left"; c.textBaseline = "top"; c.fillText(part, xx, cy + 4); xx += c.measureText(part).width; } }); cy += fs + 12; }); cy += 4; }
+      else { if (st.txt === 0) { const cw = Math.min(16, maxW / s.length); [...s].forEach((ch, i) => { const blk = Math.floor(i / 4) * 4; const v = s[blk]; D.box(c, x + 14 + i * cw, cy, cw - 1, 22, 2, COL[v], "#475569", .5); }); cy += 30; } else { const lossy = [...s].map((ch, i) => i % 3 === 2 ? "▒" : ch).join(""); H.wrap(c, lossy, maxW, fs).forEach(q => { c.font = `${fs}px ui-monospace,Consolas,monospace`; c.fillStyle = "#FCA5A5"; c.textAlign = "left"; c.textBaseline = "middle"; c.fillText(q, x + 14, cy + 8); cy += 17; }); cy += 4; } }
+      const ratio = S.comp / S.orig, bw = maxW; D.box(c, x + 14, cy + 4, bw, 14, 7, "#334155"); D.box(c, x + 14, cy + 4, bw * Math.min(1.5, ratio) / 1.5, 14, 7, ratio < .8 ? "#22C55E" : ratio <= 1 ? "#F59E0B" : "#EF4444"); T(c, `${Math.round(ratio * 100)} % pôvodnej veľkosti` + (ratio > 1 ? " – súbor sa ZVÄČŠIL!" : ""), x + 14, cy + 32, { s: 11, b: 1, a: "left", c: ratio > 1 ? "#FCA5A5" : "#E2E8F0" });
+      if (st.meth === "lossy") T(c, "⚠️ Časť údajov sa nenávratne stratila – na text a programy nepoužiteľné!", x + 14, cy + 50, { s: 10.5, b: 1, a: "left", c: "#FDBA74" }); }
+    else T(c, "Stlač ▶ Komprimovať", x + w / 2, cy + 30, { s: 11, c: "#64748B" });
+    /* --- ovládanie --- */
+    const [kx, ky, kw, kh] = L.ctl; D.box(c, kx, ky, kw, kh, 12, "#fff", "#CBD5E1", 1); let yy = ky + 18;
+    T(c, "📄 Čo komprimuješ?", kx + 12, yy, { s: 11.5, b: 1, a: "left" }); yy += 8; const per = port ? 1 : 3, bw = (kw - 24) / per; TXT.forEach(([k, lb], i) => H.btn(c, m, "txt:" + i, [kx + 12 + (i % per) * bw, yy + Math.floor(i / per) * 30, bw - 4, 26], lb, { on: st.txt === i, col: "#0284C7", s: 10 })); yy += Math.ceil(3 / per) * 30 + 6;
+    T(c, "⚙️ Metóda", kx + 12, yy, { s: 11.5, b: 1, a: "left" }); yy += 8; METH.forEach(([k, lb], i) => H.btn(c, m, "meth:" + k, [kx + 12 + (i % per) * bw, yy + Math.floor(i / per) * 30, bw - 4, 26], lb, { on: st.meth === k, col: "#7C3AED", s: 10 })); yy += Math.ceil(3 / per) * 30 + 6;
+    H.btn(c, m, "run", [kx + 12, yy, kw - 24, 32], "▶ Komprimovať", { on: true, col: "#16A34A", s: 12 });
+    /* --- tabuľka výsledkov --- */
+    const [tx, ty, tw, th] = L.tab; D.box(c, tx, ty, tw, th, 12, "#fff", "#CBD5E1", 1); T(c, "📊 Pomer (výstup ÷ vstup)", tx + 12, ty + 18, { s: 11.5, b: 1, a: "left" });
+    const cw = (tw - 24) / 4; ["", "RLE", "Slovník", "Strat."].forEach((h2, i) => T(c, h2, tx + 12 + i * cw + cw / 2, ty + 40, { s: 10, b: 1, c: "#64748B" }));
+    TXT.forEach(([k, lb], j) => { T(c, lb.split(" ")[0], tx + 12 + cw / 2, ty + 64 + j * 28, { s: 14 }); METH.forEach(([mk], i) => { const v = st.done[k + "_" + mk]; T(c, v == null ? "–" : Math.round(v * 100) + " %", tx + 12 + (i + 1) * cw + cw / 2, ty + 64 + j * 28, { s: 11, b: 1, c: v == null ? "#CBD5E1" : v < .8 ? "#15803D" : v <= 1 ? "#B45309" : "#B91C1C" }); }); });
+    let ly = ty + 150; [["RLE skvelé na pixely", (st.done.pix_rle || 9) < .5], ["Slovník skvelý na pieseň", (st.done.song_dict || 9) < .8], ["RLE zväčšilo náhodné heslo", (st.done.rnd_rle || 0) > 1]].forEach(([lb, ok]) => { T(c, (ok ? "✅ " : "⬜ ") + lb, tx + 12, ly, { s: 10.5, b: !!ok, a: "left", c: ok ? "#15803D" : "#475569" }); ly += 17; });
+    H.btn(c, m, "reset", [tx + tw - 96, ty + 6, 84, 20], "🔁 Odznova", { s: 9 });
+    H.toast(c, W, m, t);
+    D.status(c, W, Hh, "🗜️ Vyskúšaj rôzne metódy na rôzne dáta. Ktorá kompresia sa hodí na čo?", "");
+  }
+  function ptr(type, x, y, m, st, tid, port, t) {
+    N(st); const u = H.hit(m, x, y);
+    if (type === "hover" || type === "hit") return !!u;
+    if (type === "down") { H.ac(); m.tap = u ? u[0] : null; return !!u; }
+    if (type === "up") { const tp = m.tap; m.tap = null; if (!u || u[0] !== tp) return true; const [k, v] = tp.split(":");
+      if (k === "run") { window.SIMDU.fire(tid, "run", "1"); m.t0 = t; const S = sizeOf(st); (S.comp < S.orig ? H.snd.ok : H.snd.bad)(); }
+      else if (k === "reset") window.SIMDU.fire(tid, "reset", "1");
+      else { window.SIMDU.fire(tid, k, v); m.t0 = t; }
+      H.snd.tap(); return true; }
+    if (type === "cancel") { m.tap = null; return true; }
+    return type === "move";
+  }
+  SIMS.h_zip = {
+    name: "Komprimácia dát", ic: "🗜️",
+    intro: "Komprimácia zmenší súbor tak, že zapíše opakujúce sa časti kratšie. <b>RLE</b> zapisuje počet opakovaní („8B“ namiesto BBBBBBBB), <b>slovníková</b> metóda (ZIP) nahrádza opakované slová značkami, <b>stratová</b> (JPG, MP3) časť údajov zahodí. Vyskúšaj každú metódu na rôzne dáta.",
+    init, act,
+    view(st, tid) { N(st); return H.view(tid, 800, 640, "👆 Vyber dáta a metódu a stlač ▶ Komprimovať. Výsledky sa zapisujú do tabuľky."); },
+    snap(st) { N(st); return { n: Object.keys(st.done).length, pix: st.done.pix_rle, song: st.done.song_dict, rnd: st.done.rnd_rle, lossy: Object.keys(st.done).some(k => k.endsWith("lossy")) }; },
+    desc: s => `vyskúšaných kombinácií ${s.n}/9`,
+    goals: { a: [
+      G("Nájdi, čo sa hodí: <b>RLE na pixely</b> (pod 50 %) a <b>slovník na pieseň</b> (pod 80 %).", s => s.pix != null && s.pix < .5 && s.song != null && s.song < .8, "pixely + RLE, refrén + Slovník"),
+      G("Ukáž, že RLE môže súbor <b>zväčšiť</b>, a vyskúšaj aj <b>stratovú</b> kompresiu.", s => s.rnd != null && s.rnd > 1 && s.lossy, "náhodné heslo + RLE; potom ľubovoľné dáta + Stratová"),
+      Q("Prečo sa <b>dokument alebo program</b> nikdy nekomprimuje stratovo?", ["po rozbalení by chýbali údaje a súbor by bol pokazený", "stratová kompresia je pomalá", "stratová kompresia funguje len na text", "súbor by sa zväčšil"], "pozri, čo stratová kompresia urobila s textom")] },
+    memo: ["<b>Bezstratová</b> kompresia (RLE, ZIP) – po rozbalení presne pôvodné dáta; vhodná na text, programy, PNG.", "<b>Stratová</b> (JPG, MP3, MP4) – zahodí detaily, ktoré nevnímame; menší súbor, ale dáta sa nevrátia.", "<b>Kompresný pomer</b> = komprimovaná ÷ pôvodná veľkosť; náhodné dáta sa skomprimovať nedajú."],
+    vedel: "Súbory .docx, .xlsx aj .pptx sú v skutočnosti ZIP archívy – premenuj ich na .zip a môžeš sa pozrieť dovnútra.",
+    an: { w: 800, h: 640, pw: 380, ph: 1006, frame, ptr }
+  };
+})();
+/* ===== SUPER SIMULÁTOR: CSS naživo (2. ročník 8.1 – HTML, CSS, statická a dynamická stránka) ===== */
+(function () {
+  "use strict";
+  const { SIMS } = window.SIMDU, D = window.SIMDU.D, G = window.SIMDU.G, Q = window.SIMDU.Q, H = window.SIMDU.HQ, T = H.T;
+  const PROPS = [
+    ["bg", "body { background", [["white", "#FFFFFF"], ["#1e293b", "#1E293B"], ["#fef3c7", "#FEF3C7"], ["#0ea5e9", "#0EA5E9"]]],
+    ["col", "h1 { color", [["black", "#000000"], ["#dc2626", "#DC2626"], ["#1e293b", "#1E293B"], ["#fef3c7", "#FEF3C7"]]],
+    ["size", "h1 { font-size", [["16px", 16], ["24px", 24], ["32px", 32], ["48px", 48]]],
+    ["align", "h1 { text-align", [["left", "left"], ["center", "center"], ["right", "right"]]],
+    ["font", "body { font-family", [["serif", "Georgia,serif"], ["sans-serif", "system-ui,sans-serif"], ["monospace", "ui-monospace,monospace"]]],
+    ["round", ".karta { border-radius", [["0", 0], ["8px", 8], ["20px", 20]]]
+  ];
+  const init = () => ({ v: { bg: 0, col: 0, size: 0, align: 0, font: 0, round: 0 }, dyn: 0, reloads: 0, changed: {}, runs: 0 });
+  const N = st => H.norm(st, "v", init);
+  // kontrast: rozdiel jasu
+  const lum = h => { const n = parseInt(h.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (r * 299 + g * 587 + b * 114) / 1000; };
+  const contrast = st => Math.abs(lum(PROPS[0][2][st.v.bg][1]) - lum(PROPS[1][2][st.v.col][1]));
+  const designOk = st => contrast(st) >= 120 && PROPS[2][2][st.v.size][1] >= 32 && st.v.align === 1 && st.v.round >= 1;
+  function act(st, a, v) {
+    N(st);
+    if (a === "p") { const [k, i] = String(v).split(":"); const P = PROPS.find(q => q[0] === k); if (!P || !(+i >= 0 && +i < P[2].length)) return false; st.v[k] = +i; st.changed[k] = 1; return "save"; }
+    if (a === "dyn") { st.dyn = st.dyn ? 0 : 1; return "save"; }
+    if (a === "reload") { st.reloads++; if (st.dyn) st.dynSeen = 1; else st.statSeen = 1; return "save"; }
+    if (a === "reset") { H.reset(st, init); return true; }
+    return false;
+  }
+  const LAY = { l: { W: 800, H: 640, code: [12, 12, 300, 588], br: [324, 12, 464, 364], ctl: [324, 388, 464, 212] }, p: { W: 380, H: 1214, code: [12, 724, 356, 440], br: [12, 12, 356, 340], ctl: [12, 364, 356, 348] } };
+  function frame(c, W, Hh, t, dt, st, m, port) {
+    N(st); const L = LAY[port ? "p" : "l"]; m.ui = []; const V = k => PROPS.find(q => q[0] === k)[2][st.v[k]];
+    D.bg(c, W, Hh, "#F8FAFC", "#E2E8F0");
+    /* --- kód --- */
+    const [x, y, w, h] = L.code; D.box(c, x, y, w, h, 12, "#0F172A"); T(c, "📝 style.css", x + 14, y + 18, { s: 11.5, b: 1, a: "left", c: "#94A3B8" });
+    let yy = y + 42; const line = (txt, col, hl) => { if (hl) { c.fillStyle = "rgba(250,204,21,.15)"; c.fillRect(x + 6, yy - 9, w - 12, 18); } c.font = `12px ui-monospace,Consolas,monospace`; c.fillStyle = col; c.textAlign = "left"; c.textBaseline = "middle"; c.fillText(txt, x + 14, yy); yy += 18; };
+    const hl = k => m.last === k && t - m.lt < 1.5;
+    line("body {", "#F472B6"); line(`  background: ${V("bg")[0]};`, "#E2E8F0", hl("bg")); line(`  font-family: ${V("font")[0]};`, "#E2E8F0", hl("font")); line("}", "#F472B6"); yy += 6;
+    line("h1 {", "#F472B6"); line(`  color: ${V("col")[0]};`, "#E2E8F0", hl("col")); line(`  font-size: ${V("size")[0]};`, "#E2E8F0", hl("size")); line(`  text-align: ${V("align")[0]};`, "#E2E8F0", hl("align")); line("}", "#F472B6"); yy += 6;
+    line(".karta {", "#F472B6"); line(`  border-radius: ${V("round")[0]};`, "#E2E8F0", hl("round")); line("  padding: 12px;", "#64748B"); line("}", "#F472B6"); yy += 12;
+    T(c, "📄 index.html", x + 14, yy, { s: 11.5, b: 1, a: "left", c: "#94A3B8" }); yy += 20;
+    ['<h1>Školský časopis</h1>', '<div class="karta">', '  Dnes je ' + (st.dyn ? '<?php echo date() ?>' : 'pondelok'), '</div>'].forEach(q => line(q, "#7DD3FC"));
+    if (st.dyn) { yy += 6; H.wrap(c, "PHP kód sa vykoná na serveri – prehliadač dostane už hotové HTML.", w - 28, 10).forEach(q => { T(c, q, x + 14, yy, { s: 10, a: "left", c: "#FDE68A" }); yy += 13; }); }
+    /* --- prehliadač --- */
+    const [bx, by, bw, bh] = L.br; D.box(c, bx, by, bw, bh, 12, "#fff", "#94A3B8", 1.2); D.box(c, bx, by, bw, 30, 12, "#E2E8F0"); c.fillStyle = "#E2E8F0"; c.fillRect(bx, by + 18, bw, 12); T(c, "🔒 casopis.gymrs.sk", bx + 14, by + 15, { s: 10.5, a: "left", c: "#475569" });
+    H.btn(c, m, "reload", [bx + bw - 96, by + 4, 86, 22], "⟳ Obnoviť", { s: 10 });
+    const vy = by + 30, vh = bh - 31; c.fillStyle = V("bg")[1]; c.fillRect(bx + 1, vy, bw - 2, vh);
+    const fs = Math.min(V("size")[1], port ? 36 : 48), al = V("align")[1], ff = V("font")[1]; c.font = `700 ${fs}px ${ff}`; c.fillStyle = V("col")[1]; c.textAlign = al; c.textBaseline = "middle"; const hx = al === "left" ? bx + 20 : al === "right" ? bx + bw - 20 : bx + bw / 2; c.fillText("Školský časopis", hx, vy + 20 + fs / 2 + 6);
+    const ky = vy + 40 + fs + 10, kr = V("round")[1]; const dark = lum(V("bg")[1]) < 100; D.box(c, bx + 20, ky, bw - 40, 90, kr, dark ? "#334155" : "#fff", dark ? "#475569" : "#CBD5E1", 1.5);
+    const days = ["pondelok", "utorok", "streda", "štvrtok", "piatok", "sobota", "nedeľa"], d = st.dyn ? days[(st.reloads) % 7] + ", " + String(8 + st.reloads % 10).padStart(2, "0") + ":" + String((st.reloads * 17) % 60).padStart(2, "0") : "pondelok";
+    c.font = `15px ${ff}`; c.fillStyle = dark ? "#F1F5F9" : "#1E293B"; c.textAlign = "left"; c.fillText("📰 Dnes je " + d, bx + 34, ky + 30); c.font = `12px ${ff}`; c.fillStyle = dark ? "#94A3B8" : "#64748B"; c.fillText(st.dyn ? `(stránka vygenerovaná serverom – návšteva č. ${st.reloads + 1})` : "(statický text – rovnaký pri každom otvorení)", bx + 34, ky + 58);
+    if (contrast(st) < 120) T(c, "⚠️ Slabý kontrast – nadpis sa zle číta", bx + bw / 2, by + bh - 16, { s: 11, b: 1, c: "#DC2626" });
+    /* --- ovládanie --- */
+    const [cx, cy, cw, ch] = L.ctl; D.box(c, cx, cy, cw, ch, 12, "#fff", "#CBD5E1", 1); yy = cy + 12; const rowH = port ? 46 : 26;
+    PROPS.forEach(([k, lb, opts], j) => { const lx = cx + 12, ly = yy + j * rowH; c.font = `10.5px ui-monospace,monospace`; c.fillStyle = "#334155"; c.textAlign = "left"; c.textBaseline = "middle"; if (port) c.fillText(lb + ":", lx, ly + 8); else c.fillText(lb.split("{ ")[1] + ":", lx, ly + 11);
+      const ox = port ? lx : lx + 110, oy = port ? ly + 18 : ly, ow = ((port ? cw - 24 : cw - 134) / opts.length); opts.forEach(([v2], i) => H.btn(c, m, `p:${k}:${i}`, [ox + i * ow, oy, ow - 4, 22], v2, { on: st.v[k] === i, col: "#2563EB", s: 9.5 })); });
+    yy += PROPS.length * rowH + 4;
+    H.btn(c, m, "dyn", [cx + 12, yy, cw - 24, 24], (st.dyn ? "✅ " : "⬜ ") + "Dynamická stránka (PHP na serveri vloží dátum)", { on: !!st.dyn, col: "#7C3AED", s: 10 });
+    H.btn(c, m, "reset", [L.code[0] + L.code[2] - 96, L.code[1] + 6, 84, 20], "🔁 Odznova", { s: 9, fill: "#1E293B", stroke: "#475569", tc: "#fff" });
+    H.toast(c, W, m, t);
+    D.status(c, W, Hh, "🎨 Meň CSS vlastnosti a sleduj kód aj stránku. Potom porovnaj statickú a dynamickú stránku tlačidlom ⟳.", designOk(st) && st.dynSeen && st.statSeen ? "ok" : "");
+  }
+  function ptr(type, x, y, m, st, tid, port, t) {
+    N(st); const u = H.hit(m, x, y);
+    if (type === "hover" || type === "hit") return !!u;
+    if (type === "down") { H.ac(); m.tap = u ? u[0] : null; return !!u; }
+    if (type === "up") { const tp = m.tap; m.tap = null; if (!u || u[0] !== tp) return true; const i = tp.indexOf(":"), k = i < 0 ? tp : tp.slice(0, i), v = i < 0 ? "1" : tp.slice(i + 1);
+      if (k === "p") { const was = designOk(st); window.SIMDU.fire(tid, "p", v); m.last = v.split(":")[0]; m.lt = t; if (!was && designOk(st)) H.snd.win(); }
+      else if (k === "reset") window.SIMDU.fire(tid, "reset", "1");
+      else window.SIMDU.fire(tid, k, v);
+      H.snd.tap(); return true; }
+    if (type === "cancel") { m.tap = null; return true; }
+    return type === "move";
+  }
+  SIMS.h_css = {
+    name: "CSS naživo", ic: "🎨",
+    intro: "<b>HTML</b> určuje, čo je na stránke, <b>CSS</b> zas, ako to vyzerá. Upravuj vlastnosti v súbore <b>style.css</b> a sleduj, ako sa mení kód aj stránka v prehliadači. Potom porovnaj <b>statickú</b> stránku s <b>dynamickou</b>, ktorú vygeneruje server.",
+    init, act,
+    view(st, tid) { N(st); return H.view(tid, 800, 640, "👆 Ťukaj na hodnoty CSS vlastností. ⟳ Obnoviť znova načíta stránku."); },
+    snap(st) { N(st); return { design: designOk(st), dyn: !!st.dynSeen, stat: !!st.statSeen, changed: Object.keys(st.changed).length }; },
+    desc: s => `dizajn ${s.design ? "hotový" : "nie"}, zmenené vlastnosti ${s.changed}`,
+    goals: { a: [
+      G("Navrhni nadpis: <b>dobrý kontrast</b>, veľkosť aspoň <b>32px</b>, <b>na stred</b> a karta so <b>zaoblenými rohmi</b>.", s => s.design, "tmavé pozadie + svetlý nadpis (alebo naopak), text-align: center"),
+      G("Obnov stránku ⟳ ako <b>statickú</b> aj ako <b>dynamickú</b> a porovnaj, čo sa mení.", s => s.dyn && s.stat, "⟳ Obnoviť, potom zapni Dynamickú a znova ⟳"),
+      Q("Čím sa líši <b>dynamická</b> webová stránka od statickej?", ["server ju pri každej návšteve vygeneruje, obsah sa môže meniť", "má viac animácií", "je napísaná len v CSS", "nedá sa otvoriť na mobile"], "pozri, čo sa stalo s dátumom po obnovení")] },
+    memo: ["<b>HTML</b> = obsah a štruktúra (nadpisy, odseky), <b>CSS</b> = vzhľad (farby, písmo, zarovnanie).", "CSS pravidlo: <b>selektor { vlastnosť: hodnota; }</b>, napr. h1 { color: red; }.", "<b>Statická</b> stránka je stále rovnaká; <b>dynamickú</b> generuje server (PHP, databáza) pri každej návšteve."],
+    vedel: "CSS vzniklo v roku 1996 – predtým sa farby a písmo museli písať priamo do HTML pri každom nadpise zvlášť.",
+    an: { w: 800, h: 640, pw: 380, ph: 1214, frame, ptr }
+  };
+})();
