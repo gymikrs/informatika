@@ -1,4 +1,4 @@
-/* ===== OPAKOVANIE z minulej hodiny – 1. zastávka, iba pre žiaka (gymrs.eu/opakovanie.js), v1.0 =====
+/* ===== OPAKOVANIE z minulej hodiny – 1. zastávka, iba pre žiaka (gymrs.eu/opakovanie.js), v1.1 =====
    Pre hodiny, ktoré nenačítavajú durina.js (Prima). Vzor: Tercia 6.2.
    V hodine: pred hlavným skriptom <script src="opakovanie.js"> a <script src="opakovanie-prima.js">, pred „const MAX“ riadok OPAK.install().
    Otázky A, B, C, D sú v opakovanie-<trieda>.js. Žiak hneď vidí body, známku a správne odpovede. Učiteľovi sa nič neodosiela a nikde sa to nezapočítava.
@@ -23,7 +23,8 @@ window.OPAK = (() => {
   const CSS = `.opq .tqfig{max-width:620px}.opq .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}@media (max-width:640px){.opq .opts{grid-template-columns:1fr}}
 .opfix{margin:10px 0 0;padding:10px 14px;border-radius:10px;font-size:15.5px;line-height:1.5}.opfix.good{background:var(--okSoft)}.opfix.miss{background:var(--badSoft)}.opfix p{margin:0}.opfix p+p{margin-top:4px}
 .opres{display:flex;align-items:center;gap:18px;flex-wrap:wrap;background:var(--surface);border:2px solid var(--acc);border-radius:16px;padding:14px 20px;margin:0 0 18px}.opres .n{font-size:38px;font-weight:700;line-height:1;color:var(--acc)}.opres .tx{flex:1;min-width:220px;font-size:16px;line-height:1.5}
-.opnote{background:var(--accSoft);border-left:5px solid var(--acc);border-radius:0 12px 12px 0;padding:11px 15px;margin:14px 0 0;font-size:16px;line-height:1.5}`;
+.opnote{background:var(--accSoft);border-left:5px solid var(--acc);border-radius:0 12px 12px 0;padding:11px 15px;margin:14px 0 0;font-size:16px;line-height:1.5}
+@media (min-width:821px) and (max-width:1199px){#top .stn{flex:1 1 0;min-width:0}}`;
 
   function install() {
     const k = (/^\d+\.\d+/.exec(LESSON) || [""])[0], O = (window.OPAKOVANIE || {})[k]; if (!O) return;
@@ -49,11 +50,13 @@ window.OPAK = (() => {
     { const f = stepDone; stepDone = function (i) { return STEPS[i].id === "opak" ? hotovo() : f(i); }; }
     { const f = renderTop; renderTop = function () { f(); if (hotovo()) return; document.querySelectorAll("#top .stn").forEach(b => { if (+b.dataset.go > 1) { b.disabled = true; b.title = "Otvorí sa po vyhodnotení opakovania."; } }); }; }
     { const f = go; go = function (i) { return f(S.started && !hotovo() && i > 1 ? 1 : i); }; }
-    { const f = pstBlocks; pstBlocks = function (root) { f(root); if (STEPS[S.cur].id !== "start") return; const l = root.querySelector(".mlist"); if (l) l.insertAdjacentHTML("beforebegin", `<p class="opnote">🔁 Na začiatku je <b>opakovanie z hodiny ${O.z}</b>: ${N} otázok, asi ${MIN} minút. Je iba pre teba, nikam sa neposiela ani nezapočítava.</p>`); }; }
+    { const f = pstBlocks; pstBlocks = function (root) { f(root); if (STEPS[S.cur].id !== "start") return;
+      root.querySelectorAll(".pform p").forEach(x => { if (/prvej zastávke/.test(x.textContent)) x.innerHTML = x.innerHTML.replace("prvej zastávke", "druhej zastávke"); });   /* tip: učivo je teraz o zastávku ďalej */
+      const l = root.querySelector(".mlist"); if (l) l.insertAdjacentHTML("beforebegin", `<p class="opnote">🔁 Na začiatku je <b>opakovanie z hodiny ${O.z}</b>: ${N} otázok, asi ${MIN} minút. Je iba pre teba, nikam sa neposiela ani nezapočítava.</p>`); }; }
     const zmen = f => { const P = op(); if (P.done || P.skip || S.testLocked) return; f(P); save(); render(false); };
     document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-op]"); if (!b || b.disabled) return; e.stopImmediatePropagation(); const [t, id, x] = b.dataset.op.split("|");
       if (t === "yes") { zmen(P => { P.done = true; delete P.conf; P.body = O.qs.filter(q => P.a[q.id] === 0).length; }); window.scrollTo(0, 0); return; }
       zmen(P => { if (t === "ask") P.conf = 1; else { delete P.conf; if (t === "mc") P.a[id] = +x; } }); }, true);
   }
-  return { ver: "1.0", install, K, W, T };
+  return { ver: "1.1", install, K, W, T };
 })();
