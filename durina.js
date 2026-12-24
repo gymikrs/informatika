@@ -1,4 +1,4 @@
-/* ===== DURINA – spoločný súbor praktických úloh (gymrs.eu/durina.js), v1.5 =====
+/* ===== DURINA – spoločný súbor praktických úloh (gymrs.eu/durina.js), v1.6 =====
    Stavebnica úloh, ich animácie, orientačné odpočítavanie a opravy PIN-u a posuvníkov.
    Hodina ho načíta riadkom <script src="durina.js"></script> PRED svojím skriptom, úlohy definuje cez ptDef a DURINA.…
    a tesne pred výpočtom bodov (const MAX) zavolá DURINA.install({ min: 30 }).
@@ -146,12 +146,29 @@ const DURINA = (() => {
   /* ================= OPAKOVANIE z minulej hodiny (1. zastávka, iba pre žiaka) =================
      Otázky A, B, C, D sú v súbore opakovanie-<trieda>.js: OPAKOVANIE["6.2"] = { z: "6.1", nazov, qs: [{ id, q, pic: svg, al, o: [správna, nesprávna ×3], why }] }
      Každá otázka = 1 bod. Žiak hneď po vyhodnotení vidí body, známku a správne odpovede. Učiteľovi sa nič neodosiela a nikde sa to nezapočítava. */
+  /* obrázky k otázkam opakovania (640 × 150): K = karty vedľa seba, W = okno prehliadača, T = veľký text */
+  const OPO = (() => {
+    const INK = "#16213A", BL = "#2F5BEA", MU = "#566381", LN = "#9AA7C4";
+    const esc = s => String(s).replace(/&(?!\w+;)/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    /* ---------- kreslenie obrázkov k otázkam (plocha 640 × 150) ---------- */
+    const TX = (x, y, s, o = {}) => `<text x="${x}" y="${y}" text-anchor="${o.a || "middle"}" font-size="${o.fs || 15}" font-weight="${o.b === 0 ? 400 : 600}" fill="${o.c || INK}"${o.m ? ' font-family="JetBrains Mono,Consolas,monospace"' : ""}>${esc(s)}</text>`;
+    const EM = (x, y, e, s = 40) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${s}">${e}</text>`;
+    const RC = (x, y, w, h, f, st, r = 12, sw = 2) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}"${st ? ` stroke="${st}" stroke-width="${sw}"` : ""}/>`;
+    /* karty vedľa seba: K([["💻","notebook"],["?"],["🔊","reproduktor"]], "-") – druhý údaj spojí karty čiarou */
+    const K = (list, spoj) => { const n = list.length, w = Math.min(170, (600 - (n - 1) * 24) / n), gap = n > 1 ? Math.min(70, (600 - n * w) / (n - 1)) : 0, x0 = (640 - n * w - (n - 1) * gap) / 2;
+      return list.map(([e, t], i) => { const x = x0 + i * (w + gap), c = x + w / 2, q = e === "?";
+        return (spoj && i ? `<path d="M${x - gap + 5} 75 H${x - 5}" stroke="${LN}" stroke-width="5" stroke-dasharray="3 9" stroke-linecap="round"/>` : "") + RC(x, 20, w, 110, q ? "#E6ECFB" : "#fff", q ? BL : LN, 14) + (q ? TX(c, 91, "?", { fs: 46, c: BL }) : EM(c, t ? 78 : 92, e, 42) + (t ? TX(c, 114, t, { fs: t.length > 17 ? 12.5 : 14.5 }) : "")); }).join(""); };
+    /* okno prehliadača s textom v adresnom riadku a emoji na stránke */
+    const W = (adr, e = "🌐", t = "") => RC(90, 12, 460, 126, "#fff", LN, 12) + `<path d="M90 24 a12 12 0 0 1 12 -12 H538 a12 12 0 0 1 12 12 V54 H90z" fill="#DCE4F7"/>` + ["#F06A5A", "#E0A526", "#2FC39A"].map((c, i) => `<circle cx="${110 + i * 17}" cy="33" r="5" fill="${c}"/>`).join("") + RC(166, 20, 366, 26, "#fff", LN, 13, 1.5) + TX(180, 38, adr, { a: "start", fs: 14, b: 0, m: 1 }) + (t ? EM(170, 114, e, 44) + TX(214, 104, t, { a: "start", fs: 16 }) : EM(320, 116, e, 48));
+    /* veľký text (adresa, skratka, správa) a emoji vedľa neho */
+    const T = (t, e = "", m) => RC(60, 32, 520, 86, "#fff", LN, 16) + (e ? EM(110, 91, e, 42) : "") + TX(e ? 350 : 320, 83, t, { fs: t.length > 34 ? 17 : t.length > 24 ? 20 : 25, m, c: BL });
+    return { K, W, T }; })();
   let OPK = null;
-  const op = () => { if (!S.op) { S.op = { a: {} }; save(); } return S.op; };
+  const op = () => { if (!S.op) { S.op = { a: {}, n: OPK.qs.length }; save(); } return S.op; };
   const opHotovo = () => !!(S.op && (S.op.done || S.op.skip));
   const opZn = (b, n) => { const p = Math.round(b / n * 100); return p >= 90 ? 1 : p >= 75 ? 2 : p >= 50 ? 3 : p >= 30 ? 4 : 5; };
   function opView() { const O = OPK, P = op(), N = O.qs.length;
-    if (P.skip) return head() + `<p>Túto hodinu si začal ešte predtým, ako v nej pribudlo opakovanie. Nemusíš ho robiť, pokračuj ďalej.</p>` + nextBar();
+    if (P.skip) return head() + `<p>Túto hodinu si začal ešte pred zmenou opakovania. Nemusíš ho robiť, pokračuj ďalej.</p>` + nextBar();
     const done = !!P.done, n = O.qs.filter(q => P.a[q.id] === undefined).length;
     const top = done ? `<div class="opres"><span class="n">${P.body} / ${N}</span><div class="tx"><b>Opakovanie máš hotové.</b><br>Pozri si pri otázkach správne odpovede a vysvetlenie.</div><div class="grade"><b>${opZn(P.body, N)}</b><span>známka</span></div></div>`
       : `<p>Odpovedz na <b>${N} otázok</b> z minulej hodiny <b>${O.z} ${O.nazov}</b>. Pri každej je správna jedna odpoveď. Potom hneď uvidíš body, známku a správne odpovede s vysvetlením. Je to <b>iba pre teba</b>, výsledok sa nikam neposiela ani nezapočítava.</p>`;
@@ -162,17 +179,23 @@ const DURINA = (() => {
     return head() + top + `<h3>Úloha: ${N} otázok z hodiny ${O.z}</h3><div>${qs}${bar}</div>` + (done ? nextBar() : ""); }
   function opInstall() { const m = /(?:^|\/)[a-z0-9]+-(\d+)-(\d+)-[^/]*$/.exec(location.pathname), k = m ? `${+m[1]}.${+m[2]}` : (/^\d+\.\d+/.exec(LESSON) || [""])[0], B = (window.OPAKOVANIE || {})[k]; OPK = B ? Object.assign({ k }, B) : null; const chce = OPK ? 1 : 0;
     /* uložené hodiny: poradie zastávok sa posunulo o jednu; kto hodinu začal pred pridaním opakovania, robiť ho nemusí */
-    { const f = load; load = function () { const s = f(); if (!s) return s; let r = {}; try { r = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {} const mal = r.opx || 0; if (s.cur > 0) s.cur = Math.max(0, s.cur + chce - mal); if (chce && !mal && s.started && !s.op) s.op = { a: {}, skip: 1 }; s.opx = chce; return s; }; }
+    { const f = load; load = function () { const s = f(); if (!s) return s; let r = {}; try { r = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {} const mal = r.opx || 0; if (s.cur > 0) s.cur = Math.max(0, s.cur + chce - mal); if (chce && !mal && s.started && !s.op) s.op = { a: {}, skip: 1 }; s.opx = chce;
+      /* uložené opakovanie s iným počtom otázok (predtým 10): hotové sa berie ako splnené, rozrobené začne odznova */
+      if (OPK && s.op && !s.op.skip && s.op.n !== OPK.qs.length) { s.op = s.op.done ? { a: {}, skip: 1 } : { a: {}, n: OPK.qs.length }; if (s.ord) Object.keys(s.ord).forEach(x => { if (x.indexOf("opak:") === 0) delete s.ord[x]; }); }
+      return s; }; }
     if (!OPK) return;
     { const f = fresh; fresh = function () { const s = f(); s.opx = 1; return s; }; }
     STEPS.splice(1, 0, { id: "opak", title: "Opakovanie", min: OPK.min || 5 });
     PST_LINES.opak = `Skôr ako začneme nové učivo, zopakuj si minulú hodinu <b>${OPK.z}</b>. Ukáž, čo si pamätáš!`; PST_SUB.opak = `Čo si pamätáš z hodiny ${OPK.z} ${OPK.nazov}?`; PST_ICONS.opak = "🔁";
+    PST_COLS.push(...PST_COLS); PST_COLS.unshift("linear-gradient(120deg,#3B4FA8,#7F93E8)");   /* ostatné zastávky si nechajú svoju farbu */
+    { const st = document.createElement("style"); st.textContent = "@media (min-width:821px){#top .stn{flex:1 1 0;min-width:0}}"; document.head.appendChild(st); }   /* zastávka navyše sa zmestí do lišty */
     VIEWS.opak = opView;
     { const f = stepDone; stepDone = function (i) { return STEPS[i].id === "opak" ? opHotovo() : f(i); }; }
     { const f = renderTop; renderTop = function () { f(); if (opHotovo()) return; document.querySelectorAll("#top .stn").forEach(b => { if (+b.dataset.go > 1) { b.disabled = true; b.title = "Otvorí sa po vyhodnotení opakovania."; } }); }; }
     { const f = go; go = function (i) { return f(S.started && !opHotovo() && i > 1 ? 1 : i); }; }
     { const f = pstBlocks; pstBlocks = function (root) { f(root); const id = STEPS[S.cur].id;
-      if (id === "start") { const l = root.querySelector(".mlist"); if (l) l.insertAdjacentHTML("beforebegin", `<p class="opnote">🔁 Na začiatku je <b>opakovanie z hodiny ${OPK.z}</b>: ${OPK.qs.length} otázok, asi ${OPK.min || 5} minút. Je iba pre teba, nikam sa neposiela ani nezapočítava. Čas hodiny sa začne odpočítavať až po ňom.</p>`); } }; }
+      if (id === "start") { root.querySelectorAll(".pform p").forEach(x => { if (/prvej zastávke/.test(x.textContent)) x.innerHTML = x.innerHTML.replace("prvej zastávke", "druhej zastávke"); });   /* tip: učivo je teraz o zastávku ďalej */
+        const l = root.querySelector(".mlist"); if (l) l.insertAdjacentHTML("beforebegin", `<p class="opnote">🔁 Na začiatku je <b>opakovanie z hodiny ${OPK.z}</b>: ${OPK.qs.length} otázok, asi ${OPK.min || 5} minút. Je iba pre teba, nikam sa neposiela ani nezapočítava. Čas hodiny sa začne odpočítavať až po ňom.</p>`); } }; }
     const zmen = f => { const P = op(); if (P.done || P.skip || S.testLocked) return; f(P); save(); render(false); };
     document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-op]"); if (!b || b.disabled) return; e.stopImmediatePropagation(); const [t, id, x] = b.dataset.op.split("|");
       if (t === "yes") { zmen(P => { P.done = true; delete P.conf; P.body = OPK.qs.filter(q => P.a[q.id] === 0).length; }); window.scrollTo(0, 0); return; }
@@ -246,8 +269,8 @@ const DURINA = (() => {
       dg.g.style.left = e.clientX + 12 + "px"; dg.g.style.top = e.clientY + 10 + "px"; const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(dg.sv.getScreenCTM().inverse()), y = plug.y[id](+i); dg.p.setAttribute("d", `M166 ${y} C260 ${y} ${q.x - 80} ${q.y} ${q.x} ${q.y}`); });
     document.addEventListener("pointerup", e => { if (!dg) return; const w = dg; stop(); if (!w.g) return; const [id, , , c] = w.b.dataset.nw.split("|"), t = document.elementFromPoint(e.clientX, e.clientY), h = t && t.closest(`.hz[data-nw^="${id}|"]`); const kill = x => { x.stopImmediatePropagation(); x.preventDefault(); }; window.addEventListener("click", kill, { capture: true, once: true }); setTimeout(() => window.removeEventListener("click", kill, true), 50); if (h) { last = null; set(h, c); } });
     document.addEventListener("pointercancel", stop); }
-  return { ver: "1.5", install, fill, page, files, tree, sheet, track, pic, plug, fault, list, screens, call, range, network, connect, H: { TX, EM, RC, wire, dots, bob, blink, wave, shape, sbars, G } };
+  return { ver: "1.6", install, fill, page, files, tree, sheet, track, pic, plug, fault, list, screens, call, range, network, connect, H: { K: OPO.K, W: OPO.W, T: OPO.T, TX, EM, RC, wire, dots, bob, blink, wave, shape, sbars, G } };
 })();
 /* triedy, ktoré už majú otázky na opakovanie (súbor opakovanie-<trieda>.js) */
-const OPAK_TRIEDY = ["tercia"];
+const OPAK_TRIEDY = ["sekunda", "tercia"];
 { const m = /(?:^|\/)(prima|sekunda|tercia|kvarta|[1-4]rocnik)-\d+-\d+-[^/]*$/.exec(location.pathname); if (m && OPAK_TRIEDY.includes(m[1]) && document.readyState === "loading") document.write('<script src="opakovanie-' + m[1] + '.js"><\/script>'); }
