@@ -1,4 +1,4 @@
-/* ===== DURINA – spoločný súbor praktických úloh (gymrs.eu/durina.js), v1.7 =====
+/* ===== DURINA – spoločný súbor praktických úloh (gymrs.eu/durina.js), v1.8 =====
    Stavebnica úloh, ich animácie, orientačné odpočítavanie a opravy PIN-u a posuvníkov.
    Hodina ho načíta riadkom <script src="durina.js"></script> PRED svojím skriptom, úlohy definuje cez ptDef a DURINA.…
    a tesne pred výpočtom bodov (const MAX) zavolá DURINA.install({ min: 30 }).
@@ -269,8 +269,8 @@ const DURINA = (() => {
       dg.g.style.left = e.clientX + 12 + "px"; dg.g.style.top = e.clientY + 10 + "px"; const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(dg.sv.getScreenCTM().inverse()), y = plug.y[id](+i); dg.p.setAttribute("d", `M166 ${y} C260 ${y} ${q.x - 80} ${q.y} ${q.x} ${q.y}`); });
     document.addEventListener("pointerup", e => { if (!dg) return; const w = dg; stop(); if (!w.g) return; const [id, , , c] = w.b.dataset.nw.split("|"), t = document.elementFromPoint(e.clientX, e.clientY), h = t && t.closest(`.hz[data-nw^="${id}|"]`); const kill = x => { x.stopImmediatePropagation(); x.preventDefault(); }; window.addEventListener("click", kill, { capture: true, once: true }); setTimeout(() => window.removeEventListener("click", kill, true), 50); if (h) { last = null; set(h, c); } });
     document.addEventListener("pointercancel", stop); }
-  return { ver: "1.7", install, fill, page, files, tree, sheet, track, pic, plug, fault, list, screens, call, range, network, connect, H: { K: OPO.K, W: OPO.W, T: OPO.T, TX, EM, RC, wire, dots, bob, blink, wave, shape, sbars, G } };
+  return { ver: "1.8", install, fill, page, files, tree, sheet, track, pic, plug, fault, list, screens, call, range, network, connect, H: { K: OPO.K, W: OPO.W, T: OPO.T, TX, EM, RC, wire, dots, bob, blink, wave, shape, sbars, G } };
 })();
 /* triedy, ktoré už majú otázky na opakovanie (súbor opakovanie-<trieda>.js) */
-const OPAK_TRIEDY = ["sekunda", "tercia", "1rocnik"];
+const OPAK_TRIEDY = ["sekunda", "tercia", "1rocnik", "2rocnik"];
 { const m = /(?:^|\/)(prima|sekunda|tercia|kvarta|[1-4]rocnik)-\d+-\d+-[^/]*$/.exec(location.pathname); if (m && OPAK_TRIEDY.includes(m[1]) && document.readyState === "loading") document.write('<script src="opakovanie-' + m[1] + '.js"><\/script>'); }
