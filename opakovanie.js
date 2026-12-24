@@ -1,4 +1,4 @@
-/* ===== OPAKOVANIE z minulej hodiny – 1. zastávka, iba pre žiaka (gymrs.eu/opakovanie.js), v1.1 =====
+/* ===== OPAKOVANIE z minulej hodiny – 1. zastávka, iba pre žiaka (gymrs.eu/opakovanie.js), v1.3 =====
    Pre hodiny, ktoré nenačítavajú durina.js (Prima). Vzor: Tercia 6.2.
    V hodine: pred hlavným skriptom <script src="opakovanie.js"> a <script src="opakovanie-prima.js">, pred „const MAX“ riadok OPAK.install().
    Otázky A, B, C, D sú v opakovanie-<trieda>.js. Žiak hneď vidí body, známku a správne odpovede. Učiteľovi sa nič neodosiela a nikde sa to nezapočítava.
@@ -24,21 +24,24 @@ window.OPAK = (() => {
 .opfix{margin:10px 0 0;padding:10px 14px;border-radius:10px;font-size:15.5px;line-height:1.5}.opfix.good{background:var(--okSoft)}.opfix.miss{background:var(--badSoft)}.opfix p{margin:0}.opfix p+p{margin-top:4px}
 .opres{display:flex;align-items:center;gap:18px;flex-wrap:wrap;background:var(--surface);border:2px solid var(--acc);border-radius:16px;padding:14px 20px;margin:0 0 18px}.opres .n{font-size:38px;font-weight:700;line-height:1;color:var(--acc)}.opres .tx{flex:1;min-width:220px;font-size:16px;line-height:1.5}
 .opnote{background:var(--accSoft);border-left:5px solid var(--acc);border-radius:0 12px 12px 0;padding:11px 15px;margin:14px 0 0;font-size:16px;line-height:1.5}
-@media (min-width:821px) and (max-width:1199px){#top .stn{flex:1 1 0;min-width:0}}`;
+@media (min-width:821px){#top .stn{flex:1 1 0;min-width:0}}`;
 
   function install() {
     const k = (/^\d+\.\d+/.exec(LESSON) || [""])[0], O = (window.OPAKOVANIE || {})[k]; if (!O) return;
     const N = O.qs.length, MIN = O.min || 5, st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
-    const op = () => { if (!S.op) { S.op = { a: {} }; save(); } return S.op; }, hotovo = () => !!(S.op && (S.op.done || S.op.skip));
+    const op = () => { if (!S.op) { S.op = { a: {}, n: N }; save(); } return S.op; }, hotovo = () => !!(S.op && (S.op.done || S.op.skip));
     const zn = b => { const p = Math.round(b / N * 100); return p >= 90 ? 1 : p >= 75 ? 2 : p >= 50 ? 3 : p >= 30 ? 4 : 5; };
     /* uložené hodiny: poradie zastávok sa posunulo o jednu; kto hodinu začal pred pridaním opakovania, robiť ho nemusí */
     { const f = fresh; fresh = function () { const s = f(); s.opx = 1; return s; }; }
-    { const f = load; load = function () { const s = f(); if (!s) return s; let r = {}; try { r = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {} if (!r.opx) { if (s.cur > 0) s.cur++; if (s.started && !s.op) s.op = { a: {}, skip: 1 }; } s.opx = 1; return s; }; }
+    { const f = load; load = function () { const s = f(); if (!s) return s; let r = {}; try { r = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {} if (!r.opx) { if (s.cur > 0) s.cur++; if (s.started && !s.op) s.op = { a: {}, skip: 1 }; } s.opx = 1;
+      /* uložené opakovanie s iným počtom otázok (predtým 10): hotové sa berie ako splnené, rozrobené začne odznova */
+      if (s.op && !s.op.skip && s.op.n !== N) { s.op = s.op.done ? { a: {}, skip: 1 } : { a: {}, n: N }; if (s.ord) Object.keys(s.ord).forEach(x => { if (x.indexOf("opak:") === 0) delete s.ord[x]; }); }
+      return s; }; }
     STEPS.splice(1, 0, { id: "opak", title: "Opakovanie", min: MIN });
-    PST_COLS.unshift("linear-gradient(120deg,#3B4FA8,#7F93E8)");   /* ostatné zastávky si nechajú svoju farbu */
+    PST_COLS.push(...PST_COLS); PST_COLS.unshift("linear-gradient(120deg,#3B4FA8,#7F93E8)");   /* ostatné zastávky si nechajú svoju farbu */
     PST_LINES.opak = `Skôr ako začneme nové učivo, zopakuj si minulú hodinu <b>${O.z}</b>. Ukáž, čo si pamätáš!`; PST_SUB.opak = `Čo si pamätáš z hodiny ${O.z} ${O.nazov}?`; PST_ICONS.opak = "🔁";
     VIEWS.opak = function () { const P = op();
-      if (P.skip) return head() + `<p>Túto hodinu si začal ešte predtým, ako v nej pribudlo opakovanie. Nemusíš ho robiť, pokračuj ďalej.</p>` + nextBar();
+      if (P.skip) return head() + `<p>Túto hodinu si začal ešte pred zmenou opakovania. Nemusíš ho robiť, pokračuj ďalej.</p>` + nextBar();
       const done = !!P.done, n = O.qs.filter(q => P.a[q.id] === undefined).length;
       const top = done ? `<div class="opres"><span class="n">${P.body} / ${N}</span><div class="tx"><b>Opakovanie máš hotové.</b><br>Pozri si pri otázkach správne odpovede a vysvetlenie.</div><div class="grade"><b>${zn(P.body)}</b><span>známka</span></div></div>`
         : `<p>Odpovedz na <b>${N} otázok</b> z minulej hodiny <b>${O.z} ${O.nazov}</b>. Pri každej je správna jedna odpoveď. Potom hneď uvidíš body, známku a správne odpovede s vysvetlením. Je to <b>iba pre teba</b>, výsledok sa nikam neposiela ani nezapočítava.</p>`;
@@ -58,5 +61,5 @@ window.OPAK = (() => {
       if (t === "yes") { zmen(P => { P.done = true; delete P.conf; P.body = O.qs.filter(q => P.a[q.id] === 0).length; }); window.scrollTo(0, 0); return; }
       zmen(P => { if (t === "ask") P.conf = 1; else { delete P.conf; if (t === "mc") P.a[id] = +x; } }); }, true);
   }
-  return { ver: "1.1", install, K, W, T };
+  return { ver: "1.3", install, K, W, T };
 })();
