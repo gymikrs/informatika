@@ -235,6 +235,20 @@ a.chip:hover{transform:translateY(-2px);text-decoration:none;background:#D6E1FF}
 }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media print{.pozad,.oznam{display:none!important}*{animation:none!important}}
+/* známky z opakovania */
+tr.grp th.gk{background:#3B4FA8!important;color:#fff;font-size:12.5px;white-space:nowrap}
+th.ok1,td.ok1{border-left:3px solid #3B4FA8!important}
+.opz{border:0;border-radius:11px;background:#E6EAFA;color:#2B3B86;font:inherit;font-weight:800;padding:6px 10px;cursor:pointer;white-space:nowrap;transition:background .2s,transform .2s var(--pr)}
+.opz:hover,.opz:focus-visible{background:#CFD7F6;transform:translateY(-2px)}
+.opz i{font-style:normal;font-weight:700;font-size:12px;margin-left:6px;color:#55629B}
+#opbox{position:fixed;z-index:60;display:none;width:430px;max-width:calc(100vw - 16px);background:#fff;border-radius:20px;padding:18px 20px;box-shadow:0 34px 70px -18px rgba(22,33,74,.6),0 0 0 1px var(--line);animation:okno .32s var(--pr)}
+#opbox .oh{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:10px}#opbox .oh b{font-size:18px}#opbox .oh .muted{font-size:13px}
+#opbox .oa{flex:none;font-weight:800;font-size:22px;color:#2B3B86;background:#E6EAFA;border-radius:13px;padding:6px 13px}
+#opbox .ol{max-height:min(340px,50vh);overflow:auto;margin:0 -6px 12px;padding:0 6px}
+#opbox .or{display:flex;align-items:center;gap:13px;padding:10px 0;border-top:1px solid var(--line)}
+#opbox .or .z{flex:none}#opbox .ot{flex:1;min-width:0;font-size:14px;line-height:1.35}#opbox .ot span{display:block}#opbox .ot .muted{font-size:13px}
+#opbox .ox{flex:none;border:0;background:none;border-radius:9px;padding:7px 9px;font:inherit;cursor:pointer}#opbox .ox:hover{background:#F1F3F7}#opbox .ox.naozaj{background:var(--g5);color:#fff;font-weight:700;font-size:13px}
+@media (prefers-reduced-motion:reduce){#opbox{animation:none}.opz{transition:none}}
 </style>
 </head>
 <body>
@@ -289,6 +303,7 @@ a.chip:hover{transform:translateY(-2px);text-decoration:none;background:#D6E1FF}
 <div class="oznam" id="oznam" role="status" aria-live="polite"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="14"/><path pathLength="1" d="M8 14.5l4.5 4.5L20.5 10" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></div>
 <div id="edbox"><b id="edT"></b><div class="muted" id="edS" style="font-size:12.5px"></div><div class="zb" id="edZ"></div><input id="edN" placeholder="poznámka (nepovinné), napr. opravná písomka"><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="edOk">Uložiť</button><button class="btn sec" id="edRe">Vrátiť pôvodnú</button><button class="btn sec" id="edNo">Zrušiť</button></div><div id="edDelBox"><button class="btn" id="edDel" style="background:var(--g5);padding:6px 12px">🗑 Vymazať známku</button></div><div class="err" id="edE" style="min-height:0;margin-top:6px"></div></div>
 <div id="nmbox"><b id="nmT"></b><div class="muted" id="nmS" style="font-size:12.5px;margin:4px 0 10px"></div><div id="nmF"></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="nmOk">Uložiť</button><button class="btn sec" id="nmRe">Vrátiť pôvodný</button><button class="btn sec" id="nmNo">Zrušiť</button></div><div class="err" id="nmE" style="min-height:0;margin-top:6px"></div></div>
+<div id="opbox" role="dialog" aria-label="Známky z opakovania"></div>
 <div id="printArea"></div>
 
 <script src="/stlpce.js"></script>
@@ -311,6 +326,12 @@ const hodKey = h => String(h || "").replace(/\s*\((nedokončené|nedokoncene|opr
 /* kľúč hodiny: DU + číslo „n.m“ – z názvu výsledku aj z názvu súboru (1rocnik-1-4-…, prima-du_1_2) */
 const testNum = h => { const m = /(^|[^a-z])test[\s_]*(\d+)/i.exec(String(h || "")); return m ? +m[2] : null; };
 const isTest = h => testNum(h) != null;
+/* známky z opakovania na začiatku hodiny („OPAKOVANIE 6.2 (z hodiny 6.1 …)“) – vedú sa zvlášť: nie sú to hodiny, nepočítajú sa do váženého priemeru ani do chýbajúcich úloh */
+const isOpak = h => /^\s*OPAKOVANIE\s+\d+\.\d+/.test(String(h || ""));
+const opakNazov = h => { const m = /^\s*OPAKOVANIE\s+(\d+\.\d+)\s*(?:\(z hodiny\s+(.*?)\)?\s*)?$/.exec(String(h)); return m ? { c: m[1], z: m[2] || "" } : { c: "", z: String(h) }; };
+/* z každého opakovania platí prvý pokus */
+const opakPrve = L => { const m = new Map(); L.slice().sort((a, b) => a.cas - b.cas).forEach(v => { if (!v.z) return; const e = m.get(v.hod); if (e) e.n++; else m.set(v.hod, { v, n: 1 }); }); return [...m.values()].sort((a, b) => a.v.cas - b.v.cas); };
+const opakAvg = P => P.length ? P.reduce((a, e) => a + e.v.z, 0) / P.length : null;
 const kindOf = h => isTest(h) ? "t" : isDU(h) ? "d" : "h";
 const KIND_ORD = { h: 0, d: 1, t: 2 };
 const keyKind = k => String(k).startsWith("TEST ") ? "t" : String(k).startsWith("DU ") ? "d" : "h";
@@ -390,15 +411,15 @@ function matcher(RS, prir) {
 }
 
 function prepare(d) {
-  const V = (d.vysledky || []).map(r => { const p = parseBody(r[4]); return { cas: parseCas(r[0]), meno: normMeno(r[1]), mk: menoKey(r[1]), triedaZ: String(r[2] || "").trim(), trieda: normTrieda(r[2]), hod: hodKey(r[3]), menoRaw: String(r[1]), hodRaw: String(r[3]), body: r[4], ...p, z: zn(r[5]) }; }).filter(x => x.mk && x.hod);
+  const VSE = (d.vysledky || []).map(r => { const p = parseBody(r[4]); return { cas: parseCas(r[0]), meno: normMeno(r[1]), mk: menoKey(r[1]), triedaZ: String(r[2] || "").trim(), trieda: normTrieda(r[2]), hod: hodKey(r[3]), menoRaw: String(r[1]), hodRaw: String(r[3]), body: r[4], ...p, z: zn(r[5]) }; }).filter(x => x.mk && x.hod), V = VSE.filter(x => !isOpak(x.hod)), OPAK = VSE.filter(x => isOpak(x.hod));
   const R = (d.rozpracovane || []).map(r => ({ hod: hodKey(r[0]), meno: normMeno(r[1]), mk: menoKey(r[1]), triedaZ: String(r[2] || "").trim(), trieda: normTrieda(r[2]), stav: r[3], zast: r[4], body: r[5], cas: parseCas(r[6]) })).filter(x => x.mk);
   const RS = buildRoster(d.triedy || []), M = matcher(RS, d.priradenia || []);
-  [...V, ...R].forEach(x => { const m = M(x.meno, x.triedaZ); x.st = m.st; x.alias = m.alias; x.skry = !!m.skry; x.rucne = !!m.rucne; if (x.st) x.trieda = x.st.sk; });
+  [...V, ...OPAK, ...R].forEach(x => { const m = M(x.meno, x.triedaZ); x.st = m.st; x.alias = m.alias; x.skry = !!m.skry; x.rucne = !!m.rucne; if (x.st) x.trieda = x.st.sk; });
   const OP = new Map((d.opravy || []).map(o => [o[0] + "||" + hodFix(o[1]), { z: zn(o[2]), pov: o[3], pozn: o[4], kedy: parseCas(o[5]) }]));
   const NAZ = new Map((d.nazvy || []).map(r => [hodFix(r[0]), String(r[1] || "").trim()]).filter(r => r[0] && r[1])), NAZK = new Map();
   NAZ.forEach((n, h) => { const k = lessonKey(h); if (k) NAZK.set(k, n); });
   const TERM = new Map(), byG = new Map(); V.forEach(v => { if (!v.st) return; const k = lessonKey(v.hod); if (!k) return; if (!byG.has(v.st.sk)) byG.set(v.st.sk, []); byG.get(v.st.sk).push({ k, cas: v.cas }); }); byG.forEach((L, sk) => TERM.set(sk, terminy(L)));
-  return { V, R, RS, OP, NAZ, NAZK, TERM, cas: d.cas, roster: RS.G.length > 0 };
+  return { V, OPAK, R, RS, OP, NAZ, NAZK, TERM, cas: d.cas, roster: RS.G.length > 0 };
 }
 
 /* ---------- prihlásenie a načítanie ---------- */
@@ -415,7 +436,7 @@ async function load(pw) {
 }
 const forget = () => { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); };
 function showLogin() { $("#loginBox").hidden = false; $("#app").hidden = true; $("#reload").hidden = $("#logout").hidden = true; }
-const nepriradene = () => RAW.V.filter(v => !v.st && !v.skry).concat(RAW.R.filter(r => !r.st && !r.skry));
+const nepriradene = () => RAW.V.concat(RAW.OPAK).filter(v => !v.st && !v.skry).concat(RAW.R.filter(r => !r.st && !r.skry));
 function showApp() {
   katalog().then(() => render());
   $("#loginBox").hidden = true; $("#app").hidden = false; $("#reload").hidden = $("#logout").hidden = false;
@@ -515,6 +536,7 @@ function matrix(V) {
   const ho = $("#fHod").value, cmpH = ho === "num" ? hodSort : ho === "numd" ? (a, b) => hodSort(b, a) : ho === "date" ? (a, b) => (first[a] || 0) - (first[b] || 0) || hodSort(a, b) : (a, b) => (first[b] || 0) - (first[a] || 0) || hodSort(a, b);
   const all = [...H].sort(cmpH), hodL = all.filter(h => kindOf(h) === "h"), duL = all.filter(h => kindOf(h) === "d"), tsL = all.filter(h => kindOf(h) === "t").sort(hodSort);
   S.forEach(s => { s.w = wavg(s, hodL, duL, tsL); s.last = Math.max(0, ...Object.values(s.cells).flatMap(c => c.list.map(v => v.cas || 0))); });
+  { const m = new Map(); RAW.OPAK.forEach(v => { if (!inO(v.cas)) return; const k = v.st ? v.st.id : v.mk; if (!m.has(k)) m.set(k, []); m.get(k).push(v); }); S.forEach((s, k) => { const L = m.get(k) || []; s.opk = opakPrve(L); s.opkV = L; s.opa = opakAvg(s.opk); }); }
   const zo = $("#fZiaci").value, st = [...S.values()];
   st.sort(zo === "az" ? (a, b) => a.sort.localeCompare(b.sort, "sk") : zo === "za" ? (a, b) => b.sort.localeCompare(a.sort, "sk") : zo === "avg" ? (a, b) => (a.w.v ?? 9) - (b.w.v ?? 9) || a.sort.localeCompare(b.sort, "sk") : (a, b) => b.last - a.last || a.sort.localeCompare(b.sort, "sk"));
   return { hod: hodL.concat(duL, tsL), hodL, duL, tsL, st, own };
@@ -543,8 +565,8 @@ function viewTab(V, R, M) {
   const GR = [["h", M.hodL, "gh", "📘 Hodiny"], ["d", M.duL, "gd", "🏠 Domáce úlohy"], ["t", M.tsL, "gt", "📝 Testy"]].filter(g => g[1].length);
   const fc = (k, i) => i === 0 && k !== "h" ? (k === "d" ? " du1" : " ts1") : "";
   const hd = (x, i, k) => `<th class="rot ce${fc(k, i)}" data-ren="${esc(x)}" title="${esc(disp(x) + (disp(x) !== x ? "\n(pôvodne: " + x + ")" : "") + "\nklikni pre premenovanie")}"><div>${esc(disp(x))}</div></th>`;
-  let h = `<div class="tw"><table><thead><tr class="grp"><th class="gx"></th>${GR.map(([k, L, c, t]) => `<th class="${c}${fc(k, 0)}" colspan="${L.length}">${t} · váha ${wtxt(W_OF[k])}</th>`).join("")}<th class="gx" colspan="4"></th></tr>
-    <tr class="cols"><th class="l">Žiak</th>${GR.map(([k, L]) => L.map((x, i) => hd(x, i, k)).join("")).join("")}<th class="du1">Hodiny</th><th>DÚ</th><th>Testy</th><th>Vážený<br>priemer</th></tr></thead><tbody>`;
+  let h = `<div class="tw"><table><thead><tr class="grp"><th class="gx"></th>${GR.map(([k, L, c, t]) => `<th class="${c}${fc(k, 0)}" colspan="${L.length}">${t} · váha ${wtxt(W_OF[k])}</th>`).join("")}<th class="gx" colspan="4"></th><th class="gk">🔁 bez váhy</th></tr>
+    <tr class="cols"><th class="l">Žiak</th>${GR.map(([k, L]) => L.map((x, i) => hd(x, i, k)).join("")).join("")}<th class="du1">Hodiny</th><th>DÚ</th><th>Testy</th><th>Vážený<br>priemer</th><th class="ok1" title="priemer známok z opakovania na začiatku hodín; do váženého priemeru sa nepočíta">Opakovanie<br>ø</th></tr></thead><tbody>`;
   const cell = (s, x, k, i) => { const sid = s.st ? s.st.id : menoKey(s.meno), c = s.cells[x], cls = (k === "d" ? "dcol" : k === "t" ? "tcol" : "") + fc(k, i), ed = `data-ed="${esc(s.key + "||" + x)}" data-who="${esc(s.meno)}"`;
     if (!c && !M.own(s, x)) return `<td class="${cls}"></td>`;
     if (!c) { const num = (x.match(/^\d+(?:\.\d+)+/) || [""])[0]; return `<td class="${cls}">${k === "h" && num && roz.has(sid + "|" + num) ? `<span class="zr ce" ${ed} data-tip="rozpracovaná, ešte neodovzdaná – klikni pre zadanie známky"></span>` : `<span class="zn ce" ${ed} data-tip="${esc(s.meno)} – ${esc(disp(x))}: neodovzdané – klikni pre zadanie známky"></span>`}</td>`; }
@@ -555,10 +577,28 @@ function viewTab(V, R, M) {
   const ma = (s, L) => L.filter(x => s.cells[x] && (s.cells[x].list.length || s.cells[x].z)).length;
   M.st.forEach(s => {
     h += `<tr><th class="l${s.st ? " ce" : ""}"${s.st ? ` data-st="${esc(s.st.id)}" title="klikni pre opravu mena"` : ""}>${esc(s.meno)}${s.st && s.st.km && s.st.km !== s.st.sk ? ` <span class="muted" style="font-weight:400;font-size:12px">${esc(s.st.km)}</span>` : ""}</th>` + GR.map(([k, L]) => L.map((x, i) => cell(s, x, k, i)).join("")).join("") +
-      `<td class="du1">${ma(s, M.hodL)} / ${M.hodL.filter(x => M.own(s, x)).length}</td><td>${ma(s, M.duL)} / ${M.duL.filter(x => M.own(s, x)).length}</td><td>${ma(s, M.tsL)} / ${M.tsL.filter(x => M.own(s, x)).length}</td><td><b data-tip="${esc(`hodiny: ${s.w.nh} × váha ${wtxt(W_HOD)}, DÚ: ${s.w.nd} × váha ${wtxt(W_DU)}, testy: ${s.w.nt} × váha ${wtxt(W_TEST)}`)}">${f2(s.w.v)}</b></td></tr>`; });
-  h += `</tbody></table></div><div class="lg">${[1, 2, 3, 4, 5].map(z => `<span><i style="background:${COLS[z]}"></i>${z}</span>`).join("")}<span><i style="background:#F1F3F7"></i>neodovzdané</span><span><i style="background:#FFF8E5;border:2px dashed #F2A516"></i>rozpracovaná</span><span>malé číslo = počet pokusov</span><span><i style="background:#fff;border:2px solid #16213A"></i><b>tučné na bielom</b> = nová známka od ${esc(novOdText())} (na prepis do EduPage)</span><span>⏰ = dorobená chýbajúca úloha (hodina/test po 15:00 v deň hodiny, DÚ po 7 dňoch)</span><span><i style="background:#fff;box-shadow:0 0 0 2px #7A3FC2"></i>✎ známka zmenená tebou (klikni na ľubovoľné políčko); ak ju žiak neskôr odovzdá na lepšiu známku, platí tá lepšia</span><span>Vážený priemer = (Σ známka × váha) / Σ váh; hodina 0,5, DÚ 0,25, test 1</span></div>`;
+      `<td class="du1">${ma(s, M.hodL)} / ${M.hodL.filter(x => M.own(s, x)).length}</td><td>${ma(s, M.duL)} / ${M.duL.filter(x => M.own(s, x)).length}</td><td>${ma(s, M.tsL)} / ${M.tsL.filter(x => M.own(s, x)).length}</td><td><b data-tip="${esc(`hodiny: ${s.w.nh} × váha ${wtxt(W_HOD)}, DÚ: ${s.w.nd} × váha ${wtxt(W_DU)}, testy: ${s.w.nt} × váha ${wtxt(W_TEST)}`)}">${f2(s.w.v)}</b></td><td class="ok1">${s.opk.length ? `<button type="button" class="opz" data-opz="${esc(s.key)}" data-tip="${esc(`Opakovania: ${s.opk.map(e => e.v.z).join(", ")}\nklikni pre podrobnosti`)}">${f2(s.opa)}<i>${s.opk.length}×</i></button>` : "–"}</td></tr>`; });
+  OPKS = new Map(M.st.map(s => [s.key, s]));
+  h += `</tbody></table></div><div class="lg">${[1, 2, 3, 4, 5].map(z => `<span><i style="background:${COLS[z]}"></i>${z}</span>`).join("")}<span><i style="background:#F1F3F7"></i>neodovzdané</span><span><i style="background:#FFF8E5;border:2px dashed #F2A516"></i>rozpracovaná</span><span>malé číslo = počet pokusov</span><span><i style="background:#fff;border:2px solid #16213A"></i><b>tučné na bielom</b> = nová známka od ${esc(novOdText())} (na prepis do EduPage)</span><span>⏰ = dorobená chýbajúca úloha (hodina/test po 15:00 v deň hodiny, DÚ po 7 dňoch)</span><span><i style="background:#fff;box-shadow:0 0 0 2px #7A3FC2"></i>✎ známka zmenená tebou (klikni na ľubovoľné políčko); ak ju žiak neskôr odovzdá na lepšiu známku, platí tá lepšia</span><span>Vážený priemer = (Σ známka × váha) / Σ váh; hodina 0,5, DÚ 0,25, test 1</span><span>🔁 Opakovanie ø = priemer známok z opakovania na začiatku hodín (platí prvý pokus); do váženého priemeru sa nepočíta, klikni pre podrobnosti</span></div>`;
   return h;
 }
+/* ---------- okno so známkami z opakovania jedného žiaka ---------- */
+let OPKS = new Map(), OPZ = null;
+const opzZavri = () => { $("#opbox").style.display = "none"; OPZ = null; };
+function opzKresli() { const s = OPKS.get(OPZ), L = s ? s.opk : []; if (!L.length) { opzZavri(); return; }
+  $("#opbox").innerHTML = `<div class="oh"><div><b>🔁 ${esc(s.meno)}</b><div class="muted">Opakovania, ${esc(obdNazov())}. Platí prvý pokus.</div></div><span class="oa">ø ${f2(s.opa)}</span></div><div class="ol">${L.slice().reverse().map((e, i) => { const n = opakNazov(e.v.hod); return `<div class="or"><span class="z z${e.v.z}">${e.v.z}</span><div class="ot"><b>Na hodine ${esc(n.c)}</b>${n.z ? `<span>z hodiny ${esc(n.z)}</span>` : ""}<span class="muted">${esc(e.v.body)} · ${esc(fmt(e.v.cas))}${e.n > 1 ? ` · pokusov: ${e.n}` : ""}</span></div><button type="button" class="ox" data-opdel="${L.length - 1 - i}" title="vymazať túto známku" aria-label="Vymazať známku z opakovania ${esc(n.c)}">🗑</button></div>`; }).join("")}</div><div class="err" id="opE" style="min-height:0"></div><button type="button" class="btn sec" data-opzno>Zavrieť</button>`; }
+function opzOtvor(b) { OPZ = b.dataset.opz; edClose(); nmClose(); opzKresli(); if (!OPZ) return; const r = b.getBoundingClientRect(), x = $("#opbox"); x.style.display = "block"; x.style.left = Math.max(8, Math.min(r.right - x.offsetWidth, innerWidth - x.offsetWidth - 8)) + "px"; const v = x.offsetHeight; x.style.top = (r.bottom + 8 + v > innerHeight ? Math.max(8, Math.min(r.top - v - 8, innerHeight - v - 8)) : r.bottom + 8) + "px"; tip.style.display = "none"; }
+document.addEventListener("click", async e => {
+  const o = e.target.closest("[data-opz]"); if (o) { opzOtvor(o); return; }
+  const bx = e.target.closest("#opbox"); if (!bx) { if (OPZ && e.target.isConnected) opzZavri(); return; }
+  if (e.target.closest("[data-opzno]")) { opzZavri(); return; }
+  const d = e.target.closest("[data-opdel]"); if (!d) return; const s = OPKS.get(OPZ), it = s && s.opk[+d.dataset.opdel]; if (!it) return;
+  if (d.dataset.ok !== "1") { d.dataset.ok = "1"; d.classList.add("naozaj"); d.textContent = "Vymazať?"; return; }
+  d.disabled = true; d.textContent = "Mažem…"; const kto = OPZ;
+  try { const r = await api({ akcia: "zmazat", heslo: heslo(), items: s.opkV.filter(v => v.hod === it.v.hod).map(v => ({ cas: v.cas, meno: v.menoRaw, hodina: v.hodRaw })) }); if (!r.ok) throw new Error(r.err); await load(heslo()); OPZ = kto; if (OPKS.has(kto)) opzKresli(); else opzZavri(); oznam("Známka z opakovania je vymazaná"); }
+  catch (er) { d.disabled = false; d.textContent = "🗑"; d.dataset.ok = ""; d.classList.remove("naozaj"); const E = $("#opE"); if (E) E.textContent = "Nepodarilo sa vymazať, skús znova."; } });
+document.addEventListener("keydown", e => { if (e.key === "Escape") opzZavri(); });
+addEventListener("scroll", () => { if (OPZ) opzZavri(); }, { passive: true });
 function viewHod(V, R, M) {
   if (!M.hod.length) return `<div class="empty">Žiadne hodiny pre zvolený filter.</div>`;
   let h = `<div class="tw"><table><thead><tr><th class="l">Hodina</th><th>Odovzdalo</th><th>Priemerná známka</th><th>Úspešnosť</th><th class="l">Rozloženie známok</th><th class="l">Ešte nemajú</th></tr></thead><tbody>`;
@@ -616,7 +656,7 @@ async function kopiruj(t, b) { try { await navigator.clipboard.writeText(t); } c
 function viewNep() {
   const g = new Map(); nepriradene().forEach(x => { const e = g.get(x.alias) || { meno: x.meno, tr: new Set(), hod: new Set(), n: 0, cas: 0 }; e.tr.add(x.triedaZ || "—"); e.hod.add(x.hod); e.n++; e.cas = Math.max(e.cas, x.cas || 0); g.set(x.alias, e); });
   const sk = RAW.RS.G.map(gr => `<optgroup label="${esc(gr.id)}">${gr.st.map(s => `<option value="${esc(s.id)}">${esc(s.pr + " " + s.me)}</option>`).join("")}</optgroup>`).join("");
-  const skr = RAW.V.concat(RAW.R).filter(x => x.skry || x.rucne), skrA = new Map(); skr.forEach(x => skrA.set(x.alias, x));
+  const skr = RAW.V.concat(RAW.OPAK, RAW.R).filter(x => x.skry || x.rucne), skrA = new Map(); skr.forEach(x => skrA.set(x.alias, x));
   let h = `<p class="muted" style="margin-top:0">Odovzdania, ktoré sa nepodarilo spárovať so žiakom zo zoznamu (preklep, prezývka, skúška). Vyber žiaka alebo „Skryť“ – priradenie sa uloží do tabuľky (hárok <b>Priradenia</b>) a platí natrvalo. <b>🗑 Vymazať</b> odstráni záznamy natrvalo z výsledkov aj z rozpracovaných (pre istotu sa skopírujú do hárku <b>Vymazané</b>).</p>`;
   if (!g.size) h += `<div class="empty">Všetko je priradené ✓</div>`;
   else h += `<div class="tw"><table><thead><tr><th class="l">Zapísal(a) sa ako</th><th>Zapísaná trieda</th><th>Odovzdaní</th><th class="l">Hodiny</th><th>Naposledy</th><th class="l">Priradiť k</th></tr></thead><tbody>${[...g.entries()].sort((a, b) => b[1].cas - a[1].cas).map(([al, e]) => `<tr><th class="l">${esc(e.meno)}</th><td>${esc([...e.tr].join(", "))}</td><td>${e.n}</td><td class="l miss" style="color:var(--muted)">${esc([...e.hod].slice(0, 4).join(", "))}${e.hod.size > 4 ? " …" : ""}</td><td>${esc(fmt(e.cas))}</td><td class="l"><select data-al="${esc(al)}" data-tr="${esc([...e.tr][0])}" style="max-width:230px;border:1px solid var(--line);border-radius:8px;padding:5px"><option value="">— vyber žiaka —</option><option value="SKRYŤ">🙈 Skryť (skúška, nepatrí sem)</option>${sk}</select> <button class="btn" data-save style="padding:5px 10px">Uložiť</button> <button class="btn" data-del="${esc(al)}" data-n="${e.n}" style="padding:5px 10px;background:var(--g5)">🗑 Vymazať</button></td></tr>`).join("")}</tbody></table></div>`;
@@ -673,13 +713,14 @@ function loadXLSX() { return window.XLSX ? Promise.resolve(window.XLSX) : new Pr
 const skupNazov = () => { const o = $("#fTrieda"); return o.value === "*" ? "všetky skupiny" : o.value; };
 $("#csv").onclick = async () => { const b = $("#csv"), o = b.textContent; b.disabled = true; b.textContent = "Pripravujem…";
   try { const X = await loadXLSX(), { V } = filtered(), M = matrix(V);
-    const head = ["Priezvisko", "Meno", "Skupina", ...M.hodL.map(disp), ...M.duL.map(disp), ...M.tsL.map(disp), "Hodiny (odovzd.)", "DÚ (odovzd.)", "Testy (odovzd.)", "Vážený priemer"];
-    const rows = M.st.map(s => [s.st ? s.st.pr : s.meno, s.st ? s.st.me : "", s.st ? s.st.sk : "", ...M.hod.map(x => s.cells[x] && s.cells[x].z ? s.cells[x].z : ""), s.w.nh, s.w.nd, s.w.nt, s.w.v == null ? "" : Math.round(s.w.v * 100) / 100]);
-    const aoa = [[`Prehľad známok – ${skupNazov()}`], [`Obdobie: ${obdNazov()} · pokusy: ${$("#fPokus").options[$("#fPokus").selectedIndex].text} · váha hodina 0,5, DÚ 0,25, test 1 · export ${fmt(Date.now())}`], [], ["", "", "", ...M.hodL.map((_, i) => i ? "" : "HODINY (váha 0,5)"), ...M.duL.map((_, i) => i ? "" : "DOMÁCE ÚLOHY (váha 0,25)"), ...M.tsL.map((_, i) => i ? "" : "TESTY (váha 1)"), "", "", "", ""], head, ...rows];
-    const ws = X.utils.aoa_to_sheet(aoa); ws["!cols"] = [{ wch: 16 }, { wch: 14 }, { wch: 11 }, ...M.hod.map(() => ({ wch: 6 })), { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 10 }]; ws["!freeze"] = { xSplit: 2, ySplit: 5 }; ws["!autofilter"] = { ref: X.utils.encode_range({ s: { r: 4, c: 0 }, e: { r: 4 + rows.length, c: head.length - 1 } }) };
+    const head = ["Priezvisko", "Meno", "Skupina", ...M.hodL.map(disp), ...M.duL.map(disp), ...M.tsL.map(disp), "Hodiny (odovzd.)", "DÚ (odovzd.)", "Testy (odovzd.)", "Vážený priemer", "Opakovanie ø (bez váhy)", "Opakovaní"];
+    const rows = M.st.map(s => [s.st ? s.st.pr : s.meno, s.st ? s.st.me : "", s.st ? s.st.sk : "", ...M.hod.map(x => s.cells[x] && s.cells[x].z ? s.cells[x].z : ""), s.w.nh, s.w.nd, s.w.nt, s.w.v == null ? "" : Math.round(s.w.v * 100) / 100, s.opa == null ? "" : Math.round(s.opa * 100) / 100, s.opk.length]);
+    const aoa = [[`Prehľad známok – ${skupNazov()}`], [`Obdobie: ${obdNazov()} · pokusy: ${$("#fPokus").options[$("#fPokus").selectedIndex].text} · váha hodina 0,5, DÚ 0,25, test 1 · export ${fmt(Date.now())}`], [], ["", "", "", ...M.hodL.map((_, i) => i ? "" : "HODINY (váha 0,5)"), ...M.duL.map((_, i) => i ? "" : "DOMÁCE ÚLOHY (váha 0,25)"), ...M.tsL.map((_, i) => i ? "" : "TESTY (váha 1)"), "", "", "", "", "", ""], head, ...rows];
+    const ws = X.utils.aoa_to_sheet(aoa); ws["!cols"] = [{ wch: 16 }, { wch: 14 }, { wch: 11 }, ...M.hod.map(() => ({ wch: 6 })), { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 10 }, { wch: 12 }, { wch: 9 }]; ws["!freeze"] = { xSplit: 2, ySplit: 5 }; ws["!autofilter"] = { ref: X.utils.encode_range({ s: { r: 4, c: 0 }, e: { r: 4 + rows.length, c: head.length - 1 } }) };
     const ws2 = X.utils.aoa_to_sheet([["Dátum a čas", "Priezvisko", "Meno", "Skupina", "Zapísal(a) sa ako", "Zapísaná trieda", "Hodina", "Body", "Úspešnosť %", "Známka"], ...V.slice().sort((a, b) => a.cas - b.cas).map(v => [fmt(v.cas), v.st ? v.st.pr : "", v.st ? v.st.me : "", v.st ? v.st.sk : "", v.meno, v.triedaZ, v.hod, v.body, v.pct == null ? "" : v.pct, v.z || ""])]);
     ws2["!cols"] = [{ wch: 17 }, { wch: 16 }, { wch: 14 }, { wch: 11 }, { wch: 22 }, { wch: 10 }, { wch: 40 }, { wch: 14 }, { wch: 10 }, { wch: 7 }];
     const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, "Známky"); X.utils.book_append_sheet(wb, ws2, "Odovzdania");
+    if (M.st.some(s => s.opk.length)) { const w3 = X.utils.aoa_to_sheet([["Priezvisko", "Meno", "Skupina", "Na hodine", "Opakovanie z hodiny", "Body", "Známka", "Dátum a čas", "Pokusov"], ...M.st.flatMap(s => s.opk.map(e => { const n = opakNazov(e.v.hod); return [s.st ? s.st.pr : s.meno, s.st ? s.st.me : "", s.st ? s.st.sk : "", n.c, n.z, e.v.body, e.v.z, fmt(e.v.cas), e.n]; }))]); w3["!cols"] = [{ wch: 16 }, { wch: 14 }, { wch: 11 }, { wch: 10 }, { wch: 45 }, { wch: 12 }, { wch: 8 }, { wch: 17 }, { wch: 8 }]; X.utils.book_append_sheet(wb, w3, "Opakovania"); }
     if (RAW.roster && KAT) { const C = chybaju(V, M); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([["Priezvisko", "Meno", "Skupina", "Počet", "Chýbajúca hodina / DÚ / test", "Odkaz"], ...C.flatMap(x => x.miss.map(m => [x.s.st.pr, x.s.st.me, x.s.st.sk, x.miss.length, m.nazov, m.url]))]), "Chýbajúce"); }
     X.writeFile(wb, `prehlad-${skupNazov().replace(/[^\w.-]+/g, "_")}-${obdNazov().replace(/[^\w.-]+/g, "_")}.xlsx`);
   } catch (e) { alert("Export sa nepodaril (nenačítala sa knižnica pre Excel). Skontroluj internet a skús znova."); }
@@ -690,8 +731,8 @@ $("#prn").onclick = () => { const { V } = filtered(), M = matrix(V);
   const html = groups.map((g, gi) => { const st = g ? M.st.filter(s => s.st && s.st.sk === g) : M.st; if (!st.length) return "";
     const hd = (x, i, du) => `<th class="v${du && i === 0 ? " d1" : ""}"><div>${esc((x = disp(x)).length > 38 ? x.slice(0, 37) + "…" : x)}</div></th>`;
     return `<div style="${gi ? "break-before:page;" : ""}"><h2>Prehľad známok – ${esc(g || skupNazov())}</h2><div class="pm">Obdobie: ${esc(obdNazov())} · ${esc($("#fPokus").options[$("#fPokus").selectedIndex].text)} · váha: hodina 0,5, DÚ 0,25, test 1 · vytlačené ${esc(fmt(Date.now()))}</div>
-    <table><thead><tr><th>č.</th><th class="n">Žiak</th>${M.hodL.map((x, i) => hd(x, i, false)).join("")}${M.duL.map((x, i) => hd(x, i, true)).join("")}${M.tsL.map((x, i) => hd(x, i, true)).join("")}<th class="d1">Hod.</th><th>DÚ</th><th>Testy</th><th>Vážený<br>priemer</th></tr></thead><tbody>${st.map((s, i) => `<tr><td>${i + 1}</td><td class="n"><b>${esc(s.st ? s.st.pr + " " + s.st.me : s.meno)}</b></td>${M.hod.map((x, j) => { const c = s.cells[x]; return `<td${j === M.hodL.length || j === M.hodL.length + M.duL.length ? ' class="d1"' : ""}>${c && c.z ? (c.nova ? `<b style="font-size:10.5pt">${c.z}</b>` : c.z) + (c.op ? "*" : "") : c && c.list.length ? "?" : "–"}</td>`; }).join("")}<td class="d1">${s.w.nh}/${M.hodL.filter(x => M.own(s, x)).length}</td><td>${s.w.nd}/${M.duL.filter(x => M.own(s, x)).length}</td><td>${s.w.nt}/${M.tsL.filter(x => M.own(s, x)).length}</td><td><b>${f2(s.w.v)}</b></td></tr>`).join("")}</tbody></table>
-    <div class="foot">– = neodovzdané · * = známka upravená učiteľom · <b>tučné</b> = nová známka od ${esc(novOdText())} · Vážený priemer = Σ(známka × váha) / Σ váh</div></div>`; }).join("");
+    <table><thead><tr><th>č.</th><th class="n">Žiak</th>${M.hodL.map((x, i) => hd(x, i, false)).join("")}${M.duL.map((x, i) => hd(x, i, true)).join("")}${M.tsL.map((x, i) => hd(x, i, true)).join("")}<th class="d1">Hod.</th><th>DÚ</th><th>Testy</th><th>Vážený<br>priemer</th><th>Opak.<br>ø</th></tr></thead><tbody>${st.map((s, i) => `<tr><td>${i + 1}</td><td class="n"><b>${esc(s.st ? s.st.pr + " " + s.st.me : s.meno)}</b></td>${M.hod.map((x, j) => { const c = s.cells[x]; return `<td${j === M.hodL.length || j === M.hodL.length + M.duL.length ? ' class="d1"' : ""}>${c && c.z ? (c.nova ? `<b style="font-size:10.5pt">${c.z}</b>` : c.z) + (c.op ? "*" : "") : c && c.list.length ? "?" : "–"}</td>`; }).join("")}<td class="d1">${s.w.nh}/${M.hodL.filter(x => M.own(s, x)).length}</td><td>${s.w.nd}/${M.duL.filter(x => M.own(s, x)).length}</td><td>${s.w.nt}/${M.tsL.filter(x => M.own(s, x)).length}</td><td><b>${f2(s.w.v)}</b></td><td>${f2(s.opa)}</td></tr>`).join("")}</tbody></table>
+    <div class="foot">– = neodovzdané · * = známka upravená učiteľom · <b>tučné</b> = nová známka od ${esc(novOdText())} · Vážený priemer = Σ(známka × váha) / Σ váh · Opak. ø = priemer z opakovaní, do váženého sa nepočíta</div></div>`; }).join("");
   tlacHTML(html || "<p>Žiadne údaje.</p>", "landscape"); };
 function tlacPiny() { const { V } = filtered(), M = matrix(V), st = M.st.filter(s => s.st); if (!st.some(s => s.st.pin)) { alert("PIN-y sa nenačítali. V Apps Scripte spusti funkciu doplnPiny a potom stránku obnov."); return; }
   tlacHTML(`<div class="slips">${st.map(s => `<div class="slip"><b>${esc(s.st.me + " " + s.st.pr)}</b> · ${esc(s.st.sk)}<br>Výsledky a chýbajúce úlohy: <b>gymrs.eu/student</b><br>Priezvisko: <b>${esc(s.st.pr)}</b><br>PIN: <span class="pin">${esc(s.st.pin || "—")}</span></div>`).join("")}</div>`, "portrait"); }

@@ -1,4 +1,4 @@
-/* ===== DURINA – spoločný súbor praktických úloh (gymrs.eu/durina.js), v1.8 =====
+/* ===== DURINA – spoločný súbor praktických úloh (gymrs.eu/durina.js), v1.9 =====
    Stavebnica úloh, ich animácie, orientačné odpočítavanie a opravy PIN-u a posuvníkov.
    Hodina ho načíta riadkom <script src="durina.js"></script> PRED svojím skriptom, úlohy definuje cez ptDef a DURINA.…
    a tesne pred výpočtom bodov (const MAX) zavolá DURINA.install({ min: 30 }).
@@ -8,7 +8,7 @@
    fill (naplň úložisko), page (nastav stranu a okraje). Na obrázky k fault: files (okno so zoznamom súborov alebo nastavení), tree (strom priečinkov),
    sheet (tabuľka s bunkami), track (časová os zvuku alebo videa). pic (vlastný živý obrázok k nastavovaniu hodnôt).
    OPAKOVANIE (od v1.5): ak má hodina otázky v súbore opakovanie-<trieda>.js, durina.js jej sama pridá 1. zastávku
-   „Opakovanie z minulej hodiny“ (iba pre žiaka, nič sa neodosiela). Súbor hodiny sa nemení. Zoznam tried je v OPAK_TRIEDY na konci. */
+   „Opakovanie z minulej hodiny“ (od v1.9 sa známka zapíše do prehľadu učiteľa a žiaka, do váženého priemeru sa nepočíta). Súbor hodiny sa nemení. Zoznam tried je v OPAK_TRIEDY na konci. */
 const DURINA = (() => {
   const INK = "#16213A", BL = "#2F5BEA", MET = "#C9CDD6", MS = "#7D8596";
   const TX = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.fs || 13}" ${o.a ? `text-anchor="${o.a}"` : ""} fill="${o.c || INK}" font-weight="${o.b ? 700 : 400}"${o.mono ? ` font-family="Consolas,monospace"` : ""}>${s}</text>`;
@@ -143,7 +143,7 @@ const DURINA = (() => {
   /* vlastný obrázok, ktorý sa mení podľa nastavených hodnôt: zákazka navyše { h, al: popis, draw: v => svg } */
   function pic(id, zaks) { return zaks.map((z, i) => Object.assign({ live: 1 }, z, { scene: () => wrap(svg(720, z.h || 220, z.draw(V(id, i)), z.al || "Obrázok k zákazke"), id, i) })); }
 
-  /* ================= OPAKOVANIE z minulej hodiny (1. zastávka, iba pre žiaka) =================
+  /* ================= OPAKOVANIE z minulej hodiny (1. zastávka) =================
      Otázky A, B, C, D sú v súbore opakovanie-<trieda>.js: OPAKOVANIE["6.2"] = { z: "6.1", nazov, qs: [{ id, q, pic: svg, al, o: [správna, nesprávna ×3], why }] }
      Každá otázka = 1 bod. Žiak hneď po vyhodnotení vidí body, známku a správne odpovede. Učiteľovi sa nič neodosiela a nikde sa to nezapočítava. */
   /* obrázky k otázkam opakovania (640 × 150): K = karty vedľa seba, W = okno prehliadača, T = veľký text */
@@ -167,11 +167,18 @@ const DURINA = (() => {
   const op = () => { if (!S.op) { S.op = { a: {}, n: OPK.qs.length }; save(); } return S.op; };
   const opHotovo = () => !!(S.op && (S.op.done || S.op.skip));
   const opZn = (b, n) => { const p = Math.round(b / n * 100); return p >= 90 ? 1 : p >= 75 ? 2 : p >= 50 ? 3 : p >= 30 ? 4 : 5; };
+  /* známka z opakovania ide tým istým formulárom ako výsledok hodiny, pod názvom „OPAKOVANIE 6.2 (z hodiny 6.1 …)“; do váženého priemeru sa nepočíta a platí prvý pokus */
+  let opIde = 0, opChyba = 0;
+  const opStav = () => { const Q = S.op || {}; return Q.send ? (opChyba ? "⚠️ Známku sa nepodarilo odoslať (asi nie je internet). Pokračuj ďalej, odošle sa sama neskôr." : "⏳ Známka sa zapisuje do prehľadu…") : Q.sent ? "✅ Známka je zapísaná v tvojom prehľade (gymrs.eu/student)." : ""; };
+  const opUkaz = () => { const e = document.getElementById("opsend"); if (e) e.textContent = opStav(); };
+  function opPosli(k, O) { const Q = S.op; if (!Q || !Q.send || !Q.done || opIde || typeof RESULTS_FORM === "undefined") return; const E = RESULTS_FORM.entries, N = O.qs.length, p = new URLSearchParams();
+    p.set(E.meno, S.name.trim()); p.set(E.trieda, S.cls.trim()); p.set(E.hodina, `OPAKOVANIE ${k} (z hodiny ${O.z} ${O.nazov})`); p.set(E.body, `${Q.body}/${N} (${Math.round(Q.body / N * 100)} %)`); p.set(E.detail, String(opZn(Q.body, N)));
+    opIde = 1; fetch(RESULTS_FORM.post, { method: "POST", mode: "no-cors", body: p }).then(() => { opIde = opChyba = 0; if (S.op && S.op.send) { delete S.op.send; S.op.sent = 1; save(); } opUkaz(); }).catch(() => { opIde = 0; opChyba = 1; opUkaz(); }); }
   function opView() { const O = OPK, P = op(), N = O.qs.length;
     if (P.skip) return head() + `<p>Túto hodinu si začal ešte pred zmenou opakovania. Nemusíš ho robiť, pokračuj ďalej.</p>` + nextBar();
     const done = !!P.done, n = O.qs.filter(q => P.a[q.id] === undefined).length;
-    const top = done ? `<div class="opres"><span class="n">${P.body} / ${N}</span><div class="tx"><b>Opakovanie máš hotové.</b><br>Pozri si pri otázkach správne odpovede a vysvetlenie.</div><div class="grade"><b>${opZn(P.body, N)}</b><span>známka</span></div></div>`
-      : `<p>Odpovedz na <b>${N} otázok</b> z minulej hodiny <b>${O.z} ${O.nazov}</b>. Pri každej je správna jedna odpoveď. Potom hneď uvidíš body, známku a správne odpovede s vysvetlením. Je to <b>iba pre teba</b>, výsledok sa nikam neposiela ani nezapočítava.</p>`;
+    const top = done ? `<div class="opres"><span class="n">${P.body} / ${N}</span><div class="tx"><b>Opakovanie máš hotové.</b><br>Pozri si pri otázkach správne odpovede a vysvetlenie.${P.send || P.sent ? `<br><span id="opsend" role="status">${opStav()}</span>` : ""}</div><div class="grade"><b>${opZn(P.body, N)}</b><span>známka</span></div></div>`
+      : `<p>Odpovedz na <b>${N} otázok</b> z minulej hodiny <b>${O.z} ${O.nazov}</b>. Pri každej je správna jedna odpoveď. Potom hneď uvidíš body, známku a správne odpovede s vysvetlením. Známka sa zapíše do tvojho prehľadu a <b>vidí ju aj učiteľ</b>. Do váženého priemeru sa nepočíta. Platí <b>prvý pokus</b>.</p>`;
     const qs = ord("opak:qo", O.qs.map(q => q.id)).map(id => O.qs.find(q => q.id === id)).filter(Boolean).map((q, i) => { const a = P.a[q.id], ok = a === 0;
       return `<section class="tq opq"><div class="qh"><span class="qn">${i + 1}</span><span>${q.q}</span><span class="pt">${done ? (ok ? "✅ 1 / 1" : "❌ 0 / 1") : "1 bod"}</span></div>${q.pic ? `<figure class="tqfig ${done ? "done" : ""}">${rgb(svg(640, q.h || 150, typeof q.pic === "function" ? q.pic() : q.pic, q.al || "Obrázok k otázke"))}</figure>` : ""}<div class="opts">${ord("opak:" + q.id, q.o.map((_, k) => k)).map(k => `<button class="opt ${a === k ? "sel" : ""} ${done ? (k === 0 ? "ok" : a === k ? "bad" : "") : ""}" data-op="mc|${q.id}|${k}" aria-pressed="${a === k}" ${done ? "disabled" : ""}>${q.o[k]}</button>`).join("")}</div>${done ? `<div class="opfix ${ok ? "good" : "miss"}"><p><b>${ok ? "Správne:" : a !== undefined ? "Správna odpoveď:" : "Neodpovedal si. Správna odpoveď:"}</b> ${q.o[0]}</p><p>${q.why}</p></div>` : ""}</section>`; }).join("");
     const bar = done ? "" : `<div class="checkbar" id="opbar">${P.conf ? `<div><p style="margin:0"><b>Naozaj vyhodnotiť?</b> Odpovede sa už nebudú dať zmeniť.${n ? ` Nezodpovedané otázky (${n}) budú za 0 bodov.` : ""}</p><div class="confirm"><button class="primary" data-op="yes">Áno, vyhodnotiť</button><button class="ghost" data-op="no">Späť</button></div></div>`
@@ -195,10 +202,12 @@ const DURINA = (() => {
     { const f = go; go = function (i) { return f(S.started && !opHotovo() && i > 1 ? 1 : i); }; }
     { const f = pstBlocks; pstBlocks = function (root) { f(root); const id = STEPS[S.cur].id;
       if (id === "start") { root.querySelectorAll(".pform p").forEach(x => { if (/prvej zastávke/.test(x.textContent)) x.innerHTML = x.innerHTML.replace("prvej zastávke", "druhej zastávke"); });   /* tip: učivo je teraz o zastávku ďalej */
-        const l = root.querySelector(".mlist"); if (l) l.insertAdjacentHTML("beforebegin", `<p class="opnote">🔁 Na začiatku je <b>opakovanie z hodiny ${OPK.z}</b>: ${OPK.qs.length} otázok, asi ${OPK.min || 5} minút. Je iba pre teba, nikam sa neposiela ani nezapočítava. Čas hodiny sa začne odpočítavať až po ňom.</p>`); } }; }
+        const l = root.querySelector(".mlist"); if (l) l.insertAdjacentHTML("beforebegin", `<p class="opnote">🔁 Na začiatku je <b>opakovanie z hodiny ${OPK.z}</b>: ${OPK.qs.length} otázok, asi ${OPK.min || 5} minút. Známka sa zapíše do tvojho prehľadu, do váženého priemeru sa nepočíta. Čas hodiny sa začne odpočítavať až po ňom.</p>`); } }; }
+    addEventListener("online", () => opPosli(OPK.k, OPK));
+    { const f = renderTop; renderTop = function () { f(); opPosli(OPK.k, OPK); }; }
     const zmen = f => { const P = op(); if (P.done || P.skip || S.testLocked) return; f(P); save(); render(false); };
     document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-op]"); if (!b || b.disabled) return; e.stopImmediatePropagation(); const [t, id, x] = b.dataset.op.split("|");
-      if (t === "yes") { zmen(P => { P.done = true; delete P.conf; P.body = OPK.qs.filter(q => P.a[q.id] === 0).length; }); window.scrollTo(0, 0); return; }
+      if (t === "yes") { zmen(P => { P.done = true; P.send = 1; delete P.conf; P.body = OPK.qs.filter(q => P.a[q.id] === 0).length; }); window.scrollTo(0, 0); return; }
       zmen(P => { if (t === "ask") P.conf = 1; else { delete P.conf; if (t === "mc") P.a[id] = +x; } }); }, true); }
 
   /* ================= správanie ================= */
@@ -269,7 +278,7 @@ const DURINA = (() => {
       dg.g.style.left = e.clientX + 12 + "px"; dg.g.style.top = e.clientY + 10 + "px"; const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(dg.sv.getScreenCTM().inverse()), y = plug.y[id](+i); dg.p.setAttribute("d", `M166 ${y} C260 ${y} ${q.x - 80} ${q.y} ${q.x} ${q.y}`); });
     document.addEventListener("pointerup", e => { if (!dg) return; const w = dg; stop(); if (!w.g) return; const [id, , , c] = w.b.dataset.nw.split("|"), t = document.elementFromPoint(e.clientX, e.clientY), h = t && t.closest(`.hz[data-nw^="${id}|"]`); const kill = x => { x.stopImmediatePropagation(); x.preventDefault(); }; window.addEventListener("click", kill, { capture: true, once: true }); setTimeout(() => window.removeEventListener("click", kill, true), 50); if (h) { last = null; set(h, c); } });
     document.addEventListener("pointercancel", stop); }
-  return { ver: "1.8", install, fill, page, files, tree, sheet, track, pic, plug, fault, list, screens, call, range, network, connect, H: { K: OPO.K, W: OPO.W, T: OPO.T, TX, EM, RC, wire, dots, bob, blink, wave, shape, sbars, G } };
+  return { ver: "1.9", install, fill, page, files, tree, sheet, track, pic, plug, fault, list, screens, call, range, network, connect, H: { K: OPO.K, W: OPO.W, T: OPO.T, TX, EM, RC, wire, dots, bob, blink, wave, shape, sbars, G } };
 })();
 /* triedy, ktoré už majú otázky na opakovanie (súbor opakovanie-<trieda>.js) */
 const OPAK_TRIEDY = ["sekunda", "tercia", "1rocnik", "2rocnik"];
