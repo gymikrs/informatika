@@ -56,6 +56,7 @@ tbody tr:hover td,tbody tr:hover th{background:#F7FAFF}
 .dist i{display:block;height:100%}
 .bar{height:10px;border-radius:5px;background:#E9EDF3;overflow:hidden;min-width:110px}
 .bar i{display:block;height:100%;background:var(--blue2)}
+.roz-h i{background:var(--g1)}.roz-t i{background:var(--g4)}.roz-r i{background:var(--g3)}.rozz{display:flex;justify-content:space-between;gap:12px;margin-bottom:4px}.rozz small{color:var(--muted);font-weight:700;white-space:nowrap}.rozpin{font-size:15px;letter-spacing:1px;font-variant-numeric:tabular-nums}.rozh{margin:4px 0 8px;font-size:16px;color:var(--blue)}.rozs{margin-bottom:18px}
 th.du1,td.du1{border-left:3px solid #7A3FC2!important}
 thead tr.grp th{position:sticky;top:0;z-index:3;font-size:12.5px;font-weight:800;color:#fff;padding:6px 8px;height:auto}
 thead tr.grp th.gh{background:var(--blue2)}thead tr.grp th.gd{background:#7A3FC2}thead tr.grp th.gx{background:#F5F7FA}
@@ -304,7 +305,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const strip = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const COLS = ["", "var(--g1)", "var(--g2)", "var(--g3)", "var(--g4)", "var(--g5)"];
-let RAW = null, VIEW = "tab", CELLS = new Map(), ALLS = { k: "cas", d: -1 }, ROZALL = false, KAT = null, OPM = new Map();
+let RAW = null, VIEW = "tab", CELLS = new Map(), ALLS = { k: "cas", d: -1 }, ROZNED = (() => { try { return localStorage.getItem("ucitelRozNed") === "1"; } catch (e) { return false; } })(), KAT = null, OPM = new Map();
 
 /* ---------- úprava údajov ---------- */
 const normTrieda = t => { let s = String(t || "").trim().toUpperCase().replace(/\s+/g, ""); if (!s) return "(bez triedy)"; s = s.replace(/^(\d)\.?([A-Z])$/, "$1.$2"); return s; };
@@ -399,9 +400,11 @@ function matcher(RS, prir) {
   };
 }
 
+/* PIN z hodiny (žiak si ho vymyslel sám); tabuľka môže z „0001“ urobiť číslo 1 */
+const pinTxt = p => { const t = String(p == null ? "" : p).trim(); return /^\d{1,4}$/.test(t) ? t.padStart(4, "0") : t; };
 function prepare(d) {
   const VSE = (d.vysledky || []).map(r => { const p = parseBody(r[4]); return { cas: parseCas(r[0]), meno: normMeno(r[1]), mk: menoKey(r[1]), triedaZ: String(r[2] || "").trim(), trieda: normTrieda(r[2]), hod: hodKey(r[3]), menoRaw: String(r[1]), hodRaw: String(r[3]), body: r[4], ...p, z: zn(r[5]) }; }).filter(x => x.mk && x.hod), V = VSE.filter(x => !isOpak(x.hod)), OPAK = VSE.filter(x => isOpak(x.hod));
-  const R = (d.rozpracovane || []).map(r => ({ hod: hodKey(r[0]), meno: normMeno(r[1]), mk: menoKey(r[1]), triedaZ: String(r[2] || "").trim(), trieda: normTrieda(r[2]), stav: r[3], zast: r[4], body: r[5], cas: parseCas(r[6]) })).filter(x => x.mk);
+  const R = (d.rozpracovane || []).map(r => ({ hod: hodKey(r[0]), meno: normMeno(r[1]), mk: menoKey(r[1]), triedaZ: String(r[2] || "").trim(), trieda: normTrieda(r[2]), stav: r[3], zast: r[4], body: r[5], cas: parseCas(r[6]), pin: pinTxt(r[7]) })).filter(x => x.mk);
   const RS = buildRoster(d.triedy || []), M = matcher(RS, d.priradenia || []);
   [...V, ...OPAK, ...R].forEach(x => { const m = M(x.meno, x.triedaZ); x.st = m.st; x.alias = m.alias; x.skry = !!m.skry; x.rucne = !!m.rucne; if (x.st) x.trieda = x.st.sk; });
   const OP = new Map((d.opravy || []).map(o => [o[0] + "||" + hodFix(o[1]), { z: zn(o[2]), pov: o[3], pozn: o[4], kedy: parseCas(o[5]) }]));
@@ -583,11 +586,35 @@ function viewHod(V, R, M) {
 }
 const HOTOVO = /hotov|odovzd|ukon[cč]|dokon[cč]|vysled|odosl|finish|done/i;
 function rozHotove(r) { if (HOTOVO.test(String(r.stav || ""))) return true; const k = lessonKey(r.hod); if (!k) return false; const who = r.st ? r.st.id : r.mk; return RAW.V.some(v => (v.st ? v.st.id : v.mk) === who && lessonKey(v.hod) === k); }
+/* zastávky hodiny sa čítajú priamo zo súboru hodiny (const STEPS), takže fungujú aj pre nové hodiny */
+const ZAST = new Map();
+function zastavkyZ(t) { let m = /STEPS\.splice\(0, STEPS\.length,([\s\S]*?)\}\);/.exec(t) || /const STEPS\s*=\s*\[([\s\S]*?)\n?\];/.exec(t); if (!m) return []; return [...m[1].matchAll(/id:\s*"([^"]+)",\s*title:\s*"((?:[^"\\]|\\.)*)"/g)].filter(x => x[1] !== "start" && x[1] !== "vysledok").map(x => strip(x[2]).trim()); }
+function rozLes(r) { const g = r.st && RAW.RS.G.find(x => x.id === r.st.sk), cls = g ? roc2cls(g.roc || "") : "", n = strip(r.hod).trim(), T = (KAT || []).filter(l => strip(l.title).trim() === n); return T.find(l => l.cls.includes(cls)) || T[0] || (cls && lessonKey(r.hod) ? najdiHod(lessonKey(r.hod), cls, r.hod) : null); }
+let zastBezi = false;
+async function nacitajZast(urls) {
+  if (zastBezi || !urls.length) return; zastBezi = true;
+  const Q = urls.slice(), praca = async () => { while (Q.length) { const u = Q.shift(); try { const o = await fetch(u); ZAST.set(u, o.ok ? zastavkyZ(await o.text()) : []); } catch (e) { ZAST.set(u, []); } } };
+  await Promise.all([1, 2, 3, 4, 5, 6].map(praca)); zastBezi = false; if (VIEW === "roz" && RAW) render();
+}
+const rozTyp = r => rozHotove(r) ? "h" : /test/i.test(String(r.stav || "")) ? "t" : "r";
+const ROZT = { h: ["🟢", "hotové"], t: ["🟠", "píše záverečný test"], r: ["🟡", "rozpracované"] };
+function rozPos(r, typ) { const l = rozLes(r), Z = l && ZAST.get(l.url), n = Z ? Z.length : 0; if (typ === "h") return { pct: 100, txt: n ? n + " / " + n : "" }; const i = n ? Z.indexOf(strip(r.zast).trim()) : -1; return i < 0 ? null : { pct: Math.round((i + 1) / (n + 1) * 100), txt: (i + 1) + " / " + n }; }
+function rozSuhrn(X) {
+  const G = new Map(); X.forEach(x => { const sk = x.r.st ? x.r.st.sk : x.r.trieda, k = sk + "|" + (lessonKey(x.r.hod) || x.r.hod); if (!G.has(k)) G.set(k, { sk, hod: x.r.hod, key: lessonKey(x.r.hod), zi: new Map() }); const m = G.get(k).zi, who = x.r.st ? x.r.st.id : x.r.mk, p = { r: 1, t: 2, h: 3 }; if (!m.has(who) || p[x.typ] > p[m.get(who)]) m.set(who, x.typ); });
+  /* hotoví sú aj žiaci, ktorí odovzdali výsledok bez uloženej rozpracovanej hodiny */
+  RAW.V.forEach(v => { if (!v.st) return; const g = G.get(v.st.sk + "|" + lessonKey(v.hod)); if (g) g.zi.set(v.st.id, "h"); });
+  const L = [...G.values()].sort((a, b) => a.sk.localeCompare(b.sk, "sk", { numeric: true }) || hodSort(a.hod, b.hod)), viac = new Set(L.map(g => g.sk)).size > 1;
+  return `<div class="tw rozs"><table><thead><tr>${viac ? "<th>Skupina</th>" : ""}<th class="l">Hodina</th><th>🟢 Hotovo</th><th>🟠 Píše test</th><th>🟡 Rozpracované</th><th>⚪ Nezačali</th></tr></thead><tbody>${L.map(g => { const c = t => [...g.zi.values()].filter(x => x === t).length, N = RAW.roster ? (RAW.RS.G.find(x => x.id === g.sk) || { st: [] }).st.length : 0, nz = N ? Math.max(0, N - g.zi.size) : null, b = (n, f) => n ? `<b style="color:${f}">${n}</b>` : `<span class="muted">0</span>`; return `<tr>${viac ? `<td>${esc(g.sk)}</td>` : ""}<th class="l">${esc(g.hod)}</th><td>${b(c("h"), "var(--g1)")}</td><td>${b(c("t"), "#B4560B")}</td><td>${b(c("r"), "#8A6100")}</td><td>${nz == null ? "–" : nz}</td></tr>`; }).join("")}</tbody></table></div>`;
+}
 function viewRoz(V, R) {
-  const hot = R.filter(rozHotove), rows = (ROZALL ? R : R.filter(r => !hot.includes(r))).slice().sort((a, b) => (b.cas || 0) - (a.cas || 0));
-  const bar = `<div class="bar2"><label style="display:flex;gap:6px;align-items:center;font-size:13px;font-weight:700;color:var(--muted)"><input type="checkbox" id="rozAll"${ROZALL ? " checked" : ""}> zobraziť aj dokončené</label><span class="muted" style="font-size:13px">Skryté dokončené: ${hot.length} (žiak už má výsledok tej istej hodiny alebo je hodina označená ako odovzdaná)</span></div>`;
-  if (!rows.length) return bar + `<div class="empty">Žiadne rozpracované hodiny pre zvolený filter.</div>`;
-  return bar + `<div class="tw"><table><thead><tr><th class="l">Žiak</th><th>Skupina</th><th class="l">Hodina</th><th>Stav</th><th>Zastávka</th><th>Body</th><th>Naposledy uložené</th></tr></thead><tbody>${rows.map(r => `<tr${hot.includes(r) ? ' style="opacity:.55"' : ""}><th class="l">${esc(r.st ? r.st.zobraz : pekneMeno(r.meno))}</th><td>${esc(r.st ? r.st.sk : r.triedaZ)}</td><td class="l">${esc(r.hod)}</td><td>${esc(r.stav)}${hot.includes(r) ? " ✓" : ""}</td><td>${esc(r.zast)}</td><td>${esc(r.body)}</td><td>${esc(fmt(r.cas))}</td></tr>`).join("")}</tbody></table></div>`;
+  if (!R.length) return `<div class="empty">Žiadne uložené hodiny pre zvolený filter.</div>`;
+  const X = R.map(r => ({ r, typ: rozTyp(r) })), hot = X.filter(x => x.typ === "h").length, bezPin = !R.some(r => r.pin);
+  const rows = X.filter(x => !ROZNED || x.typ !== "h").sort((a, b) => (a.typ === "h") - (b.typ === "h") || (b.r.cas || 0) - (a.r.cas || 0));
+  if (KAT) nacitajZast([...new Set(rows.map(x => (rozLes(x.r) || {}).url).filter(u => u && !ZAST.has(u)))]);
+  let h = `<h3 class="rozh">Súhrn podľa hodín</h3>` + rozSuhrn(X) + `<h3 class="rozh">Žiaci</h3><div class="bar2"><label style="display:flex;gap:6px;align-items:center;font-size:13px;font-weight:700;color:var(--muted)"><input type="checkbox" id="rozNed"${ROZNED ? " checked" : ""}> len nedokončené</label><span class="muted" style="font-size:13px">Nedokončené: <b>${X.length - hot}</b> · hotové: <b>${hot}</b>. Pásik ukazuje, na ktorej zastávke žiak naposledy bol. PIN je ten, ktorý si žiak vymyslel v hodine.</span></div>`;
+  if (bezPin) h += `<p class="muted" style="font-size:13px;margin:0 0 10px">⚠ PIN-y sa nenačítali – v Apps Scripte ešte nie je nasadená verzia, ktorá ich posiela.</p>`;
+  if (!rows.length) return h + `<div class="empty">Všetci majú hotovo 🎉</div>`;
+  return h + `<div class="tw"><table><thead><tr><th class="l">Žiak</th><th>Skupina</th><th class="l">Hodina</th><th>PIN</th><th class="l">Zastávka</th><th>Body</th><th class="l">Stav</th><th>Naposledy uložené</th></tr></thead><tbody>${rows.map(({ r, typ }) => { const p = rozPos(r, typ); return `<tr><th class="l">${esc(r.st ? r.st.zobraz : pekneMeno(r.meno))}</th><td>${esc(r.st ? r.st.sk : r.triedaZ)}</td><td class="l" style="white-space:normal;min-width:190px">${esc(r.hod)}</td><td><b class="rozpin">${esc(r.pin || "–")}</b></td><td class="l"><div class="rozz"><span>${esc(typ === "h" ? "Výsledok" : r.zast)}</span>${p && p.txt ? `<small>${p.txt}</small>` : ""}</div>${p ? `<div class="bar roz-${typ}"><i style="width:${p.pct}%"></i></div>` : ""}</td><td>${esc(r.body)}</td><td class="l" style="white-space:nowrap">${ROZT[typ][0]} ${ROZT[typ][1]}</td><td>${esc(fmt(r.cas))}</td></tr>`; }).join("")}</tbody></table></div>`;
 }
 const priezSort = v => v.st ? strip(v.st.pr + " " + v.st.me) : (t => strip(t[t.length - 1] + " " + t.slice(0, -1).join(" ")))(normMeno(v.meno).split(" "));
 function viewAll(V) {
@@ -709,7 +736,7 @@ function tlacPiny() { const { V } = filtered(), M = matrix(V), st = M.st.filter(
   tlacHTML(`<div class="slips">${st.map(s => `<div class="slip"><b>${esc(s.st.me + " " + s.st.pr)}</b> · ${esc(s.st.sk)}<br>Výsledky a chýbajúce úlohy: <b>gymrs.eu/student</b><br>Priezvisko: <b>${esc(s.st.pr)}</b><br>PIN: <span class="pin">${esc(s.st.pin || "—")}</span></div>`).join("")}</div>`, "portrait"); }
 $("#view").addEventListener("click", e => {
   const so = e.target.closest("[data-sort]"); if (so) { const k = so.dataset.sort; ALLS = ALLS.k === k ? { k, d: -ALLS.d } : { k, d: k === "cas" ? -1 : 1 }; render(); return; }
-  if (e.target.id === "rozAll") { ROZALL = e.target.checked; render(); return; }
+  if (e.target.id === "rozNed") { ROZNED = e.target.checked; try { localStorage.setItem("ucitelRozNed", ROZNED ? "1" : "0"); } catch (x) {} render(); return; }
   const cp = e.target.closest("[data-copy]"); if (cp) { kopiruj(chybText(CHY[+cp.dataset.copy]), cp); return; }
   if (e.target.closest("[data-copyall]")) { kopiruj(CHY.map(chybText).join("\n\n"), e.target.closest("button")); return; }
   if (e.target.closest("[data-copylist]")) { kopiruj(CHY.filter(x => x.miss.length).map(chybText).join("\n\n"), e.target.closest("button")); return; }
