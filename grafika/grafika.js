@@ -1,4 +1,4 @@
-/* ===== GRAFIKA – realistické obrázky pre všetky hodiny (gymrs.eu/grafika/grafika.js), v2.4 =====
+/* ===== GRAFIKA – realistické obrázky pre všetky hodiny (gymrs.eu/grafika/grafika.js), v2.5 =====
    V hodine stačí jeden riadok hneď za <main id="main">: <script src="grafika/grafika.js"></script>
    Skript pri každom vykreslení zastávky vymení kreslené predmety a emoji v obrázkoch za fotky 3D modelov.
    Otázky, body, ukladanie ani odosielanie nemení. Keď sa priečinok grafika nenačíta, hodina funguje ako predtým.
@@ -983,6 +983,11 @@ window.GRAF = (() => {
     if (D2("9-3")) zam("Wallaby Učko", R_(`<rect x="230" y="80" width="160" height="110"[^>]*>${K}<rect x="242" y="92"[^>]*>${K}`), () => pristroj(226, 74, 168, 118, 9) + foto("trieda", 234, 82, 152, 102, 3), /<rect x="214" y="190" width="192" height="12"[^>]*>(?:<\/rect>)?/, () => { const [a, d] = grad([[0, "rgb(196,204,216)"], [.4, "rgb(150,160,176)"], [1, "rgb(86,96,112)"]]); return `<defs>${d}</defs><ellipse cx="310" cy="205" rx="104" ry="5" fill="#000" opacity=".22"/><path d="M206 190H414L408 202Q406 204 402 204H218Q214 204 212 202Z" fill="url(#${a})"/><rect x="288" y="190" width="44" height="4" rx="2" fill="rgb(92,102,118)"/>`; });
   }
   if (D2("4-1")) document.write(`<script src="${BASE}fotka2.js"><\/script>`);
+  /* 1. ročník 6.2: strany dokumentu ako papier */
+  if (/1rocnik-6-2-/.test(LPN)) {
+    X["Nosál Poznámka"] = s => s.replace(/<rect x="240" y="50" width="150" height="200"[^>]*>(?:<\/rect>)?/, () => papR(240, 50, 150, 200, 3));
+    X["Strana dokumentu"] = s => s.replace(/<rect x="140" y="6" width="240" height="208"[^>]*>(?:<\/rect>)?/, () => papR(140, 6, 240, 206, 3));
+  }
   const OPK = X["Obrázok k otázke"], PRN = '<text ([^>]*)>🖨\\uFE0F?</text>(?=\\s*<text [^>]*>\\s*';
   X["Obrázok k otázke"] = s => { if (P7("8-2") && /USB kľúč/.test(s)) return txo(s, "💾", "usbkluc", 1.9); if (P7("7-3")) [["3D tlačiareň", "tlac3d"], ["laserová", "tlaclaser"]].forEach(([t, k]) => { s = s.replace(new RegExp(PRN + t + ")", "gu"), (_, a) => obj(k, +at(a, "x"), at(a, "y") - at(a, "font-size") * .34, at(a, "font-size") * 1.8)); }); return OPK(s); };
   X["Cena za stranu"] = s => s.replace(/<rect x="96" y="150"[^>]*>[\s\S]*?<\/rect>|<rect x="96" y="150"[^>]*\/>/, "");
