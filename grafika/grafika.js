@@ -1,4 +1,4 @@
-/* ===== GRAFIKA – realistické obrázky pre všetky hodiny (gymrs.eu/grafika/grafika.js), v2.0 =====
+/* ===== GRAFIKA – realistické obrázky pre všetky hodiny (gymrs.eu/grafika/grafika.js), v2.1 =====
    V hodine stačí jeden riadok hneď za <main id="main">: <script src="grafika/grafika.js"></script>
    Skript pri každom vykreslení zastávky vymení kreslené predmety a emoji v obrázkoch za fotky 3D modelov.
    Otázky, body, ukladanie ani odosielanie nemení. Keď sa priečinok grafika nenačíta, hodina funguje ako predtým.
@@ -718,6 +718,31 @@ window.GRAF = (() => {
     [/<rect x="78" y="50" width="54" height="56" rx="4" fill="#12805A"[^>]*\/><circle [^>]*\/><polygon [^>]*(?:\/>|><\/polygon>)/g, () => foto("kr1", 78, 50, 54, 56, 2)],
     [new RegExp(`<rect x="${n}" y="${n}" width="${n}" height="${n}"[^>]*fill="rgb\\(213,223,251\\)"[^>]*\\/><text [^>]*>🏔\\uFE0F?<\\/text>`, "gu"), (_, x, y, w, h) => tien(+x, +y, +w, +h, 2) + foto("kr2", x, y, w, h)]
   );
+  /* ---- 1. ročník, dávka 3: 7.1 – 10.2 ---- */
+  if (/1rocnik-(9|10)-/.test(LPN)) { if (/1rocnik-9-/.test(LPN)) HW["💾"] = "extdisk";
+    HW["🖲"] = "usbkluc"; const usb = s => s.replace(/💾|🔌/gu, "🖲"); if (/1rocnik-9-1-/.test(LPN)) { X["Cesty nákazy"] = usb; X["Cesty, ktorými malvér prichádza"] = usb; }
+    if (/1rocnik-9-3-/.test(LPN)) X["Autorské dielo"] = s => s.replace("💾", "💿"); }
+  if (/1rocnik-(8-1|9-[123]|10-[12])-/.test(LPN)) { const LS = "rgb(196,204,218)", tx = (x, y, f, t, c = "#1A1530") => `<text x="${x}" y="${y}" font-size="${f}" text-anchor="middle" fill="${c}" font-weight="700">${t}</text>`;
+    const SIET = { "80,76": "notebook", "200,56": "server", "330,81": "mobil", "130,136": "dom", "290,136": "smerovac" };
+    SUB.unshift(
+      [new RegExp(`<rect x="${n}" y="${n}" width="110" height="84" rx="5" fill="#fff" stroke="#9AA6B8"[^>]*\\/>`, "g"), (_, x, y) => papR(x, y, 110, 84, 2) + ram3(x, y, 110, 84, 2, LS, 1)],
+      [new RegExp(`<rect x="${n}" y="${n}" width="(110|80|140|200|260)" height="(110|90|158|130)" rx="[468]" fill="#fff" stroke="#DAD6E6"[^>]*\\/>`, "g"), (_, x, y, w, h) => papR(x, y, w, h, 2) + ram3(x, y, w, h, 2, LS, 1)],
+      [/<rect width="520" height="180" rx="8" fill="#fff" stroke="#9AA7C4"\/><text x="30" y="34" font-size="15" fill="#2F5496"/g, () => papR(6, 4, 508, 168, 2) + ram3(6, 4, 508, 168, 2, LS, 1) + '<text x="30" y="34" font-size="15" fill="#2F5496"'],
+      [/<rect x="240" y="60" width="150" height="190" rx="10" fill="#fff" stroke="#9AA6B8"[^>]*\/>/g, () => papR(240, 60, 150, 190, 2) + ram3(240, 60, 150, 190, 2, LS, 1)],
+      [/<rect x="240" y="70" width="150" height="100" rx="8" fill="#0F1830"[^>]*\/>([\s\S]*?)<rect x="300" y="170"[^>]*\/><rect x="270" y="186"[^>]*\/>/g, (_, t) => { const [a, d] = grad([[0, "rgb(120,128,142)"], [.5, "rgb(74,80,94)"], [1, "rgb(38,42,54)"]]); return `<defs>${d}</defs><ellipse cx="315" cy="196" rx="54" ry="6" fill="#000" opacity=".35"/><path d="M302 168h26l4 20h-34z" fill="url(#${a})"/><rect x="268" y="186" width="94" height="8" rx="4" fill="url(#${a})"/>` + pristroj(236, 64, 158, 108, 7) + `<rect x="243" y="71" width="144" height="94" rx="3" fill="rgb(9,14,28)"/>` + t; }],
+      [/<rect x="330" y="50" width="90" height="50" rx="8" fill="#FDECEA"[^>]*\/><text [^>]*>🖥\uFE0F? server<\/text>/gu, () => `<ellipse cx="375" cy="68" rx="46" ry="50" fill="rgb(192,57,43)" opacity=".16"/>` + obj("server", 375, 64, 92) + tx(375, 128, 13, "server")],
+      [/<circle r="4" fill="#C0392B">([\s\S]*?)<\/circle>/g, (_, a) => `<g>${lopta(0, 0, 4.6, "r")}${a}</g>`],
+      [new RegExp(`<rect x="${n}" y="${n}" width="18" height="18" rx="4" fill="(rgb\\([\\d, ]+\\))"\\/>`, "g"), (_, x, y, c) => `<rect x="${+x + 6}" y="${+y + 13}" width="6" height="4" fill="rgb(110,118,132)"/><rect x="${+x + 3}" y="${+y + 16}" width="12" height="2" rx="1" fill="rgb(110,118,132)"/><rect x="${x}" y="${y}" width="18" height="13.6" rx="2" fill="rgb(30,34,44)"/><rect x="${+x + 1.4}" y="${+y + 1.4}" width="15.2" height="10.8" rx="1" fill="${c}"/><path d="M${+x + 1.4} ${+y + 1.4}h8l-6 10.8h-2z" fill="#fff" opacity=".22"/>`],
+      [/<circle cx="315" cy="150" r="80" fill="#BFE0FF"[^>]*\/><ellipse [^>]*(?:\/>|><\/ellipse>)<line [^>]*\/><path [^>]*\/>/g, () => obj("zemegula", 315, 152, 190)],
+      [new RegExp(`<circle cx="${n}" cy="${n}" r="16" fill="#E9E2FB"([^>]*)\\/>`, "g"), (_, x, y, r) => `<circle cx="${x}" cy="${y}" r="19" fill="#fff"${r}/>` + obj(SIET[x + "," + y] || "notebook", +x, +y, 25)],
+      [new RegExp(`<circle cx="${n}" cy="${n}" r="16" fill="#F6F5FA" stroke="#1E6FD9"[^>]*\\/><text [^>]*>🖥\\uFE0F?<\\/text>`, "gu"), (_, x, y) => `<circle cx="${x}" cy="${y}" r="19" fill="#fff" stroke="#1E6FD9" stroke-width="2"/>` + obj(+x % 80 ? "notebook" : "obrazovka", +x, +y, 25)],
+      [/<rect x="176" y="36" width="100" height="48" rx="8"([^>]*)\/><text [^>]*>ISP<\/text>/g, (_, r) => `<rect x="176" y="30" width="100" height="60" rx="8"${r}/>` + obj("server", 202, 60, 48) + tx(245, 66, 16, "ISP")],
+      [new RegExp(`<circle cx="${n}" cy="${n}" r="14" fill="#F6F5FA" stroke="#DAD6E6"\\/><text [^>]*>⇄<\\/text>`, "g"), (_, x, y) => obj("smerovac", +x, +y, 40)],
+      [/<rect width="14" height="10"(?: rx="2")? fill="#\w{6}">([\s\S]*?)<\/rect>/g, (_, a) => `<g>${obj("karton", 0, 0, 24)}${a}</g>`],
+      [/(<rect x="14" y="66" width="70" height="40" rx="8" fill="#E9E2FB")/g, (_, a) => obj("notebook", 49, 47, 40) + a], [/(<rect x="356" y="66" width="70" height="40" rx="8" fill="#E6F4EE")/g, (_, a) => obj("notebook", 391, 47, 40) + a],
+      [/<rect x="224" y="36" width="60" height="48" rx="8"([^>]*)\/><text [^>]*>DNS<\/text>/g, (_, r) => `<rect x="224" y="22" width="60" height="76" rx="8"${r}/>` + obj("server", 254, 51, 48) + tx(254, 91, 13, "DNS")],
+      [/<rect x="150" y="30" width="140" height="50" rx="6" fill="#fff"[^>]*\/>/g, () => papR(150, 30, 140, 50, 2) + ram3(150, 30, 140, 50, 2, LS, 1)], [/(<rect x="110" y="22" width="220" height="66" rx="6")/g, (_, a) => tien(110, 22, 220, 66, 6) + a], [/(<rect x="70" y="14" width="300" height="82" rx="6")/g, (_, a) => tien(70, 14, 300, 82, 6) + a]
+    ); }
   const OPK = X["Obrázok k otázke"], PRN = '<text ([^>]*)>🖨\\uFE0F?</text>(?=\\s*<text [^>]*>\\s*';
   X["Obrázok k otázke"] = s => { if (P7("8-2") && /USB kľúč/.test(s)) return txo(s, "💾", "usbkluc", 1.9); if (P7("7-3")) [["3D tlačiareň", "tlac3d"], ["laserová", "tlaclaser"]].forEach(([t, k]) => { s = s.replace(new RegExp(PRN + t + ")", "gu"), (_, a) => obj(k, +at(a, "x"), at(a, "y") - at(a, "font-size") * .34, at(a, "font-size") * 1.8)); }); return OPK(s); };
   X["Cena za stranu"] = s => s.replace(/<rect x="96" y="150"[^>]*>[\s\S]*?<\/rect>|<rect x="96" y="150"[^>]*\/>/, "");
@@ -777,7 +802,8 @@ window.GRAF = (() => {
       if (typeof window.fbLoop === "function") { const old = window.fbLoop; window.fbLoop = ts => { const c = document.getElementById("fbc"); if (!c || !ok(L) || !ok(CH)) return old(ts); const d = (0, eval)("S.fbd") || 200, i = Math.floor(ts / d), f = i % 8, x = 60 + ((i % 48) / 48) * 360, g = c.getContext("2d"); g.fillStyle = "#F4F9FF"; g.fillRect(0, 0, 480, 150); g.fillStyle = "rgba(8,26,6,.38)"; g.beginPath(); g.ellipse(x + 2, 131, 24, 3.6, 0, 0, 7); g.fill(); g.imageSmoothingQuality = "high"; g.drawImage(CH, f * 180, 0, 180, 280, x - 45, 0, 90, 140); g.fillStyle = "#1A1530"; g.font = "13px monospace"; g.fillText(`snímka ${f + 1}/8`, 8, 18); requestAnimationFrame(window.fbLoop); }; } }
   }
   let F6 = 0; function svistEd() { if (F6 || !/1rocnik-6-3-/.test(location.pathname) || typeof window.marmot !== "function") return; F6 = 1; const old = window.marmot; window.marmot = w => { const h = old(w); return G.off ? h : h.replace(/<rect width="150" height="100" fill="#BFE3F7"\/>[\s\S]*<\/svg>/, im("svist", 0, 0, 150, 100, "none") + "</svg>"); }; }
-  function fix(h) { svistEd(); platnaRocnik(); fotkaPlatno(); fotkaTercia(); fotkaRocnik(); loptaPlatno(); if (G.off || typeof h !== "string" || h.indexOf("<svg") < 0) return h;
+  let F7 = 0; function cervSim() { if (F7 || !/1rocnik-9-1-/.test(location.pathname) || typeof window.simDraw !== "function") return; F7 = 1; const old = window.simDraw; window.simDraw = st => { old(st); if (G.off) return; document.querySelectorAll("#net .pc").forEach(p => { const t = p.firstChild; if (!t || t.nodeType !== 3) return; const v = t.textContent.includes("🦠"), b = document.createElement("span"); b.style.cssText = "display:block;line-height:0"; b.innerHTML = `<svg viewBox="0 0 44 32" width="44" height="32" aria-hidden="true">${obj("notebook", 22, 16, 38)}${v ? spr("🦠", 24, 12, 19) || "" : ""}</svg>`; t.replaceWith(b); }); }; }
+  function fix(h) { cervSim(); svistEd(); platnaRocnik(); fotkaPlatno(); fotkaTercia(); fotkaRocnik(); loptaPlatno(); if (G.off || typeof h !== "string" || h.indexOf("<svg") < 0) return h;
     let out = "", i = 0;
     for (;;) { const a = h.indexOf("<svg", i); if (a < 0) { out += h.slice(i); break; }
       let j = a + 4, d = 1; while (d > 0) { const o = h.indexOf("<svg", j), c = h.indexOf("</svg>", j); if (c < 0) { j = h.length; break; } if (o >= 0 && o < c) { d++; j = o + 4; } else { d--; j = c + 6; } }
