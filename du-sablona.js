@@ -1,6 +1,8 @@
 /* ===== ŠABLÓNA SABLONA pre domáce úlohy – spoločný súbor (gymrs.eu/du-sablona.js), v1.2 =====
    Iba vzhľad: body, ukladanie, odosielanie a zámok ostávajú bez zmeny.
    DÚ ho načíta riadkom <script src="du-sablona.js"></script> pred </body>; bez neho funguje ako predtým. */
+/* GRAFIKA: realistické obrázky z priečinka grafika/ (ten istý súbor ako v hodinách). Ďalšiu triedu zapneš doplnením jej názvu. Bez priečinka ostanú pôvodné obrázky. */
+if (/\/(prima)-du_/.test(location.pathname) && !window.GRAF) document.write('<script src="grafika/grafika.js"><\/script><script>if(window.GRAF)try{render(false)}catch(e){}<\/script>');
 (() => {
   if (window.__DUS_ON) return; window.__DUS_ON = true; window.DUS_VER = "1.3";
   const V = "20261222b"; /* verzia spoločných súborov: po zmene anim.css, anim.js alebo du-anim.js ju treba zmeniť, aby prehliadač nepoužil starú kópiu */
