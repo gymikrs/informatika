@@ -1,4 +1,4 @@
-/* ===== GRAFIKA – realistické obrázky pre všetky hodiny (gymrs.eu/grafika/grafika.js), v1.3 =====
+/* ===== GRAFIKA – realistické obrázky pre všetky hodiny (gymrs.eu/grafika/grafika.js), v1.4 =====
    V hodine stačí jeden riadok hneď za <main id="main">: <script src="grafika/grafika.js"></script>
    Skript pri každom vykreslení zastávky vymení kreslené predmety a emoji v obrázkoch za fotky 3D modelov.
    Otázky, body, ukladanie ani odosielanie nemení. Keď sa priečinok grafika nenačíta, hodina funguje ako predtým.
@@ -287,7 +287,7 @@ window.GRAF = (() => {
     [new RegExp(`<rect x="${n}" y="${n}" width="(80|76)" height="(60|56)" rx="8" fill="#0F6CBD"\\/>(?:<rect [^>]*fill="#0F6CBD"\\/>){4}`, "g"), (_, x, y, w, h) => { const [i, d] = grad([[0, "rgb(74,160,232)"], [1, "rgb(10,84,158)"]], .3, 1); return `<defs>${d}</defs>${tien(+x, +y, +w, +h, 8)}<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="url(#${i})"/>${spr("🪟", +x + w / 2, +y + h / 2, 42) || ""}`; }],
     [new RegExp(`<rect x="${n}" y="${n}" width="90" height="40" rx="8" fill="#566381"\\/><text ([^>]*)>USB<\\/text>`, "g"), (_, x, y, a) => obj("usbkluc", +x + 45, +y + 14, 98) + `<text ${a.replace(/ ?y="[^"]*"/, ` y="${+y + 62}"`).replace("#fff", "rgb(22,33,58)")}>USB</text>`]
   );
-  const keys = s => s.replace(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="(27|34|42)" rx="[467]" fill="(#fff|#FFE08A|#DCEBFC)" stroke="[^"]*" stroke-width="(?:1.5|2)"\/><text ([^>]*?)fill="[^"]*"/g, (_, x, y, w, h, f, a) => { const t = f === "#fff" ? "" : `<rect x="${+x + 2.6}" y="${+y + 1.4}" width="${w - 5.2}" height="${h - 7}" rx="4.6" fill="${f === "#FFE08A" ? "rgb(255,190,40)" : "rgb(38,128,226)"}" opacity=".92"/>`; return klaves(+x, +y, +w, +h) + t + `<text ${a}fill="${f === "#FFE08A" ? "rgb(40,30,8)" : "rgb(255,255,255)"}"`; });
+  const keys = s => s.replace(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="(27|32|34|42|44)" rx="[4678]" fill="(#fff|#FFE08A|#DCEBFC|#D5DFFB)" stroke="[^"]*" stroke-width="(?:1.5|2)"\/><text ([^>]*?)fill="[^"]*"/g, (_, x, y, w, h, f, a) => { const t = f === "#fff" ? "" : `<rect x="${+x + 2.6}" y="${+y + 1.4}" width="${w - 5.2}" height="${h - 7}" rx="4.6" fill="${f === "#FFE08A" ? "rgb(255,190,40)" : "rgb(38,128,226)"}" opacity=".92"/>`; return klaves(+x, +y, +w, +h) + t + `<text ${a}fill="${f === "#FFE08A" ? "rgb(40,30,8)" : "rgb(255,255,255)"}"`; });
   X["QWERTZ a QWERTY"] = X["Kláves Windows"] = X["Skratky"] = keys;
   const boxy = s => s.replace(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" rx="4" fill="#D5DFFB" stroke="#2F5BEA"\/>/g, (_, x, y, w, h) => { const S = Math.max(w, h) * 1.34; return obj("krabica", +x + w / 2, +y + (+h) - S * .42, S); });
   X["Krabice rôznej veľkosti"] = X["Jednotky veľkosti"] = boxy;
@@ -302,6 +302,44 @@ window.GRAF = (() => {
   X["Cesta a disk"] = s => s.replace(/<text x="120" y="50"/, '<text textLength="222" lengthAdjust="spacingAndGlyphs" x="120" y="50"');
   X["Chobotnica Apka pri počítači s ikonami aplikácií"] = s => s.replace('x="116" y="36"', 'x="122" y="78"');
   HW["💽"] = "pevnydisk"; if (/sekunda-1-4/.test(location.pathname)) HW["🧠"] = "procesor";
+  /* ---- sekunda 2: fotky krajiny (kr0 lúka, kr1 s domčekom, kr2 hory, kr3 veža) ---- */
+  const slnko = (x, y, r0) => [[3.6, "255,214,120", .10], [2.6, "255,222,140", .14], [1.85, "255,232,160", .22], [1.35, "255,240,185", .45], [1, "255,250,226", 1]].map(([k, c, o]) => `<circle cx="${x}" cy="${y}" r="${(r0 * k).toFixed(1)}" fill="rgb(${c})" opacity="${o}"/>`).join("");
+  const foto = (n, x, y, w, h, rr) => `<image href="${url(n)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice"${rr ? ` style="clip-path:inset(0 round ${rr}px)"` : ""}/>`;
+  const ram_ = (x, y, w, h, c, sw, rr) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rr || 0}" fill="none" stroke="${c}" stroke-width="${sw}"/>`;
+  const RX = (a, f) => [new RegExp(a.replace(/N/g, n), "g"), f], DOLE = "[^>]*(?:\\/>|>[^<]*<animate[^>]*(?:\\/>|><\\/animate>)<\\/circle>)";
+  SUB.push(
+    RX(`<rect width="120" height="80" fill="#6FB7E8"\\/><circle cx="94"[^>]*\\/><path [^>]*fill="#4E8F3A"\\/>(?:(<path [^>]*fill="#fff"\\/>)<rect x="14"[^>]*\\/><path [^>]*\\/><rect x="22"[^>]*\\/><path [^>]*\\/>|<circle cx="58"[^>]*\\/><rect x="51"[^>]*\\/>)`, (_, d) => im(d ? "kr1" : "kr2", 0, 0, 120, 80, "none") + slnko(94, 19, 5) + (d ? "" : `<g transform="translate(58 62.5) scale(1)">${obj("postava", 0, 0, 41.5)}</g>`)),
+    RX(`<rect width="100" height="70" fill="#9FD3F5"\\/><circle cx="78"[^>]*\\/><path [^>]*fill="#5E8C4A"\\/><path [^>]*fill="#fff"\\/>`, () => foto("kr2", 0, 0, 100, 70) + slnko(78, 17, 4.5)),
+    RX(`<rect width="150" height="64" rx="4" fill="#9FD3F5"\\/><path [^>]*fill="#5E8C4A"\\/>`, () => foto("kr2", 0, 0, 150, 64, 4)),
+    RX(`<rect x="N" y="N" width="N" height="N" fill="#90CAF9"\\/><rect x="N" y="N" width="N" height="N" fill="#4CAF50"\\/><ellipse cx="N" cy="N" rx="N" ry="N" fill="#E53935"(?:\\/>|><\\/ellipse>)<circle [^>]*\\/>`, (_, x, y, w, h) => `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 120 90" preserveAspectRatio="none">${foto("kr2", 0, 0, 120, 90)}${slnko(95, 18, 5)}${obj("postava", 60, 58, 62)}</svg>`),
+    RX(`<rect x="N" y="N" width="N" height="N" fill="#90CAF9"\\/><rect x="N" y="N" width="N" height="N" fill="#4CAF50"\\/><circle cx="N" cy="N" r="N" fill="#FDD835"(?:\\/>|>.*?<\\/circle>)(<path [^>]*fill="#6D4C41"\\/>)?`, (_, x, y, w, h, x2, y2, w2, h2, cx, cy, cr, hora) => { [x, y, w, h, y2] = [x, y, w, h, y2].map(Number); if (hora) return foto("kr2", x, y, w, h) + slnko(+cx, +cy, cr * .62);
+      const U = y2 - y, H = Math.max(U / .65, (h - U) / .35, w / 1.5), S = slnko((cx - x).toFixed(1), (cy - y).toFixed(1), cr * .72); return `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${im("kr0", (w - 1.5 * H) / 2, U - .65 * H, 1.5 * H, H, "none")}${S}</svg>`; }),
+    RX(`<rect width="320" height="110" fill="#6FB7F2"\\/><circle [^>]*\\/><path [^>]*\\/><rect y="140"[^>]*\\/><rect x="40"[^>]*\\/><path [^>]*\\/>`, () => foto("kr1", 0, 0, 320, 180) + slnko(250, 36, 12)),
+    RX(`<rect width="480" height="190" fill="rgb\\(142,201,242\\)"\\/>.*?<path d="M372 262[^>]*\\/>`, () => im("kr3", 0, 0, 480, 300, "none") + slnko(60, 50, 16) + obj("postava", 400, 200, 146)),
+    RX(`<rect y="-120" width="160" height="240" fill="rgb\\(159,211,245\\)"\\/><circle [^>]*\\/><path [^>]*\\/>`, () => `<rect y="-120" width="160" height="140" fill="rgb(52,112,196)"/>${im("kr2", 0, 13.3, 160, 106.7, "none")}${slnko(118, 32, 8)}`),
+    RX(`<rect width="100" height="70" fill="rgb\\(159,211,245\\)"\\/><circle [^>]*\\/><path [^>]*\\/>(?:<path [^>]*\\/>)?`, () => im("kr2", 0, 0, 100, 70, "none") + slnko(80, 15, 5)),
+    RX(`<rect x="N" y="N" width="N" height="N" rx="8" fill="#6FB7E8"\\/><path [^>]*fill="#4E8F3A"\\/>`, (_, x, y, w, h) => tien(+x, +y, +w, +h, 8) + foto("kr2", x, y, w, h, 8)),
+    RX(`<rect x="N" y="N" width="N" height="N" fill="#E3EEFC" stroke="#2F5BEA"(?: stroke-width="2")?\\/><path [^>]*fill="#12805A"\\/>`, (_, x, y, w, h) => foto("kr2", x, y, w, h) + ram_(x, y, w, h, "rgb(47,91,234)", 1.6)),
+    [/<rect width="220" height="140" fill="url\(#skh\)"\/>.*?(?=<\/svg>)/gs, () => foto("kr1", 0, 0, 220, 140) + slnko(168, 30, 8)],
+    RX(`<path d="MN N h28 l6 -6 h50 v44 h-84z" fill="#F2C230"[^>]*\\/>`, (_, x, y) => im("zlozka", +x, y - 12, 84, 57, "none")),
+    RX(`<path d="MN N q0 -3 3 -3 h12 l3 3 h14 q3 0 3 3 v14 q0 3 -3 3 h-29 q-3 0 -3 -3z" fill="#FFD970"[^>]*\\/>`, (_, x, y) => im("zlozka", +x, y - 5, 35, 26, "none"))
+  );
+  /* obdĺžniky s pomerom strán ako fotky, nápis na bielom štítku */
+  const pomery = s => s.replace(new RegExp(`<rect x="${n}" y="${n}" width="${n}" height="${n}"(?: rx="[46]")? fill="(?:#E3EEFC|#FBE3D2|#DCEBFF|#DDF3EA)" stroke="(#2F5BEA|#C2560C|#1E6FD9|#12805A)"[^>]*(?:\/>|>(?:<animate[^>]*(?:\/>|><\/animate>))<\/rect>)(<text x="${n}" y="${n}" font-size="${n}")?`, "g"), (m, x, y, w, h, c, t, tx, ty, fs) => { if (+w < 30 || +h < 30) return m; const inn = t && +ty > +y && +ty < +y + +h && +tx > +x && +tx < +x + +w, W = Math.min(w - 6, fs * 3.4 + (fs > 11 && w > 150 ? 26 : 0)); return tien(+x, +y, +w, +h, 4) + foto("kr2", x, y, w, h, 4) + ram_(x, y, w, h, c, 1.6, 4) + (inn ? `<rect x="${tx - W / 2}" y="${ty - fs * 1.15}" width="${W}" height="${fs * 1.65}" rx="${fs * .45}" fill="rgb(255,255,255)" opacity=".94"/>` : "") + (t || ""); });
+  ["Pomery strán", "Pomery", "Výpočet výšky", "Tri tvary", "Tri zadania", "Pelikán Pixelko a zmenšená fotka"].forEach(k => { X[k] = pomery; });
+  X["Artefakty"] = s => s.replace(/(?:<rect [^>]*width="28\.3"[^>]*\/>)+/, () => im("krlow", 250, 30, 170, 110, "none")); X["Štvorčeky"] = s => s.replace(/(?:<rect [^>]*width="27" height="22"[^>]*\/>)+/, () => im("krlow", 40, 25, 162, 110, "none"));
+  X["Kontrola fotky pred zverejnením"] = s => s.replace(/<rect x="16" y="32" width="230"[\s\S]*?<rect x="148" y="100"[^>]*\/>/, m => foto("ulica", 16, 32, 230, 154, 6) + (m.match(/<text [\s\S]*?<\/text>/g) || []).join(""));
+  X["Popis obrázka"] = s => s.replace(/<rect x="200" y="10"[^>]*\/><path [^>]*\/>/, () => tien(200, 10, 120, 80, 3) + `<rect x="200" y="10" width="120" height="80" rx="3" fill="rgb(250,240,222)" stroke="rgb(47,91,234)" stroke-width="1.6"/>` + im("panvica", 208, 16, 104, 74.5));
+  X["Úchyty okolo obrázka"] = s => s.replace(/(<rect x="140" y="54"[^>]*)\/><text [^>]*>🏔️?<\/text>/u, () => foto("stit", 140, 54, 160, 100) + ram_(140, 54, 160, 100, "rgb(30,111,217)", 1.6));
+  X["Druhy obtekania"] = s => s.replace(new RegExp(`<rect x="${n}" y="${n}" width="${n}" height="${n}" fill="#1E6FD9"\/>`, "g"), (_, x, y, w, h) => foto("kr2", x, y, w, h)).replace(/<rect x="318" y="40"[^>]*\/>/, () => `<g opacity=".55">${foto("kr2", 318, 40, 92, 90)}</g>`);
+  X["Obtekanie"] = s => s.replace(/<rect x="80" y="24"[^>]*\/><path [^>]*\/>/, () => tien(80, 24, 60, 60, 2) + foto("kr2", 80, 24, 60, 60) + ram_(80, 24, 60, 60, "rgb(47,91,234)", 1.4)).replace(/<rect x="320" y="20" width="160"[^>]*\/>/, () => `<g opacity=".5">${foto("kr2", 320, 20, 160, 80)}</g>`);
+  const chlad = s => s.replace(/hue-rotate\(180deg\) saturate\(0\.[56]\)/g, "sepia(.75) hue-rotate(178deg) saturate(2.1)"); X["Farebný nádych"] = X["Teplota"] = chlad;
+  X["Problémy a opravy"] = s => { const F = ["brightness(.35)", "contrast(.35) brightness(1.15)", "sepia(1) hue-rotate(175deg) saturate(1.7)", "saturate(.18)"]; let i = 0; return s.replace(new RegExp(`<rect x="${n}" y="32" width="74" height="54" rx="6"[^>]*\/><text [^>]*>[^<]*<\/text>`, "g"), (_, x) => `<g style="filter:${F[i++ % 4]}">${foto("kr1", x, 32, 74, 54, 6)}</g>`); };
+  X["Dobrá snímka"] = s => s.replace(/<path d="M232 168[\s\S]*?<path d="M276 92[^>]*\/>/, () => spr("🌋", 284, 120, 92) || "");
+  X["Snímkový doktor"] = s => s.replace(/<circle cx="232" cy="80" r="30"[^>]*\/><line [^>]*\/>/, () => im("lupa", 232 - 146 * .345, 80 - 146 * .335, 146, 146));
+  X["Posuvníky"] = s => s.replace(">◐<", ">🌓<");
+  const disk_ = s => s.replace(/<rect x="30" y="50" width="90" height="60" rx="8" fill="#1A1530"\/><circle cx="108"[^>]*(?:\/>|>.*?<\/circle>)/, () => obj("extdisk", 72, 80, 100)).replace(/<rect x="130" y="162" width="54" height="36" rx="6" fill="#1A1530"\/><circle cx="174"[^>]*\/>/, () => obj("extdisk", 157, 180, 64)).replace(new RegExp(`<rect x="${n}" y="${n}" width="(64|40)" height="(42|70)" rx="[47]" fill="#1A1530"\/><rect x="${n}" y="${n}" width="${n}" height="${n}" rx="[23]" fill="#E8F0FE"\/><text [^>]*>🖼️?<\/text>`, "gu"), (_, x, y, w, h, a, b, c, d) => bez(x, y, w, h, a, b, c, d, "", 1));
+  X["Overenie zálohy"] = X["Pravidlo zálohovania 3-2-1"] = X["Automatická záloha do cloudu"] = disk_;
   const OPK = X["Obrázok k otázke"], PRN = '<text ([^>]*)>🖨\\uFE0F?</text>(?=\\s*<text [^>]*>\\s*';
   X["Obrázok k otázke"] = s => { if (P7("8-2") && /USB kľúč/.test(s)) return txo(s, "💾", "usbkluc", 1.9); if (P7("7-3")) [["3D tlačiareň", "tlac3d"], ["laserová", "tlaclaser"]].forEach(([t, k]) => { s = s.replace(new RegExp(PRN + t + ")", "gu"), (_, a) => obj(k, +at(a, "x"), at(a, "y") - at(a, "font-size") * .34, at(a, "font-size") * 1.8)); }); return OPK(s); };
   X["Cena za stranu"] = s => s.replace(/<rect x="96" y="150"[^>]*>[\s\S]*?<\/rect>|<rect x="96" y="150"[^>]*\/>/, "");
@@ -310,7 +348,12 @@ window.GRAF = (() => {
   if (/prima-3-[23]/.test(location.pathname)) OBJ["🐦"] = "bocian";
   function svgFix(s) { const ra = /^<svg [^>]*text-anchor="(middle|end)"/.exec(s); if (ra) s = s.replace(/<text (?![^>]*text-anchor)/g, `<text text-anchor="${ra[1]}" `); s = inh(s); SUB.forEach(([re, f]) => { s = s.replace(re, f); }); s = blank(s); return s.replace(/<text\s([^>]*)>((?:[^<]|<animate[^>]*\/?>(?:<\/animate\w*>)?)*)<\/text>/g, text); }
   /* celá zastávka (reťazec HTML): upraví iba obsah <svg>, maskota nechá tak */
-  function fix(h) { if (G.off || typeof h !== "string" || h.indexOf("<svg") < 0) return h;
+  /* fotka v editore (4.2) a exportéri (4.3): fotka.js nesie obrázok priamo v sebe, plátno preto ostane čitateľné */
+  if (/sekunda-4-[23]-/.test(location.pathname)) document.write(`<script src="${BASE}fotka.js"><\/script>`);
+  let FT = 0; function fotkaPlatno() { if (FT || typeof window.mkPhoto !== "function" || !window.GRAF_FOTKA) return; FT = 1; const old = window.mkPhoto, F = new Image(); let caka = false;
+    window.mkPhoto = (W, H) => { if (!F.complete || !F.naturalWidth) { caka = true; return old(W, H); } const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(F, 0, 0, W, H); return c; };
+    F.onload = () => { if (caka) (0, eval)("try{BASE=null;SRC={};RB0=null;draw()}catch(e){}try{SRCB=null;prev()}catch(e){}"); }; F.src = window.GRAF_FOTKA; }
+  function fix(h) { fotkaPlatno(); if (G.off || typeof h !== "string" || h.indexOf("<svg") < 0) return h;
     let out = "", i = 0;
     for (;;) { const a = h.indexOf("<svg", i); if (a < 0) { out += h.slice(i); break; }
       let j = a + 4, d = 1; while (d > 0) { const o = h.indexOf("<svg", j), c = h.indexOf("</svg>", j); if (c < 0) { j = h.length; break; } if (o >= 0 && o < c) { d++; j = o + 4; } else { d--; j = c + 6; } }
