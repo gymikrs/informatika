@@ -1714,3 +1714,14 @@
 
   render(true);
 })();
+
+/* ===== VÝSLEDOK HODINY: pri „Začať odznova“ upozorní, že platí prvý pokus (pravidlo z ucitel.html a student.html, od 1. 1. 2027) ===== */
+(() => {
+  const main = document.getElementById("main"); if (!main || window.__PRVY_ON) return; window.__PRVY_ON = true;
+  const PLATI = () => Date.now() >= new Date(2027, 0, 1).getTime();
+  const uprav = () => { if (!PLATI()) return;
+    main.querySelectorAll("[data-rreset]").forEach(b => { const p = b.previousElementSibling; if (!p || p.tagName !== "P" || p.dataset.prvy || !/ešte raz/.test(p.textContent)) return; p.dataset.prvy = "1";
+      p.innerHTML = "Chceš si hodinu prejsť ešte raz na precvičenie? Začneš od Štartu s novými úlohami. <b>Známka ostáva z prvého pokusu</b>, nový výsledok ju už nezmení."; });
+    main.querySelectorAll("[data-ryes]").forEach(b => { const d = b.closest(".confirm"), p = d && d.previousElementSibling; if (!p || p.tagName !== "P" || p.dataset.prvy) return; p.dataset.prvy = "1"; p.insertAdjacentHTML("beforeend", " Známka ostáva z prvého pokusu."); }); };
+  new MutationObserver(uprav).observe(main, { childList: true, subtree: true }); uprav();
+})();

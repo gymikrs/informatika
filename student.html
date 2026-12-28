@@ -275,7 +275,7 @@ tr.rw:hover .z{transform:scale(1.16) rotate(-5deg)}
     <div class="card" id="kDu"><div class="sec-h du"><h2>🏠 Domáce úlohy</h2><span class="muted" style="font-size:13px">váha známky 0,25</span></div><div id="tDu" class="tab"></div></div>
     <div class="card" id="kTs"><div class="sec-h ts"><h2>📝 Testy</h2><span class="muted" style="font-size:13px">váha známky 1</span></div><div id="tTs" class="tab"></div></div>
     <div class="card" id="kOp" hidden><div class="sec-h op"><h2>🔁 Opakovania</h2><span class="muted" style="font-size:13px">bez váhy, do váženého priemeru sa nepočítajú</span><span class="opa">priemer <b id="opAvg">–</b></span></div><div id="tOp" class="tab"></div><div class="muted" style="font-size:13.5px;margin-top:10px">Známky z opakovania na začiatku hodín. Z každého opakovania platí prvý pokus.</div></div>
-    <div class="lg">Vážený priemer = (súčet známka × váha) / súčet váh. Ak máš z hodiny viac pokusov, počíta sa posledný. Fialový rámik = známku zapísal učiteľ; ak úlohu neskôr odovzdáš na lepšiu známku, platí tá lepšia. ⏱ Domácu úlohu odovzdaj najneskôr deň pred ďalšou hodinou (6. deň po hodine) do 19:00, inak za ňu dostaneš 5. Rovnaký termín platí aj na dorobenie hodiny, na ktorej si chýbal(a). Dorobením si 5 môžeš opraviť. Údaje: <span id="stamp"></span></div>
+    <div class="lg">Vážený priemer = (súčet známka × váha) / súčet váh. Ak máš z hodiny viac pokusov, počíta sa prvý (pri hodinách odovzdaných do 31. 12. 2026 posledný). Fialový rámik = známku zapísal učiteľ; ak úlohu neskôr odovzdáš na lepšiu známku, platí tá lepšia. ⏱ Domácu úlohu odovzdaj najneskôr deň pred ďalšou hodinou (6. deň po hodine) do 19:00, inak za ňu dostaneš 5. Rovnaký termín platí aj na dorobenie hodiny, na ktorej si chýbal(a). Dorobením si 5 môžeš opraviť. Údaje: <span id="stamp"></span></div>
   </div>
 </div>
 
@@ -316,6 +316,12 @@ function terminy(items, stare, min) {
     const d = new Date(h); d.setDate(d.getDate() + 6); d.setHours(19, 0, 0, 0); T.set(dk, d.getTime()); if (ludi(k, t => dKey(t) === dKey(h)) >= (min || DU5_MIN)) { T.auto.set(k, d.getTime()); T.auto.set(dk, d.getTime()); } });
   return T;
 }
+/* HODINY: platí PRVÝ pokus (žiak po odoslaní vidí správne odpovede a môže začať odznova); pre hodiny, ktoré žiak prvýkrát odovzdal od 1. 1. 2027, staršie ostávajú po starom (posledný pokus).
+   Označí opakované odovzdania: opakuje = true, prvy = čas prvého pokusu. DÚ a testy sa nemenia. Rovnaké pravidlo je v ucitel.html aj student.html. */
+function oznacOpakovane(L, kto) { const P = new Map(), kl = v => { const k = lessonKey(v.hod); return k && keyKind(k) === "h" ? kto(v) + "|" + k : null; };
+  L.forEach(v => { const q = kl(v); if (q && v.z && v.cas && !(P.get(q) <= v.cas)) P.set(q, v.cas); });
+  L.forEach(v => { const q = kl(v), p = q && P.get(q); if (p >= DU5_OD && v.cas > p) { v.opakuje = true; v.prvy = p; } }); return L; }
+const zapoc = L => L.filter(v => !v.opakuje);
 /* hodiny a DÚ zo stlpce.js pre 1. polrok 2026/27 sa robili pred 1. 1. 2027, automatická 5 sa ich netýka (ani keď ich niekto dorobí v januári) */
 const stareDU = sk => { const n = s => strip(s).replace(/[^a-z0-9]/g, ""), S = new Set(); (Array.isArray(window.STLPCE) ? window.STLPCE : []).forEach(c => { if (n(c.skupina) !== n(sk) || c.polrok !== "2026-1") return; (c.hodiny || []).forEach(x => S.add(lessonKey(String(x)))); (c.du || []).forEach(x => S.add(lessonKey("DU " + x))); }); return S; };
 const lessonKey = h => { if (isTest(h)) return "TEST " + testNum(h); const t = String(h || ""), m = /(\d+)[._-](\d+)/.exec(t.replace(/^\d+rocnik/i, "")); if (!m) return null; return (/(^|[^a-z\u00C0-\u017F])d[uú]([^a-z\u00C0-\u017F]|$)|domáca úloha/i.test(t) ? "DU " : "") + (+m[1]) + "." + (+m[2]); };
@@ -419,12 +425,15 @@ function render() {
   const OP = new Map((D.opravy || []).map(r => [hodKey(hodFix(r[0])), { z: zn(r[1]), pozn: r[2], kedy: r[3] ? parseCas(r[3]) : 0 }]));
   const vse = (D.vysledky || []).map(r => ({ cas: parseCas(r[0]), hod: hodKey(r[1]), body: r[2], p: parseBody(r[2]), z: zn(r[3]) })).filter(x => x.hod), all = vse.filter(x => !isOpak(x.hod));
   const tri = (D.trieda || []).filter(r => !isOpak(r[1]));   /* výsledky skupiny bez opakovaní */
-  const mine = all.filter(x => inP(x.cas));
+  oznacOpakovane(all, () => "ja");
+  const mine = all.filter(x => inP(x.cas) && (!x.opakuje || inP(x.prvy)));
   /* termíny a automatická 5 za neodovzdané hodiny a DÚ (rovnako ako v prehľade učiteľa); ak služba posiela z triedy len jeden čas na úlohu, počet žiakov sa overiť nedá a stačí jeden */
   const poc = new Map(); tri.forEach(r => { const k = lessonKey(r[1]); if (k) poc.set(k, (poc.get(k) || 0) + 1); });
   const TT = terminy(all.map(x => ({ k: lessonKey(x.hod), cas: x.cas })).concat(tri.map(r => ({ k: lessonKey(r[1]), cas: parseCas(r[0]) }))), stareDU(D.skupina), poc.size > 4 && [...poc.values()].every(n => n === 1) ? 1 : 0), AUT = new Set();
   TT.auto.forEach((d, k) => { if (!(Date.now() > d)) return; AUT.add(k); if ([...OP].some(([h, op]) => op.z && !op.auto && lessonKey(h) === k) || all.some(x => lessonKey(x.hod) === k && x.cas <= d) || !inP(d)) return; const l = najdi(k, cls); OP.set(l ? l.title : fbName(k), { z: 5, pozn: "", kedy: d, auto: true }); });
   /* pevné hodiny a DÚ skupiny zo stlpce.js (zobrazia sa, aj keď ich nikto neodovzdal) */
+  /* hodina od 1. 1. 2027 patrí do obdobia, v ktorom ju skupina mala; jej neskoršie dorobenie alebo zopakovanie spolužiakom ju neprenesie do ďalšieho polroka */
+  const triP = r => { const k = lessonKey(r[1]), d = k && keyKind(k) === "h" ? TT.get(k) : null; return inP(d >= DU5_OD ? d : parseCas(r[0])); };
   const gN = x => strip(x).replace(/[^a-z0-9]/g, ""), CFG = new Set();
   const polRange = p => { const m = /^(\d{4})-([12])$/.exec(String(p || "")); if (!m) return [0, Infinity]; const y = +m[1]; return m[2] === "1" ? [new Date(y, 8, 1).getTime(), new Date(y + 1, 1, 1).getTime()] : [new Date(y + 1, 1, 1).getTime(), new Date(y + 1, 6, 1).getTime()]; };
   (Array.isArray(window.STLPCE) ? window.STLPCE : []).forEach(c => { if (gN(c.skupina) !== gN(D.skupina)) return; const [a, b] = polRange(c.polrok); if (b <= od || a >= doT) return; (c.hodiny || []).forEach(n => { const k = lessonKey(String(n)); if (k) CFG.add(k); }); (c.du || []).forEach(n => { const k = lessonKey("DU " + n); if (k) CFG.add(k); }); });
@@ -438,15 +447,15 @@ function render() {
   const OPP = new Map([...OP].filter(([h, op]) => !isTest(h) || !opCas(h, op.kedy) || inP(opCas(h, op.kedy))));
   const OPK = new Map(); OPP.forEach((op, h) => { if (op.z) { const k = lessonKey(h); const o0 = OPK.get(k); if (k && (!o0 || (op.kedy || 0) >= (o0.kedy || 0))) OPK.set(k, op); } });
   const opOf = h => (isTest(h) ? null : OPP.get(h)) || OPK.get(lessonKey(h)) || null;
-  OPP.forEach((op, h) => { h = gKey(h); if (op.z && !G.has(h)) { const k = lessonKey(h); if ([...G.keys()].some(g => lessonKey(g) === k)) return; if (op.auto || CFG.has(k) || mine.some(x => lessonKey(x.hod) === k) || tri.some(r => inP(parseCas(r[0])) && lessonKey(r[1]) === k)) G.set(h, []); } });
+  OPP.forEach((op, h) => { h = gKey(h); if (op.z && !G.has(h)) { const k = lessonKey(h); if ([...G.keys()].some(g => lessonKey(g) === k)) return; if (op.auto || CFG.has(k) || mine.some(x => lessonKey(x.hod) === k) || tri.some(r => triP(r) && lessonKey(r[1]) === k)) G.set(h, []); } });
   /* známka od učiteľa uložená pod názvom úlohy z iného ročníka → názov z ročníka žiaka (podľa čísla) */
   const bezR = h => strip(h).replace(/^.*?\s–\s(?=du_)/, "").trim();
   const vlastny = h => { if (isTest(h)) return h; const n = bezR(h), K = (KAT || []).filter(l => bezR(l.title) === n); if (!K.length || K.some(l => l.cls.includes(cls))) return h;
     const k = lessonKey(h), t = tri.find(r => lessonKey(r[1]) === k && bezR(hodKey(r[1])) !== n), l = najdi(k, cls); return t ? hodKey(t[1]) : l ? l.title : h; };
   const rows = [...G.entries()].map(([h, L]) => { L.sort((a, b) => a.cas - b.cas); const op0 = opOf(h), op = op0 && op0.z ? op0 : null;
       /* známka od učiteľa platí, kým žiak úlohu neodovzdá neskôr na lepšiu známku – potom platí tá lepšia (rovnako ako v prehľade učiteľa) */
-      const po = op && op.kedy ? L.filter(x => x.z && x.cas > op.kedy && x.z < op.z) : [], last = po[po.length - 1] || L[L.length - 1] || null, plati = op && !po.length ? op : null;
-      return { h, kd: kindOf(h), du: kindOf(h) === "d", key: lessonKey(h), last, n: L.length, op: plati, stara: op && po.length ? op : null, z: plati ? plati.z : last ? last.z : null }; })
+      const LZ = zapoc(L), po = op && op.kedy ? LZ.filter(x => x.z && x.cas > op.kedy && x.z < op.z) : [], last = po[po.length - 1] || LZ[LZ.length - 1] || null, plati = op && !po.length ? op : null;
+      return { h, kd: kindOf(h), du: kindOf(h) === "d", key: lessonKey(h), last, n: L.length, prvy: LZ.length < L.length, op: plati, stara: op && po.length ? op : null, z: plati ? plati.z : last ? last.z : null }; })
     .sort((a, b) => keySort(a.key, b.key) || a.h.localeCompare(b.h, "sk"));
   const hod = rows.filter(r => r.kd === "h"), du = rows.filter(r => r.kd === "d"), ts = rows.filter(r => r.kd === "t");
   let sw = 0, sz = 0; rows.forEach(r => { if (r.z) { const w = r.kd === "t" ? W_TEST : r.kd === "d" ? W_DU : W_HOD; sw += w; sz += w * r.z; } });
@@ -455,7 +464,7 @@ function render() {
 
   /* chýbajúce: hodiny a DÚ, ktoré v období odovzdal aspoň jeden spolužiak; „mám“ = moje odovzdanie kedykoľvek alebo známka od učiteľa */
   const have = new Set(all.map(x => lessonKey(x.hod))); OP.forEach((op, h) => { if (op.z) have.add(lessonKey(h)); }); AUT.forEach(k => have.add(k));
-  const cd = new Map(); tri.forEach(r => { if (!inP(parseCas(r[0]))) return; const k = lessonKey(r[1]); if (k && !cd.has(k)) cd.set(k, hodKey(r[1])); });
+  const cd = new Map(); tri.forEach(r => { if (!triP(r)) return; const k = lessonKey(r[1]); if (k && !cd.has(k)) cd.set(k, hodKey(r[1])); });
   CFG.forEach(k => { if (!cd.has(k)) cd.set(k, fbName(k)); });
   const jePo = k => { const d = TT.get(k); return d == null ? keyKind(k) !== "t" : Date.now() > d; };
   /* zmeškaná hodina, ktorú ešte možno dorobiť do termínu, je v karte „na odovzdanie“, nie medzi chýbajúcimi */
@@ -493,7 +502,7 @@ function render() {
       const name = esc(r.kd === "t" ? disp(r.h, r.last ? r.last.hod : r.h) : disp(r.n ? r.h : vlastny(r.h)));
       const w = r.kd === "t" ? W_TEST : r.kd === "d" ? W_DU : W_HOD, p = r.last && r.last.p && r.last.p.pct != null ? r.last.p : null;
       const det = (p ? `<div class="ba"><span class="bk"><i style="--w:${Math.max(0, Math.min(100, p.pct))}%;--b:var(--g${r.last.z || r.z || 1})"></i></span>${p.pct} %</div><span><b>${String(p.b).replace(".", ",")}</b> z ${String(p.max).replace(".", ",")} bodov</span>` : `<span>${r.last ? esc(r.last.body) : r.op && r.op.auto ? r.kd === "d" ? "Domáca úloha nebola odovzdaná v termíne." : "Hodina nebola dorobená v termíne." : "Známku zapísal učiteľ, body tu nie sú."}</span>`) + (r.last ? `<span>Odovzdané <b>${esc(fmt(r.last.cas))}</b></span>` : "") + `<span>Váha známky <b>${String(w).replace(".", ",")}</b></span>`;
-      return `<tr class="rw${i % 2 ? " pa" : ""}" style="--i:${Math.min(i, 14)}"><td class="l"><button type="button" class="nb" aria-expanded="false"><svg width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg><span>${name}</span></button>${r.n > 1 ? ` <span class="muted" style="font-size:12px">(${r.n} pokusy, počíta sa posledný)</span>` : ""}${r.op && r.op.auto ? `<div class="note">⏱ neodovzdané v termíne (do ${esc(fmt(r.op.kedy))}) – automatická 5</div>` : r.op ? `<div class="note">✎ známku upravil učiteľ${r.op.pozn ? ": " + esc(r.op.pozn) : ""}${r.last && r.last.z ? ` (pôvodne ${r.last.z})` : ""}</div>` : ""}${r.stara && r.stara.z !== r.z ? `<div class="note">✓ opravené odovzdaním (predtým ${r.stara.z})</div>` : ""}</td><td class="hide-m" style="white-space:nowrap">${r.last ? esc(fmt(r.last.cas)) : "–"}</td><td>${r.last ? esc(r.last.body).replace(/(\d) (%|min|s)(?![a-z])/g, "$1\u00a0$2") : "–"}</td><td><span class="z z${r.z || 0}${r.op && !r.op.auto ? " zo" : ""}">${r.z || "?"}</span></td></tr><tr class="dt"><td colspan="4"><div class="dw"><div class="di"><div class="dp">${det}</div></div></div></td></tr>`; }).join("")}</tbody></table></div>`
+      return `<tr class="rw${i % 2 ? " pa" : ""}" style="--i:${Math.min(i, 14)}"><td class="l"><button type="button" class="nb" aria-expanded="false"><svg width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5l5 5-5 5"/></svg><span>${name}</span></button>${r.n > 1 ? ` <span class="muted" style="font-size:12px">(${r.n} ${r.n < 5 ? "pokusy" : "pokusov"}, počíta sa ${r.prvy ? "prvý" : "posledný"})</span>` : ""}${r.op && r.op.auto ? `<div class="note">⏱ neodovzdané v termíne (do ${esc(fmt(r.op.kedy))}) – automatická 5</div>` : r.op ? `<div class="note">✎ známku upravil učiteľ${r.op.pozn ? ": " + esc(r.op.pozn) : ""}${r.last && r.last.z ? ` (pôvodne ${r.last.z})` : ""}</div>` : ""}${r.stara && r.stara.z !== r.z ? `<div class="note">✓ opravené odovzdaním (predtým ${r.stara.z})</div>` : ""}</td><td class="hide-m" style="white-space:nowrap">${r.last ? esc(fmt(r.last.cas)) : "–"}</td><td>${r.last ? esc(r.last.body).replace(/(\d) (%|min|s)(?![a-z])/g, "$1\u00a0$2") : "–"}</td><td><span class="z z${r.z || 0}${r.op && !r.op.auto ? " zo" : ""}">${r.z || "?"}</span></td></tr><tr class="dt"><td colspan="4"><div class="dw"><div class="di"><div class="dp">${det}</div></div></div></td></tr>`; }).join("")}</tbody></table></div>`
     : `<div class="empty">V tomto období zatiaľ nič.</div>`;
   /* opakovania na začiatku hodín: samostatný priemer */
   const OPZ = opakPrve(vse.filter(x => isOpak(x.hod) && inP(x.cas))); $("#kOp").hidden = !OPZ.length; dobehni($("#opAvg"), f2(opakAvg(OPZ)));
