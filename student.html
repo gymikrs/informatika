@@ -159,7 +159,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .kpi span{font-size:14px;line-height:1.25;display:block}
 .kpi em{position:absolute;right:14px;top:13px;font-style:normal;font-size:25px;transition:transform .4s var(--pr)}
 .kpi:hover em{transform:rotate(-12deg) scale(1.25)}
-.kpi.zle b{color:var(--g5)}.kpi.zle em{animation:zvon 3.4s ease-in-out infinite}
+.kpi.vsetko b{color:var(--g1)}.kpi b{white-space:nowrap}.kpi.zle b{color:var(--g5)}.kpi.zle em{animation:zvon 3.4s ease-in-out infinite}
 @keyframes zvon{0%,70%,100%{transform:rotate(0)}76%,88%{transform:rotate(-13deg)}82%,94%{transform:rotate(13deg)}}
 .ukaz{animation:ukaz 1.4s ease-out!important}
 @keyframes ukaz{0%{box-shadow:0 0 0 0 rgba(47,91,234,.75)}100%{box-shadow:0 0 0 24px rgba(47,91,234,0)}}
@@ -454,10 +454,12 @@ function render() {
   const jePo = k => { const d = TT.get(k); return d == null ? keyKind(k) !== "t" : Date.now() > d; };
   const miss = [...cd.entries()].filter(([k]) => !have.has(k) && jePo(k)).map(([k, h]) => { const l = najdi(k, cls); const kd = keyKind(k), nazov = kd === "t" ? disp(fbName(k), l ? l.title : fbName(k)) : disp(h, l ? l.title : h), l2 = l || najdi(k, cls, nazov); return { k, kd, du: kd === "d", nazov, url: l2 ? l2.url : "" }; }).sort((a, b) => (KIND_ORD[a.kd] - KIND_ORD[b.kd]) || keySort(a.k, b.k));
 
-  const maju = L => L.filter(r => r.n || r.z).length; /* známka zapísaná učiteľom sa počíta ako odovzdanie */
-  const KP = [["Odovzdané hodiny", maju(hod), "📘", "#kHod"], ["Odovzdané DÚ", maju(du), "🏠", "#kDu"], ["Testy", maju(ts), "📝", "#kTs"], ["Chýbajúce úlohy", miss.length, miss.length ? "🔔" : "✅", "#missBox"], ["Priemerná úspešnosť", (() => { const p = rows.map(r => r.last && r.last.p && r.last.p.pct).filter(x => x != null); return p.length ? Math.round(p.reduce((a, b) => a + b, 0) / p.length) + " %" : "–"; })(), "🎯", "#kHod"]];
+  const maju = L => L.filter(r => r.n || (r.z && !(r.op && r.op.auto))).length; /* známka zapísaná učiteľom sa počíta ako odovzdanie, automatická 5 nie */
+  /* „odovzdané / všetky“: všetky = odovzdané + chýbajúce po termíne + DÚ s automatickou 5 */
+  const spolu = (L, kd) => maju(L) + L.filter(r => !r.n && r.op && r.op.auto).length + miss.filter(m => m.kd === kd).length, zo = (L, kd) => { const v = spolu(L, kd); return v ? `${maju(L)} / ${v}` : "0"; };
+  const KP = [["Odovzdané hodiny", zo(hod, "h"), "📘", "#kHod"], ["Odovzdané DÚ", zo(du, "d"), "🏠", "#kDu"], ["Testy", zo(ts, "t"), "📝", "#kTs"], ["Chýbajúce úlohy", miss.length, miss.length ? "🔔" : "✅", "#missBox"], ["Priemerná úspešnosť", (() => { const p = rows.map(r => r.last && r.last.p && r.last.p.pct).filter(x => x != null); return p.length ? Math.round(p.reduce((a, b) => a + b, 0) / p.length) + " %" : "–"; })(), "🎯", "#kHod"]];
   if (!$("#kpis").children.length) $("#kpis").innerHTML = KP.map(([a, , , c]) => `<button type="button" class="kpi" data-ciel="${c}"><b></b><span>${a}</span><em aria-hidden="true"></em></button>`).join("");
-  KP.forEach(([, b, i], n) => { const k = $("#kpis").children[n]; k.classList.toggle("zle", n === 3 && b > 0); k.querySelector("em").textContent = i; dobehni(k.querySelector("b"), String(b)); });
+  KP.forEach(([, b, i], n) => { const k = $("#kpis").children[n]; k.classList.toggle("zle", n === 3 && b > 0); { const m = /^(\d+) \/ (\d+)$/.exec(b); k.classList.toggle("vsetko", !!m && m[1] === m[2]); } k.querySelector("em").textContent = i; dobehni(k.querySelector("b"), String(b)); });
 
   $("#missBox").className = "card miss" + (miss.length ? "" : " okk");
   $("#missBox").innerHTML = miss.length
