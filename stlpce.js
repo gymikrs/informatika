@@ -3,6 +3,8 @@
    skupina = názov skupiny presne ako v hárku „Triedy“ (veľkosť písmen a diakritika nevadí)
    polrok  = "2026-1" → 1. polrok 2026/27 (1. 9. 2026 – 31. 1. 2027), "2026-2" → 2. polrok 2026/27 (1. 2. – 30. 6. 2027)
    hodiny / du = čísla hodín a domácich úloh, napr. "2.1"                                                        */
+/* POZOR: hodiny a DÚ v zozname pre polrok "2026-1" sa berú ako zadané pred 1. 1. 2027, preto za ne nie je automatická 5.
+   Nové hodiny od januára 2027 sem nepridávaj, stĺpec sa ukáže sám, keď ich žiaci odovzdajú. */
 window.STLPCE = [
   { skupina: "Sekunda", polrok: "2026-1",
     hodiny: ["1.8", "1.9", "2.1", "2.2", "2.3", "2.4", "3.1", "3.2"],
