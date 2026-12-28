@@ -42,6 +42,11 @@ select{border:1px solid var(--line);border-radius:9px;padding:7px 10px;backgroun
 .kpi span{font-size:13px;color:var(--muted);font-weight:700}
 .miss{border-left:5px solid var(--g5)}
 .miss.okk{border-left-color:var(--g1)}
+.miss.naod{border-left-color:var(--du)}
+.naod .t small{display:block;font-weight:600;font-size:14.5px;color:var(--muted);margin-top:2px}
+.naod .zos{font-size:14px;font-weight:800;border-radius:999px;padding:4px 12px;background:#F1E8FC;color:#5B2A98;white-space:nowrap}
+.naod .zos.skoro{background:#FDF0D8;color:#8A5300}.naod .zos.dnes{background:#FBE3E0;color:#A32018}
+@media (max-width:640px){.naod .zos{order:1;margin-left:auto}}
 .ml{list-style:none;padding:0;margin:0}
 .ml li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #EEF1F6;flex-wrap:wrap}
 .ml li:last-child{border-bottom:0}
@@ -263,6 +268,7 @@ tr.rw:hover .z{transform:scale(1.16) rotate(-5deg)}
       <div class="pt"><h2 id="poznT"></h2><div class="muted" style="font-size:13px">Poznámky ku všetkým hodinám informatiky na prepísanie alebo vytlačenie.</div></div>
       <a class="btn" id="poznA" target="_blank" rel="noopener">Otvoriť poznámky <span class="sip">▶</span></a>
     </div>
+    <div class="card miss naod" id="naodBox" hidden></div>
     <div class="card miss" id="missBox"></div>
     <div class="card miss" id="oprBox" hidden></div>
     <div class="card" id="kHod"><div class="sec-h hd"><h2>📘 Hodiny</h2><span class="muted" style="font-size:13px">váha známky 0,5</span></div><div id="tHod" class="tab"></div></div>
@@ -461,11 +467,18 @@ function render() {
   if (!$("#kpis").children.length) $("#kpis").innerHTML = KP.map(([a, , , c]) => `<button type="button" class="kpi" data-ciel="${c}"><b></b><span>${a}</span><em aria-hidden="true"></em></button>`).join("");
   KP.forEach(([, b, i], n) => { const k = $("#kpis").children[n]; k.classList.toggle("zle", n === 3 && b > 0); { const m = /^(\d+) \/ (\d+)$/.exec(b); k.classList.toggle("vsetko", !!m && m[1] === m[2]); } k.querySelector("em").textContent = i; dobehni(k.querySelector("b"), String(b)); });
 
+  /* DÚ na odovzdanie: zadané hodinou (aspoň 3 odovzdania v jeden deň), termín ešte neuplynul a žiak ju nemá; ukazuje sa bez ohľadu na zvolené obdobie */
+  const naod = [...TT.auto].filter(([k, d]) => Date.now() <= d && !have.has(k)).sort((a, b) => a[1] - b[1] || keySort(a[0], b[0])).map(([k, d]) => { const l = najdi(k, cls), dni = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
+    return { nazov: disp(l ? l.title : fbName(k)), url: l ? l.url : "", dni, do: new Date(d).toLocaleDateString("sk-SK", { weekday: "long" }).replace(/^(.*)$/, x => ({ pondelok: "pondelka", utorok: "utorka", streda: "stredy", "štvrtok": "štvrtka", piatok: "piatka", sobota: "soboty", "nedeľa": "nedele" })[x] || x) + " " + new Date(d).getDate() + ".\u00a0" + (new Date(d).getMonth() + 1) + ". o\u00a019:00" }; });
+  $("#naodBox").hidden = !naod.length;
+  $("#naodBox").innerHTML = naod.length ? `<h2 style="color:var(--du)">🏠 Domáce úlohy na odovzdanie (${naod.length})</h2><div class="muted" style="font-size:13px;margin-bottom:6px">Úlohu odovzdaj do uvedeného termínu, inak za ňu dostaneš 5.</div>
+       <ul class="ml">${naod.map((m, i) => `<li style="--i:${i}"><span class="tag du">🏠 DÚ</span><span class="t">${esc(m.nazov)}<small>odovzdaj do ${m.do}</small></span><span class="zos${m.dni < 1 ? " dnes" : m.dni < 2 ? " skoro" : ""}">${m.dni < 1 ? "dnes do 19:00" : m.dni < 2 ? "zajtra do 19:00" : m.dni < 5 ? `ešte ${m.dni} dni` : `ešte ${m.dni} dní`}</span>${m.url ? `<a class="btn" href="${esc(m.url)}" target="_blank" rel="noopener">Otvoriť <span class="sip">▶</span></a>` : `<span class="muted" style="font-size:13px">odkaz nájdeš v katalógu na gymrs.eu</span>`}</li>`).join("")}</ul>` : "";
+
   $("#missBox").className = "card miss" + (miss.length ? "" : " okk");
   $("#missBox").innerHTML = miss.length
     ? `<h2 style="color:var(--g5)"><span class="vk" aria-hidden="true">⚠</span> Chýbajúce úlohy (${miss.length})</h2><div class="muted" style="font-size:13px;margin-bottom:6px">Tieto hodiny, domáce úlohy a testy už tvoja skupina robila (alebo ich máš mať), ale od teba výsledok zatiaľ nemáme. Klikni na „Otvoriť“ a dorob ich – na konci odošli výsledok so svojím menom a triedou.</div>
        <ul class="ml">${miss.map((m, i) => `<li style="--i:${i}"><span class="tag${m.kd === "t" ? " ts" : m.du ? " du" : ""}">${m.kd === "t" ? "📝 Test" : m.du ? "🏠 DÚ" : "📘 Hodina"}</span><span class="t">${esc(m.nazov)}</span>${m.url ? `<a class="btn" href="${esc(m.url)}" target="_blank" rel="noopener">Otvoriť <span class="sip">▶</span></a>` : `<span class="muted" style="font-size:13px">odkaz nájdeš v katalógu na gymrs.eu</span>`}</li>`).join("")}</ul>`
-    : `<svg class="ok-k" viewBox="0 0 58 58" aria-hidden="true"><circle cx="29" cy="29" r="29"/><path pathLength="1" d="M17 30l9 9 16-19" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg><div><h2 style="color:var(--g1);margin:0">Nič ti nechýba</h2><div class="muted" style="font-size:13px;margin-top:4px">Máš odovzdané všetko, čo tvoja skupina v tomto období robila.</div></div>`;
+    : `<svg class="ok-k" viewBox="0 0 58 58" aria-hidden="true"><circle cx="29" cy="29" r="29"/><path pathLength="1" d="M17 30l9 9 16-19" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg><div><h2 style="color:var(--g1);margin:0">Nič ti nechýba</h2><div class="muted" style="font-size:13px;margin-top:4px">${naod.length ? "Nemáš nič po termíne. Domáce úlohy, ktoré treba odovzdať, sú vyššie." : "Máš odovzdané všetko, čo tvoja skupina v tomto období robila."}</div></div>`;
 
   /* päťka od učiteľa za neodovzdanú úlohu: odkaz na úlohu ostáva, kým ju žiak neodovzdá */
   const opr = rows.filter(r => r.op && r.op.z === 5 && r.key && !all.some(x => lessonKey(x.hod) === r.key)).map(r => { const l = najdi(r.key, cls), nazov = r.kd === "t" ? disp(r.h, l ? l.title : r.h) : disp(r.h, l ? l.title : r.h), l2 = l || najdi(r.key, cls, nazov); return { kd: r.kd, nazov, url: l2 ? l2.url : "" }; });
