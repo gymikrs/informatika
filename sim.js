@@ -3723,6 +3723,11 @@
   const RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* ---------- engine ---------- */
+  /* čitateľnosť (1/2027): príliš drobné písmo v scéne simulátora sa zväčší na min. ~12 px */
+  (function () { const P = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype, d = P && Object.getOwnPropertyDescriptor(P, "font");
+    if (!d || !d.set || P.__sxf) return; P.__sxf = 1;
+    Object.defineProperty(P, "font", { configurable: true, get() { return d.get.call(this); }, set(v) { const f = this.__fmin;
+      if (f && typeof v === "string") v = v.replace(/(\d+(?:\.\d+)?)px/, (m, n) => (+n >= 7 && +n < f) ? Math.min(f, Math.round(n * (this.__fx || 1.2) * 2) / 2) + "px" : m); d.set.call(this, v); } }); })();
   function loop(now) {
     const cvs = document.querySelectorAll("canvas[data-simanim]");
     cvs.forEach(cv => {
@@ -3736,6 +3741,7 @@
       if (cv.dataset.ar !== W + "/" + Hh) { cv.dataset.ar = W + "/" + Hh; cv.style.aspectRatio = W + "/" + Hh; }
       if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
       const ctx = cv.getContext("2d"); ctx.setTransform(pw / W, 0, 0, ph / Hh, 0, 0);
+      ctx.__fmin = Math.min(13.5, Math.round(13 * W / r.width * 2) / 2); ctx.__fx = cv._L.port ? 1.08 : 1.25;
       const box = window.SIMDU.state(tid);
       let m = MEM[tid]; if (!m) m = MEM[tid] = { last: now }; m.tid = tid;
       const st = (box && box.st) || m.st0 || (m.st0 = spec.init());
