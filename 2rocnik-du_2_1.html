@@ -379,7 +379,7 @@ table.res td:last-child,table.res th:last-child{text-align:right}
 .cflock .checkbar,.cflock [data-check]{display:none!important}
 .cfmsg{margin-top:14px;padding:8px 14px;border-radius:10px;background:var(--amberSoft);font-weight:600;font-size:15.5px}
 .svd{color:#1E7B34;font-weight:600}
-</style><link rel="stylesheet" href="du-sablona.css"><link rel="stylesheet" href="sim.css"><script src="sim.js"></script>
+</style><link rel="stylesheet" href="du-sablona.css"><link rel="stylesheet" href="sim.css"><script src="sim.js"></script><link rel="stylesheet" href="du-typy.css"><script src="du-typy.js"></script>
 </head><body>
 <header class="top" id="top"></header><main id="main" tabindex="-1"></main>
 <script>
@@ -650,10 +650,11 @@ const TASKS = {
     { id: "1", t: "📝 referat.txt (čistý text)", a: "v" }, { id: "2", t: "🖼️ dovolenka.jpg (fotka)", a: "n" },
     { id: "3", t: "🎨 kresba.bmp (nekomprimovaný obrázok)", a: "v" }, { id: "4", t: "🎬 video.mp4 (video)", a: "n" }],
     after: "Text a obrázok BMP obsahujú veľa opakovaní, ZIP ich zmenší aj na zlomok. Formáty JPG, MP3 a MP4 sú už komprimované samy osebe, takže ZIP ich zmenší len o pár percent." },
-  zq1: { id: "zq1", type: "mc", qs: [
-    { id: "1", q: "Učiteľ ti poslal <code>ulohy.zip</code>. Dvojklikom si ho otvoril, v ňom si otvoril dokument, doplnil odpovede a uložil. Keď si dokument otvoril znova, odpovede v ňom neboli. Čo si mal urobiť?", opts: ["Najprv archív extrahovať (Extrahovať všetko) a upravovať rozbalený dokument", "Dokument v archíve otvoriť dvoma rýchlymi kliknutiami namiesto jedného kliknutia", "Premenovať ulohy.zip na ulohy.docx a potom ho otvoriť a upraviť vo Worde", "Pri ukladaní dokumentu zmeniť príponu na .zip, aby sa uložil späť do archívu"], a: 0, why: "Súbor otvorený priamo z archívu je iba dočasná kópia. Zmeny ulož do rozbaleného súboru, prípadne archív potom zbaľ znova." }] },
-  zq2: { id: "zq2", type: "mc", qs: [
-    { id: "1", q: "Chceš poslať e-mailom 15 fotiek JPG, spolu majú 40 MB. Limit veľkosti prílohy je 25 MB. Čo urobíš?", opts: ["Nahrám fotky na OneDrive a pošlem odkaz na zdieľanie", "Zbalím ich do ZIP, tým sa zmenšia na polovicu a zmestia sa", "Zmením im príponu na .zip, súbory budú hneď menšie", "Pošlem ich v jednom e-maile, limit 25 MB platí iba pre jednu fotku"], a: 0, why: "Fotky JPG sú už komprimované, ZIP by ich zmenšil len málo. Pri veľkých súboroch pomôže cloud a odkaz." }] }
+  zq1: DUT.postup({ id: "zq1", max: 1, ins: "Premenúvaš súbor tak, aby fungoval.",
+      steps: [{ id: "a", e: "🖱️", t: "Kliknem na súbor pravým." }, { id: "b", e: "✏️", t: "Vyberiem Premenovať." }, { id: "c", e: "⌨️", t: "Zmením iba názov pred bodkou." }, { id: "d", e: "⏎", t: "Potvrdím Enter." }],
+      why: "Príponu nemeň, inak sa súbor nemusí otvoriť." }),
+  zq2: DUT.auto({ id: "zq2", type: "mc", qs: [
+    { id: "1", q: "Chceš poslať e-mailom 15 fotiek JPG, spolu majú 40 MB. Limit veľkosti prílohy je 25 MB. Čo urobíš?", opts: ["Nahrám fotky na OneDrive a pošlem odkaz na zdieľanie", "Zbalím ich do ZIP, tým sa zmenšia na polovicu a zmestia sa", "Zmením im príponu na .zip, súbory budú hneď menšie", "Pošlem ich v jednom e-maile, limit 25 MB platí iba pre jednu fotku"], a: 0, why: "Fotky JPG sú už komprimované, ZIP by ich zmenšil len málo. Pri veľkých súboroch pomôže cloud a odkaz." }] }, "pary"),
 };
 const THEORY = {
   m1: ["Meno súboru = <b>názov</b> + <b>prípona</b>, oddelené poslednou bodkou.", "Zakázané znaky: <code>\\ / : * ? \" &lt; &gt; |</code>.", "Vyhradené mená zariadení (napr. CON, AUX, NUL) nepoužívaj, ani s príponou.", "Prieskumník zoraďuje mená <b>zľava</b>, znak po znaku.", "<b>Atribúty</b> nastavíš v okne Vlastnosti (Alt + Enter)."],
@@ -675,6 +676,7 @@ function fresh() { return { v: 1, attempt: 1, early: false, confirmEarly: false,
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 1) return Object.assign(fresh(), o); } } catch (e) {} return null; }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 let S = load() || fresh();
+DUT.install({ mascot: ZLOZKA, reveal: "end", done: id => !!READY[id] });
 if (S && !S.finished) { S.t = {}; S.early = false; S.confirmEarly = false; save(); } /* MILOSKO: kým nie je DÚ ukončená, nič nie je ohodnotené ani zamknuté */
 function ord(key, ids) { if (!S.ord[key] || S.ord[key].length !== ids.length) { let o = ids.slice(), n = 0; do { shuffle(o); n++; } while (n < 10 && o.length > 1 && o.every((x, i) => x === ids[i])); S.ord[key] = o; save(); } return S.ord[key]; }
 const total = () => Object.values(S.t).reduce((a, x) => a + x.score, 0);
@@ -936,8 +938,8 @@ const VIEWS = {
     </div><div class="tfigs">${FIG_ZIP}${FIG_RLE}</div></div>
     ${VEDEL("Súbory <b>.docx</b>, <b>.xlsx</b> aj <b>.pptx</b> sú v skutočnosti archívy ZIP. Keď dokument Word premenuješ na .zip a otvoríš ho, nájdeš v ňom text vo formáte XML aj všetky vložené obrázky.")}
     ${H3(13, "📦", "čo ZIP zmenší?", "zsort")}<div class="task">${sortHTML(TASKS.zsort)}</div>
-    ${H3(14, "📂", "stratené odpovede", "zq1")}<div class="task">${mcHTML(TASKS.zq1)}</div>
-    ${H3(15, "📧", "príliš veľká príloha", "zq2")}<div class="task">${mcHTML(TASKS.zq2)}</div>` + nextBar();
+    ${H3(14, "🪜", "premenovanie súboru", "zq1")}<div class="task">${TASKS.zq1.html()}</div>
+    ${H3(15, "📧", "príliš veľká príloha", "zq2")}<div class="task">${(TASKS.zq2.kind ? TASKS.zq2.html() : mcHTML(TASKS.zq2))}</div>` + nextBar();
   },
   vysledok() {
     if (!S.finished) { const miss = STEPS.slice(1, -1).map((s, i) => [s, i + 1]).filter(([s, i]) => !stepDone(i)).map(([s, i]) => [s, i, STEP_TASKS[s.id].filter(t => !answered(t)).length]);
@@ -985,6 +987,7 @@ function render(scroll) { const L = lockedDone(); if (L) { document.getElementBy
   window.scrollTo({ top: scroll ? 0 : y }); }
 function scoreOf(id) {
   const T = TASKS[id], d = S.d[id] || {}; let sc = 0;
+  if (TASKS[id].kind) return Math.min(TASKS[id].score(), maxOf(TASKS[id]));
   if (T.type === "mc") sc = T.qs.filter(q => d[q.id] === q.a).length;
   if (T.type === "sort") sc = Math.floor(T.items.filter(x => d[x.id] === x.a).length / 2);
   if (T.type === "order") sc = Math.floor(T.items.filter((x, i) => (S.d[id] || [])[i] === x.id).length / 2);
