@@ -45,7 +45,7 @@
         <div class="pcol">${L.map(x => `<button class="pl${s === x.id && !dn ? " sel" : ""}${d[x.id] ? " has" : ""}${dn ? rv(d[x.id] === x.a) : ""}" data-dg="${T.id}|${x.id}" ${dn ? "disabled" : ""}><span>${x.t}</span><i class="dot"></i></button>`).join("")}</div>
         <div class="pcol">${R.map((x, i) => `<button class="pr${Object.values(d).includes(x.id) ? " has" : ""}" data-dt="${T.id}|${x.id}" ${dn ? "disabled" : ""}><i class="dot"></i><span><b class="pk">${"ABCDEFGH"[i]}</b> ${x.t}</span></button>`).join("")}</div></div>
       ${dn ? `<p class="why ${ok === T.left.length ? "good" : "miss"}">Správne spojených: <b>${ok} z ${T.left.length}</b>.${ok < T.left.length ? " Správne: " + T.left.filter(x => d[x.id] !== x.a).map(x => `${x.t} → <b>${T.right.find(r => r.id === x.a).t}</b>`).join(" · ") : ""}${T.why ? " " + T.why : ""}</p>` : ""}` +
-      CB(T, T.left.every(x => d[x.id]), `Spoj všetkých ${T.left.length} pojmov.`); },
+      CB(T, T.left.every(x => d[x.id]), (n => n === 2 ? "Spoj oba pojmy." : n < 5 ? `Spoj všetky ${n} pojmy.` : `Spoj všetkých ${n} pojmov.`)(T.left.length)); },
     (T, d) => Math.floor(T.left.filter(x => d[x.id] === x.a).length / perOf(T, T.left.length)), (T, d) => T.left.every(x => d[x.id]));
 
   /* ---------- 3) GAP: doplň dieliky do medzier ---------- */
