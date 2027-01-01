@@ -1095,6 +1095,7 @@ window.GRAF = (() => {
       X["Hrad"] = s => s.replace(/<rect x="150" y="70" width="140"[\s\S]*?<text x="220" y="140"[^>]*>💻<\/text>/u, () => obj("hrad", 220, 106, 146) + obj("notebook", 222, 164, 60)).replace(/<text x="60" y="70"[^>]*>🧱<\/text>/u, () => foto("mur", 34, 42, 52, 32, 2));
       X["Návnada"] = s => s.replace(/<path d="M220 10 V96[^>]*\/>/, () => { const [a, d] = grad([[0, "rgb(244,247,250)"], [.5, "rgb(150,160,174)"], [1, "rgb(82,90,104)"]], 1, 0), p = "M220 24V96a26 26 0 1 1 -52 0v-14"; return `<defs>${d}</defs><path d="M220 0V16" stroke="rgb(130,140,156)" stroke-width="1.4"/><circle cx="220" cy="20" r="5" fill="none" stroke="rgb(120,130,146)" stroke-width="3"/><path d="${p}" fill="none" stroke="rgb(70,78,92)" stroke-width="8" stroke-linecap="round"/><path d="${p}" fill="none" stroke="rgb(170,180,194)" stroke-width="5" stroke-linecap="round"/><path d="${p}" fill="none" stroke="#fff" stroke-width="1.4" opacity=".8" transform="translate(-1.2 0)"/><path d="M168 76l-6 14l12 2z" fill="rgb(150,160,174)" stroke="rgb(70,78,92)"/>`; });
     }
+    if (P("6_1")) HW["🧺"] = "pracka";
     if (P("6_[1-5]")) { HW["🔋"] = "zdroj"; HW["🌀"] = "vent"; }
     const doska = (x, y, w, k = "doska2") => tien(x, y, w, w * .78, 4) + im(k, x, y, w, w * .8), skr = (x, y, w, h) => kov(x, y, w, h, 9, [46, 51, 62]) + `<rect x="${x + 7}" y="${y + 7}" width="${w - 14}" height="${h - 14}" rx="5" fill="rgb(20,23,30)"/>`;
     if (P("6_2")) {
