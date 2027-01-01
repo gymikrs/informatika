@@ -214,7 +214,7 @@ table.res td:last-child,table.res th:last-child{text-align:right}
 .cflock .checkbar,.cflock [data-check]{display:none!important}
 .cfmsg{margin-top:14px;padding:8px 14px;border-radius:10px;background:var(--amberSoft);font-weight:600;font-size:15.5px}
 .svd{color:#1E7B34;font-weight:600}
-</style><link rel="stylesheet" href="du-sablona.css"><link rel="stylesheet" href="sim.css"><script src="sim.js"></script>
+</style><link rel="stylesheet" href="du-sablona.css"><link rel="stylesheet" href="sim.css"><script src="sim.js"></script><link rel="stylesheet" href="du-typy.css"><script src="du-typy.js"></script>
 </head><body>
 <header class="top" id="top"></header><main id="main" tabindex="-1"></main>
 <script>
@@ -413,13 +413,14 @@ const TASKS = {
   rgb: { id: "rgb", type: "rgb", max: 2 },
   blocks: { id: "blocks", type: "blocks", max: 3 },
   key: { id: "key", type: "mc", pics: 1, keepOpt: 1, max: 1, qs: [] },
-  easy: { id: "easy", type: "mc", qs: [
-    Q("1", "Ktoré 1‑minútové video bude pri rovnakej kvalite a rozlíšení <b>najmenšie</b>?", ["Prednáška: učiteľ stojí pri tabuli, kamera sa nehýbe", "Hokejový zápas s rýchlymi zábermi", "Ohňostroj s padajúcimi iskrami", "Jazda na bicykli s kamerou na prilbe"], 0, "Pri prednáške sa medzi snímkami mení iba málo blokov, kodek ukladá <b>málo zmien</b>.")] },
+  easy: DUT.postup({ id: "easy", max: 1, ins: "Natáčaš video mobilom.",
+      steps: [{ id: "a", e: "⚙️", t: "Nastavím rozlíšenie a počet snímok za sekundu." }, { id: "b", e: "🤳", t: "Mobil držím stabilne na šírku." }, { id: "c", e: "⏺️", t: "Nahrám záber." }, { id: "d", e: "👀", t: "Skontrolujem výsledok." }],
+      why: "Na šírku a stabilne – video bude vyzerať profesionálne." }),
   stream: { id: "stream", type: "stream", max: 3 },
-  drop: { id: "drop", type: "mc", qs: [
-    Q("1", "Pozeráš video na YouTube a obraz sa zrazu na chvíľu rozmaže, potom zase zaostrí. Prečo?", ["Internet sa spomalil a prehrávač dočasne prepol na nižší bitrate", "Kamera, ktorá video natáčala, sa rozostrila", "Video sa práve prekonvertovalo do iného kontajnera", "Displej sa prehrial a znížil počet pixelov"], 0, "Prehrávač sleduje rýchlosť internetu a podľa nej <b>prepína kvalitu</b>, aby sa video nezastavilo.")] },
-  br: { id: "br", type: "mc", qs: [
-    Q("1", "Dve videá majú rozlíšenie 1080p. Prvé má bitrate 2 Mb/s, druhé 10 Mb/s. Čo platí?", ["Druhé má lepší obraz pri pohybe, ale väčší súbor", "Obe sú rovnaké, rozhoduje iba rozlíšenie", "Prvé má lepší obraz, lebo je úspornejšie", "Druhé má viac snímok za sekundu"], 0, "Vyšší <b>bitrate</b> = viac údajov na sekundu, menej kociek a väčší súbor.")] }
+  drop: DUT.auto({ id: "drop", type: "mc", qs: [
+    Q("1", "Pozeráš video na YouTube a obraz sa zrazu na chvíľu rozmaže, potom zase zaostrí. Prečo?", ["Internet sa spomalil a prehrávač dočasne prepol na nižší bitrate", "Kamera, ktorá video natáčala, sa rozostrila", "Video sa práve prekonvertovalo do iného kontajnera", "Displej sa prehrial a znížil počet pixelov"], 0, "Prehrávač sleduje rýchlosť internetu a podľa nej <b>prepína kvalitu</b>, aby sa video nezastavilo.")] }, "pary"),
+  br: DUT.auto({ id: "br", type: "mc", qs: [
+    Q("1", "Dve videá majú rozlíšenie 1080p. Prvé má bitrate 2 Mb/s, druhé 10 Mb/s. Čo platí?", ["Druhé má lepší obraz pri pohybe, ale väčší súbor", "Obe sú rovnaké, rozhoduje iba rozlíšenie", "Prvé má lepší obraz, lebo je úspornejšie", "Druhé má viac snímok za sekundu"], 0, "Vyšší <b>bitrate</b> = viac údajov na sekundu, menej kociek a väčší súbor.")] }, "pary"),
 };
 /* úlohy s obrázkami ako možnosťami */
 let PICS_READY = false;
@@ -468,6 +469,7 @@ function fresh() { return { v: 1, attempt: 1, early: false, confirmEarly: false,
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 1) return Object.assign(fresh(), o); } } catch (e) {} return null; }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 let S = load() || fresh();
+DUT.install({ mascot: KLAPKA, reveal: "end", done: id => !!READY[id] });
 if (S && !S.finished) { S.t = {}; S.early = false; S.confirmEarly = false; save(); } /* MILOSKO: kým nie je DÚ ukončená, nič nie je ohodnotené ani zamknuté */
 function ord(key, ids) { if (!S.ord[key] || S.ord[key].length !== ids.length) { let o = ids.slice(), n = 0; do { shuffle(o); n++; } while (n < 10 && o.length > 1 && o.every((x, i) => x === ids[i])); S.ord[key] = o; save(); } return S.ord[key]; }
 const total = () => Object.values(S.t).reduce((a, x) => a + x.score, 0);
@@ -719,7 +721,7 @@ const VIEWS = {
     ${VEDEL("Keď sa pri prenose stratí kľúčová snímka, prehrávač pokračuje iba so zmenami. Obraz sa potom na chvíľu „roztečie“ a farby z predošlej scény sa hýbu po novej. Niektorí umelci tento efekt robia naschvál a volá sa <b>datamoshing</b>.")}
     ${H3(10, "🧩", "nájdi zmenené bloky", "blocks")}<div class="task">${blocksHTML()}</div>
     ${H3(11, "🔑", "kde je nová kľúčová snímka?", "key")}<div class="task">${mcHTML(TASKS.key)}</div>
-    ${H3(12, "📦", "ktoré video bude najmenšie?", "easy")}<div class="task">${mcHTML(TASKS.easy)}</div>` + nextBar();
+    ${H3(12, "🪜", "natočenie videa", "easy")}<div class="task">${TASKS.easy.html()}</div>` + nextBar();
   },
   m6() {
     return banner(6, "Video z internetu sa sťahuje počas pozerania. Vyber kvalitu, ktorá sa nebude sekať.") +
@@ -734,8 +736,8 @@ const VIEWS = {
     </div><div class="tfigs">${FIG_STREAM}${FIG_BR}</div></div>
     ${VEDEL("YouTube odporúča nahrávať 4K video s 30 fps s bitrate <b>35 až 45 Mb/s</b>. Pri pozeraní ho však pošle oveľa úspornejšie, lebo ho ešte raz skomprimuje.")}
     ${H3(13, "📺", "vyber kvalitu videa", "stream")}<div class="task">${streamHTML()}</div>
-    ${H3(14, "🌫️", "rozmazaný obraz", "drop")}<div class="task">${mcHTML(TASKS.drop)}</div>
-    ${H3(15, "🎓", "záverečná otázka", "br")}<div class="task">${mcHTML(TASKS.br)}</div>` + nextBar();
+    ${H3(14, "🌫️", "rozmazaný obraz", "drop")}<div class="task">${(TASKS.drop.kind ? TASKS.drop.html() : mcHTML(TASKS.drop))}</div>
+    ${H3(15, "🎓", "záverečná otázka", "br")}<div class="task">${(TASKS.br.kind ? TASKS.br.html() : mcHTML(TASKS.br))}</div>` + nextBar();
   },
   vysledok() {
     if (!S.finished) { const miss = STEPS.slice(1, -1).map((s, i) => [s, i + 1]).filter(([s, i]) => !stepDone(i)).map(([s, i]) => [s, i, STEP_TASKS[s.id].filter(t => !answered(t)).length]);
@@ -781,6 +783,7 @@ function render(scroll) { if (PLAY) { clearInterval(PLAY); PLAY = null; } const 
   window.scrollTo({ top: scroll ? 0 : y }); }
 function scoreOf(id) {
   const T = TASKS[id], d = S.d[id] || {}; let sc = 0;
+  if (TASKS[id].kind) return Math.min(TASKS[id].score(), maxOf(TASKS[id]));
   if (T.type === "mc") { picsInit(); sc = T.qs.filter(q => d[q.id] === q.a).length; if (T.half) sc = Math.floor(sc / 2); }
   if (T.type === "sort") sc = Math.floor(T.items.filter(x => d[x.id] === x.a).length / 2);
   if (T.type === "order") sc = Math.floor(T.items.filter((x, i) => (S.d[id] || [])[i] === x.id).length / 2);
