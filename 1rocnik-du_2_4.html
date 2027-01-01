@@ -262,7 +262,7 @@ table.res td:last-child,table.res th:last-child{text-align:right}
 .cflock .checkbar,.cflock [data-check]{display:none!important}
 .cfmsg{margin-top:14px;padding:8px 14px;border-radius:10px;background:var(--amberSoft);font-weight:600;font-size:15.5px}
 .svd{color:#1E7B34;font-weight:600}
-</style><link rel="stylesheet" href="du-sablona.css"><link rel="stylesheet" href="sim.css"><script src="sim.js"></script>
+</style><link rel="stylesheet" href="du-sablona.css"><link rel="stylesheet" href="sim.css"><script src="sim.js"></script><link rel="stylesheet" href="du-typy.css"><script src="du-typy.js"></script>
 </head><body>
 <header class="top" id="top"></header><main id="main" tabindex="-1"></main>
 <script>
@@ -479,14 +479,15 @@ const TASKS = {
     { id: "1", q: "Prečo programy na hromadné premenovanie dávajú do počítadla nuly na začiatok (001, 002, …)?", opts: ["Aby sa súbory zoradili podľa čísla správne aj v programoch, ktoré triedia znak po znaku", "Aby mali súbory menšiu veľkosť, lebo nuly na začiatku sa pri ukladaní nepočítajú", "Lebo prípona .jpg vyžaduje v mene súboru presne tri číslice, inak sa fotka v prehliadači neotvorí", "Aby sa súbory už nedali znova premenovať a poradie fotiek ostalo navždy rovnaké"], a: 0, why: "Pri triedení znak po znaku sa porovná prvý znak: „1“ v čísle 10 je pred „2“, preto by bol Jasna_10 pred Jasna_2. S nulami majú všetky čísla <b>rovnaký počet číslic</b> a poradie sedí." }] },
   kto: { id: "kto", type: "kto", max: 3 },
   kop: { id: "kop", type: "kop", max: 1 },
-  pic: { id: "pic", type: "mc", pics: 1, qs: [
-    { id: "1", q: "Z týchto fotiek si odstránil všetky metaúdaje. Ktorá z nich môže aj tak prezradiť, kde bývaš?", opts: [picOpt(0), picOpt(1), picOpt(2), picOpt(3)], a: 0, why: "Na fotke je tabuľa s <b>názvom ulice</b> a <b>číslom domu</b>. Miesto prezradí aj samotný obraz: nápisy, tabule, výhľad z okna či uniforma školy." }] },
+  pic: DUT.auto({ id: "pic", type: "mc", pics: 1, qs: [
+    { id: "1", q: "Z týchto fotiek si odstránil všetky metaúdaje. Ktorá z nich môže aj tak prezradiť, kde bývaš?", opts: [picOpt(0), picOpt(1), picOpt(2), picOpt(3)], a: 0, why: "Na fotke je tabuľa s <b>názvom ulice</b> a <b>číslom domu</b>. Miesto prezradí aj samotný obraz: nápisy, tabule, výhľad z okna či uniforma školy." }] }, "pary"),
   plan: { id: "plan", type: "plan", max: 2 },
   kat: { id: "kat", type: "kat", max: 3 },
   prof: { id: "prof", type: "ed", max: 2 },
   tma: { id: "tma", type: "ed", max: 2 },
-  fin: { id: "fin", type: "mc", qs: [
-    { id: "1", q: "Kamarát orezal fotku celej triedy tak, aby na nej ostal iba on, a dal Uložiť. Inú kópiu nemá. Dostane z tohto súboru ostatných spolužiakov späť?", opts: ["Nie, orezaná časť sa pri uložení zahodila a vrátila by ju iba záloha pôvodnej fotky", "Áno, stačí fotku v editore znova zväčšiť na pôvodnú veľkosť a orezaná časť sa vráti", "Áno, orezaná časť ostala skrytá v metaúdajoch EXIF a editor ju vie kedykoľvek obnoviť", "Áno, stačí súbor premenovať späť na pôvodné meno a fotka sa vráti do pôvodného stavu"], a: 0, why: "Pri uložení orezanej fotky sa do súboru zapíšu iba ponechané pixely. Odrezanú časť nevráti zväčšenie ani premenovanie, iba <b>záloha originálu</b>." }] }
+  fin: DUT.postup({ id: "fin", max: 1, ins: "Sťahuješ fotky do správcu fotiek.",
+      steps: [{ id: "a", e: "🔌", t: "Pripojím mobil." }, { id: "b", e: "📥", t: "Importujem fotky." }, { id: "c", e: "🏷️", t: "Pridám značky." }, { id: "d", e: "🗂️", t: "Vytvorím album." }],
+      why: "Značky uľahčia vyhľadávanie." }),
 };
 const THEORY = {
   m1: ["<b>Prehliadač</b> (správca fotiek) slúži na prezeranie, triedenie, vyhľadávanie a jednoduché úpravy.", "<b>Editor</b> má nástroje, <b>vrstvy</b> a filtre na poriadnu úpravu obrázka.", "<b>Záloha a zdieľanie</b>: kópia mimo zariadenia (cloud, disk) a poslanie odkazu.", "Moderné aplikácie hľadajú aj podľa <b>obsahu</b> fotky a podľa <b>tvárí</b>.", "<b>Časová os</b> radí fotky podľa dátumu vzniku, <b>album</b> je vlastný výber fotiek."],
@@ -509,6 +510,7 @@ function fresh() { return { v: 1, attempt: 1, early: false, confirmEarly: false,
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 1) return Object.assign(fresh(), o); } } catch (e) {} return null; }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 let S = load() || fresh();
+DUT.install({ mascot: PAM, reveal: "end", done: id => !!READY[id] });
 if (S && !S.finished) { S.t = {}; S.early = false; S.confirmEarly = false; save(); } /* MILOSKO: kým nie je DÚ ukončená, nič nie je ohodnotené ani zamknuté */
 function ord(key, ids) { if (!S.ord[key] || S.ord[key].length !== ids.length) { let o = ids.slice(), n = 0; do { shuffle(o); n++; } while (n < 10 && o.length > 1 && o.every((x, i) => x === ids[i])); S.ord[key] = o; save(); } return S.ord[key]; }
 const total = () => Object.values(S.t).reduce((a, x) => a + x.score, 0);
@@ -786,7 +788,7 @@ const VIEWS = {
     </div><div class="tfigs">${FIG_CAM}${FIG_EXIF}</div></div>
     ${H3(8, "🕵️", "kto hovorí pravdu?", "kto")}<div class="task">${ktoHTML()}</div>
     ${H3(9, "🧹", "kópia bez polohy", "kop")}<div class="task">${kopHTML()}</div>
-    ${H3(10, "🏠", "čo prezradí obraz?", "pic")}<div class="task">${mcHTML(TASKS.pic)}</div>` + nextBar();
+    ${H3(10, "🏠", "čo prezradí obraz?", "pic")}<div class="task">${(TASKS.pic.kind ? TASKS.pic.html() : mcHTML(TASKS.pic))}</div>` + nextBar();
   },
   m5() {
     return banner(5, "Mobil sa môže stratiť, disk pokaziť a dom vyhorieť. Fotky prežijú iba so správnymi zálohami.") +
@@ -823,7 +825,7 @@ const VIEWS = {
           </div><div class="tfigs">${FIG_RATIO}${FIG_TOOLS}${VEDEL("Pomer strán <b>16:9</b> majú takmer všetky dnešné televízory a monitory. Fotky z mobilu mávajú najčastejšie pomer <b>4:3</b>.")}</div></div>
     ${H3(13, "🖼️", "profilovka do EduPage", "prof")}<div class="task">${edHTML("prof")}</div>
     ${H3(14, "☀️", "tmavá fotka", "tma")}<div class="task">${edHTML("tma")}</div>
-    ${H3(15, "✂️", "záverečná otázka", "fin")}<div class="task">${mcHTML(TASKS.fin)}</div>` + nextBar();
+    ${H3(15, "🪜", "import fotiek", "fin")}<div class="task">${TASKS.fin.html()}</div>` + nextBar();
   },
   vysledok() {
     if (!S.finished) { const miss = STEPS.slice(1, -1).map((s, i) => [s, i + 1]).filter(([s, i]) => !stepDone(i)).map(([s, i]) => [s, i, STEP_TASKS[s.id].filter(t => !answered(t)).length]);
@@ -873,6 +875,7 @@ function render(scroll) { const L = lockedDone(); if (L) { document.getElementBy
 
 function scoreOf(id) {
   const TK = TASKS[id], d = S.d[id] || {}; let sc = 0;
+  if (TASKS[id].kind) return Math.min(TASKS[id].score(), maxOf(TASKS[id]));
   if (TK.type === "mc") sc = TK.qs.filter(q => d[q.id] === q.a).length;
   if (TK.type === "sort") sc = Math.floor(TK.items.filter(x => d[x.id] === x.a).length / 2);
   if (TK.type === "srch") sc = !Object.keys(d).length ? 0 : Math.floor(SRCH.filter(x => (d[x.id] ? 1 : 0) === x.a).length / 4);
