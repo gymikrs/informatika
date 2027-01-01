@@ -392,7 +392,7 @@ table.res td:last-child,table.res th:last-child{text-align:right}
 .fblk.on{border-style:solid;border-color:#C0392B;background:#FBE3E0}
 .fblk.okb{outline:3px solid #12805A;outline-offset:1px}
 .fblk.badb{outline:3px solid #C0392B;outline-offset:1px;opacity:.85}
-</style><link rel="stylesheet" href="du-sablona.css"><link rel="stylesheet" href="sim.css"><script src="sim.js"></script><script src="poz.js"></script>
+</style><link rel="stylesheet" href="du-sablona.css"><link rel="stylesheet" href="sim.css"><script src="sim.js"></script><script src="poz.js"></script><link rel="stylesheet" href="du-typy.css"><script src="du-typy.js"></script>
 </head><body>
 <header class="top" id="top"></header><main id="main" tabindex="-1"></main>
 <script>
@@ -576,9 +576,10 @@ const DU = {
   TASKS: {
     pub: { id: "pub", type: "sort", max: 3, ins: "Čo uvidí každý návštevník portálu a čo iba ty po prihlásení?", bins: [{ id: "v", t: "🌍 vidí každý", bg: C.accS, c: C.acc }, { id: "p", t: "🔒 iba po prihlásení", bg: C.okS, c: C.ok }],
       items: [{ id: "1", t: "novinky o akciách školy", a: "v" }, { id: "2", t: "tvoje známky z matematiky", a: "p" }, { id: "3", t: "telefón na sekretariát", a: "v" }, { id: "4", t: "tvoja dochádzka", a: "p" }, { id: "5", t: "kalendár akcií školy", a: "v" }, { id: "6", t: "správa od triednej učiteľky", a: "p" }] },
-    redir: { id: "redir", type: "mc", qs: [
-      { id: "1", q: "Do prehliadača napíšeš <span class=\"addr\">www.gymrs.sk</span>. Čo sa stane?", opts: ["Prehliadač ťa presmeruje na portál školy gymrs.edupage.org.", "Otvorí sa zoznam výsledkov vyhľadávania.", "Otvorí sa aplikácia EduPage v mobile.", "Nič, adresa musí začínať edupage."], a: 0, why: "Jedna adresa ťa pošle na druhú. Hovorí sa tomu <b>presmerovanie</b>." },
-      { id: "2", q: "Ktorá adresa by mohla patriť inej škole v systéme EduPage?", opts: ["<span class=\"addr\">zsluzna.edupage.org</span>", "<span class=\"addr\">edupage.zsluzna</span>", "<span class=\"addr\">zsluzna@edupage</span>", "<span class=\"addr\">www.edupage zsluzna.sk</span>"], a: 0, why: "Školy v EduPage majú adresu v tvare <b>názov.edupage.org</b>." }] },
+    redir: DUT.pary({ id: "redir", max: 2, ins: "Spoj adresu so stránkou, ktorej patrí.",
+      left: [{ id: "a", t: "🏫 www.gymrs.sk", a: "r1" }, { id: "b", t: "📘 gymrs.edupage.org", a: "r2" }, { id: "c", t: "🏫 zsluzna.edupage.org", a: "r3" }, { id: "d", t: "🏛️ www.minedu.gov.sk", a: "r4" }],
+      right: [{ id: "r1", t: "webová stránka našej školy" }, { id: "r2", t: "EduPage našej školy" }, { id: "r3", t: "EduPage inej školy" }, { id: "r4", t: "stránka ministerstva" }, { id: "r5", t: "internetový obchod" }],
+      why: "Každá škola má v EduPage vlastnú adresu <b>niečo.edupage.org</b>." }),
     portal: { id: "portal", type: "custom", max: 3, init: () => ({ open: null, sub: null, page: "nov", ans: {} }),
       act: (a, v, st) => { if (a === "top") { const n = findNode(v); if (n.kids) { st.open = st.open === v ? null : v; st.sub = null; } else { st.page = v; st.open = null; st.sub = null; } }
         if (a === "sub") { const n = findNode(v); if (n.kids) st.sub = st.sub === v ? null : v; else { st.page = v; st.open = null; st.sub = null; } }
@@ -593,9 +594,9 @@ const DU = {
           ${done ? `<div class="fb ${done.score === done.max ? "ok" : "bad"}"><b>Hodnotenie:</b><ul>${GOALS.map(([k, q, p]) => `<li>${st.ans[k] === p ? "✅" : "❌"} ${k}: ${q.slice(2)} → ${PG[p][1]} <span class="muted">(${p === "zvon" ? "Škola › Organizácia roka › Zvonenie" : p === "jed" ? "Viac › Jedálny lístok" : "Pre uchádzačov › Prijímacie skúšky"})</span></li>`).join("")}</ul></div>` : ""}` +
           checkBar(T, GOALS.every(([k]) => st.ans[k]), "Označ odpoveď pri všetkých troch otázkach.", "📤 Odovzdať"); },
       score: () => GOALS.filter(([k, , p]) => X("portal").ans[k] === p).length },
-    pathq: { id: "pathq", type: "mc", qs: [
-      { id: "1", q: "Ako správne zapíšeš cestu k stránke so školským poriadkom?", opts: ["Škola › Dokumenty › Školský poriadok", "Školský poriadok › Dokumenty › Škola", "Škola – Školský poriadok – Kontakt", "Dokumenty › Škola"], a: 0, why: "Cesta ide od hlavného menu cez podmenu až k stránke. Kroky oddeľuje znak <b>›</b>." },
-      { id: "2", q: "Na mobile vidíš namiesto menu ikonku <b>☰</b>. Čo urobí?", opts: ["Otvorí menu stránky.", "Zavrie stránku.", "Obnoví stránku.", "Uloží stránku do záložiek."], a: 0, why: "Ikonke ☰ sa hovorí <b>hamburger</b>. Na malej obrazovke skrýva menu." }] },
+    pathq: DUT.postup({ id: "pathq", max: 2, ins: "Na školskom portáli hľadáš školský poriadok. Zoraď, kam budeš klikať.",
+      steps: [{ id: "a", e: "🏫", t: "Škola" }, { id: "b", e: "📂", t: "Dokumenty" }, { id: "c", e: "📄", t: "Školský poriadok" }],
+      why: "Cestu zapíšeme od hlavnej položky menu po stránku: <b>Škola › Dokumenty › Školský poriadok</b>. Na mobile menu otvorí ikonka ☰." }),
     where: { id: "where", type: "rows", per: 2, max: 2, ins: "Kam sa v EduPage pozrieš po prihlásení?", opts: ["📊 Známky", "🔁 Suplovanie", "📝 Úlohy a písomky", "✅ Dochádzka"],
       items: [{ id: "1", e: "🤒", t: "Bol si týždeň chorý a chceš vedieť, koľko hodín si vymeškal.", a: 3 }, { id: "2", e: "📐", t: "Chceš vedieť, akú známku si dostal z písomky z geometrie.", a: 0 }, { id: "3", e: "🧑‍🏫", t: "Pani učiteľka je chorá. Kto ju zajtra zastúpi?", a: 1 }, { id: "4", e: "📅", t: "Kedy píšeme test z angličtiny?", a: 2 }] },
     comic: { id: "comic", type: "comic", panels: [
@@ -604,7 +605,11 @@ const DU = {
       { w: "s", t: "Dobre. A v škole som sa prihlásila na počítači v učebni. Stačí zavrieť prehliadač?" },
       { w: "m", q: "2", opts: ["Najprv sa odhlás, potom zavri prehliadač.", "Áno, zavretie stačí.", "Netreba nič, počítač sa sám odhlási o týždeň.", "Stačí vypnúť monitor."], a: 0, why: "Kým sa <b>neodhlásiš</b>, ďalší žiak by sa mohol dostať do tvojho účtu." },
       { w: "m", t: "Heslo nikomu a vždy sa odhlás. 🔐" }] },
-    forgot: { id: "forgot", type: "mc", wide: 1, qs: [{ id: "1", q: "Zabudol si heslo do EduPage. Čo urobíš?", opts: ["Kliknem na „Neviem prihlasovacie meno alebo heslo“ alebo sa obrátim na triednu učiteľku.", "Založím si nový účet s iným menom.", "Skúšam heslá, kým nejaké nevyjde.", "Prihlásim sa cez účet spolužiaka."], a: 0, why: "Heslo sa dá <b>obnoviť</b>. Pomôže aj triedna učiteľka. Cudzí účet nikdy nepoužívaj." }] },
+    forgot: DUT.chyby({ id: "forgot", max: 1, what: "zlú radu", stamp: "❌ zlá rada?", ins: "Zabudol si heslo do EduPage. Ktoré rady sú zlé?",
+      items: [{ id: "a", e: "🔗", t: "Kliknem na „Neviem prihlasovacie meno alebo heslo“.", bad: 0 },
+        { id: "b", e: "👩‍🏫", t: "Obrátim sa na triednu učiteľku.", bad: 0 },
+        { id: "c", e: "🙋", t: "Prihlásim sa heslom spolužiaka.", bad: 1, why: "Cudzie konto sa nepoužíva." },
+        { id: "d", e: "🔁", t: "Skúšam náhodné heslá, kým to nevyjde.", bad: 1, why: "Po viacerých pokusoch sa účet môže zablokovať." }] }),
     tt: { id: "tt", type: "mc", fixed: 1, qs: [
       { id: "1", q: "Aký predmet má trieda v <b>stredu 3. hodinu</b>?", pre: `<div class="scn small">${SV(400, 132, TT([["Po", ["ANJ", "uč. 13"], ["MAT", "uč. 12"], ["SJL", "uč. 11"], ["DEJ", "uč. 10"]], ["Ut", ["BIO", "uč. 15"], ["NEJ", "uč. 14"], ["TSV", "telocv."], ["GEO", "uč. 17"]], ["St", ["FYZ", "uč. 18"], ["INF", "uč. 9"], ["HUV", "uč. 19"], ["MAT", "uč. 12"]]], 6, 6), "Rozvrh triedy")}</div>`, opts: ["HUV", "INF", "TSV", "SJL"], a: 0, why: "Nájdi riadok <b>St</b> a stĺpec <b>3.</b> Kde sa stretnú, je HUV." },
       { id: "2", q: "V ktorej učebni je v <b>utorok 2. hodina</b>?", opts: ["uč. 14", "uč. 15", "uč. 9", "telocvičňa"], a: 0, why: "Utorok, 2. hodina je NEJ v učebni 14." },
@@ -621,8 +626,15 @@ const DU = {
       items: [{ id: "1", t: "písať spisovne a celými vetami", a: "y" }, { id: "2", t: "písať o polnoci", a: "n" }, { id: "3", t: "podpísať sa menom a triedou", a: "y" }, { id: "4", t: "skratky ako „pls“ a „thx“", a: "n" }, { id: "5", t: "počkať na odpoveď trpezlivo", a: "y" }, { id: "6", t: "písať VEĽKÝMI PÍSMENAMI", a: "n" }] },
     look: { id: "look", type: "rows", per: 2, max: 2, ins: "Kde na portáli hľadáš odpoveď? Vyber najrýchlejšiu cestu.", opts: ["📅 kalendár", "⬇️ päta stránky", "🗂️ menu"],
       items: [{ id: "1", e: "🎄", t: "Kedy bude vianočná besiedka?", a: 0 }, { id: "2", e: "☎", t: "Aké je telefónne číslo školy?", a: 1 }, { id: "3", e: "📝", t: "Kde nájdem tlačivo ospravedlnenky?", a: 2 }, { id: "4", e: "📍", t: "Na akej ulici je škola?", a: 1 }] },
-    find: { id: "find", type: "mc", qs: [{ id: "1", q: "Hľadáš na dlhej stránke slovo <b>lyžiarsky</b>. Prehliadač po Ctrl + F ukáže <b>2 z 5</b>. Čo to znamená?", opts: ["Slovo je na stránke 5-krát a práve vidíš druhé miesto.", "Slovo je na stránke 2-krát.", "Stránka má 5 strán.", "Slovo sa nenašlo."], a: 0, why: "Prvé číslo je miesto, na ktorom práve si, druhé je počet všetkých nájdených miest." }] },
-    photo: { id: "photo", type: "mc", wide: 1, qs: [{ id: "1", q: "Chceš si pozrieť fotky z lyžiarskeho výcviku. Kde ich na portáli nájdeš najskôr?", opts: ["Viac › Fotoalbum", "Škola › Dokumenty", "Kontakt", "Pre uchádzačov"], a: 0, why: "Fotky z akcií školy sú vo <b>Fotoalbume</b>, ktorý je v menu Viac." }] },
+    find: DUT.gap({ id: "find", max: 1, ins: "Hľadáš na dlhej stránke slovo <b>lyžiarsky</b>. Prehliadač po Ctrl + F ukáže <b>2 z 5</b>.",
+      parts: ["Slovo je na stránke ", { b: "a", a: "5" }, "-krát a práve vidím ", { b: "b", a: "2" }, ". miesto."],
+      chips: ["5", "2", "7", "3"],
+      why: "„2 z 5“ znamená: slovo je na stránke <b>5-krát</b> a práve sa pozeráš na <b>druhé</b> miesto." }),
+    photo: DUT.popis({ id: "photo", max: 1, vw: 600, vh: 180, ins: "Na školskom portáli sú v menu ikonky. Popíš, čo sa za nimi skrýva.",
+      objs: [{ e: "📷", x: 90, y: 100, s: 54 }, { e: "🍽️", x: 230, y: 100, s: 54 }, { e: "🗓️", x: 370, y: 100, s: 54 }, { e: "📄", x: 510, y: 100, s: 54 }],
+      pins: [{ id: "p1", a: "foto", x: 90, y: 36 }, { id: "p2", a: "jed", x: 230, y: 36 }, { id: "p3", a: "rozv", x: 370, y: 36 }, { id: "p4", a: "dok", x: 510, y: 36 }],
+      labels: { foto: "Fotoalbum", jed: "Jedálny lístok", rozv: "Rozvrh hodín", dok: "Dokumenty", hry: "Hry" },
+      why: "Fotky z akcií nájdeš v časti <b>Fotoalbum</b> (Viac › Fotoalbum)." }),
     food: { id: "food", type: "mc", wide: 1, qs: [{ id: "1", q: "Na stránke jedálne hľadáš, kedy budú buchty. Ktorá skratka ti pomôže najrýchlejšie?", opts: ["Ctrl + F", "Ctrl + P", "F5", "Ctrl + T"], a: 0, why: "<b>Ctrl + F</b> nájde slovo na otvorenej stránke. Ctrl + P tlačí, F5 obnovuje a Ctrl + T otvorí novú kartu." }] }
   },
   THEORY: {
@@ -641,7 +653,7 @@ const DU = {
           <tr><td>verejná časť: novinky, kalendár, kontakty, dokumenty</td><td>každý</td></tr>
           <tr><td>osobné údaje: známky, dochádzka, správy</td><td>iba ty po prihlásení</td></tr></tbody></table>
         ${VEDEL("Prvá webová stránka na svete vznikla v roku <b>1991</b> v laboratóriu CERN pri Ženeve. Pozrieť sa na ňu dá dodnes.")}`,
-      figs: FIG_REDIR + FIG_WHO, tasks: [[1, "🌍", "verejné, či súkromné?", "pub"], [2, "↪️", "adresa portálu", "redir"]] },
+      figs: FIG_REDIR + FIG_WHO, tasks: [[1, "🌍", "verejné, či súkromné?", "pub"], [2, "🔗", "čia je adresa?", "redir"]] },
     m2: { sub: "Prejdi menu simulovaného portálu a nájdi odpovede.", mood: "wow", say: "Teraz sa ponoríme! 🧭 V simulovanom portáli nájdeš tri odpovede. Stačí vedieť, kam kliknúť.",
       txt: `<p><b>Hlavné menu</b> je pás s odkazmi pod hlavičkou. Keď klikneš na položku so šípkou <b>▾</b>, rozbalí sa <b>podmenu</b>.</p>
         <table class="rtab"><thead><tr><th>Menu</th><th>Čo v ňom je</th></tr></thead><tbody>
@@ -651,7 +663,7 @@ const DU = {
           <tr><td>Viac</td><td>jedálny lístok, fotoalbum, mapa</td></tr></tbody></table>
         <p>Cestu v menu zapisujeme so znakom <b>›</b>, napríklad Škola › Dokumenty › Tlačivá.</p>
         ${VEDEL("Ikonke ☰, ktorá na mobile otvára menu, sa hovorí <b>hamburger</b>. Navrhol ju Norm Cox už okolo roku 1981.")}`,
-      figs: FIG_LAY + FIG_PATH, tasks: [[3, "🧭", "nájdi odpovede v portáli", "portal"], [4, "›", "cesta v menu", "pathq"]] },
+      figs: FIG_LAY + FIG_PATH, tasks: [[3, "🧭", "nájdi odpovede v portáli", "portal"], [4, "🪜", "cesta k školskému poriadku", "pathq"]] },
     m3: { sub: "Prihlásenie do EduPage a starostlivosť o účet.", mood: "", say: "Po prihlásení sa otvorí tvoja súkromná časť portálu. 🔐 A tú si treba strážiť.",
       txt: `<p><b>EduPage</b> je školský informačný systém. Prihlásiš sa na webe alebo v aplikácii EduPage v mobile. Rodičia majú vlastný rodičovský účet.</p>
         <table class="rtab"><thead><tr><th>Po prihlásení</th><th>Čo tam nájdeš</th></tr></thead><tbody>
@@ -662,7 +674,7 @@ const DU = {
           <tr><td>Správy</td><td>písanie s učiteľmi a triedou</td></tr></tbody></table>
         <p>Heslo nikomu nehovor a na školskom počítači sa vždy <b>odhlás</b>.</p>
         ${VEDEL("EduPage vyvíja slovenská firma a používajú ho školy v desiatkach krajín sveta.")}`,
-      figs: FIG_PRIV + FIG_APP, tasks: [[5, "🔐", "kam sa pozrieš?", "where"], [6, "💬", "komiks: Sárino heslo", "comic"], [7, "🔑", "zabudnuté heslo", "forgot"]] },
+      figs: FIG_PRIV + FIG_APP, tasks: [[5, "🔐", "kam sa pozrieš?", "where"], [6, "💬", "komiks: Sárino heslo", "comic"], [7, "🔍", "zlé rady pri zabudnutom hesle", "forgot"]] },
     m4: { sub: "Prečítaj rozvrh a suplovanie.", mood: "wow", say: "Rozvrh je ako cestovný poriadok. 🗓️ Kto ho vie čítať, nikdy nezmešká hodinu.",
       txt: `<p>Po prihlásení najčastejšie pozeráš <b>rozvrh</b> a <b>suplovanie</b>.</p>
         <table class="rtab"><thead><tr><th>Časť</th><th>Ako ju čítať</th></tr></thead><tbody>
@@ -685,7 +697,7 @@ const DU = {
       txt: `<p>Na veľkom portáli je veľa stránok. Dátumy hľadaj v <b>kalendári</b>, kontakty v <b>päte</b> stránky a ostatné cez <b>menu</b>.</p>
         <p>Keď máš stránku otvorenú a hľadáš na nej jedno slovo, stlač <b>Ctrl + F</b> (na Macu Cmd + F). Prehliadač slovo vyznačí a ukáže, koľkokrát sa tam nachádza.</p>
         ${VEDEL("Skratka Ctrl + F funguje skoro v každom programe: v prehliadači, vo Worde aj v PDF. Písmeno <b>F</b> je z anglického find, nájsť.")}`,
-      figs: FIG_FIND + FIG_WHERE, tasks: [[12, "🗺️", "kde to nájdem?", "look"], [13, "🔢", "čo znamená 2 z 5?", "find"], [14, "📷", "fotky z akcie", "photo"], [15, "🍲", "buchty v jedálnom lístku", "food"]] }
+      figs: FIG_FIND + FIG_WHERE, tasks: [[12, "🗺️", "kde to nájdem?", "look"], [13, "🧩", "doplň, čo znamená 2 z 5", "find"], [14, "🏷️", "kde to na portáli nájdeš?", "photo"], [15, "🍲", "buchty v jedálnom lístku", "food"]] }
   }
 };
 
@@ -706,6 +718,7 @@ function fresh() { const o = { v: 1, attempt: 1, early: false, confirmEarly: fal
 function load() { try { const r = localStorage.getItem(KEY); if (r) { const o = JSON.parse(r); if (o && o.v === 1) { const f = fresh(); o.x = Object.assign(f.x, o.x || {}); return Object.assign(f, o); } } } catch (e) {} return null; }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 let S = load() || fresh();
+DUT.install({ mascot: MASCOT, reveal: "now" });
 function ord(key, ids) { if (!S.ord[key] || S.ord[key].length !== ids.length) { let o = ids.slice(), n = 0; do { shuffle(o); n++; } while (n < 10 && o.length > 1 && o.every((x, i) => x === ids[i])); S.ord[key] = o; save(); } return S.ord[key]; }
 const total = () => Object.values(S.t).reduce((a, x) => a + x.score, 0);
 const award = (id, score) => { S.t[id] = { score, max: maxOf(TASKS[id]) }; };
