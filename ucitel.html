@@ -302,7 +302,7 @@ th.ok1,td.ok1{border-left:3px solid #3B4FA8!important}
 </defs></svg>
 <div class="oznam" id="oznam" role="status" aria-live="polite"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="14"/><path pathLength="1" d="M8 14.5l4.5 4.5L20.5 10" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span></div>
 <div id="edbox"><b id="edT"></b><div class="muted" id="edS" style="font-size:12.5px"></div><div class="zb" id="edZ"></div><input id="edN" placeholder="poznámka (nepovinné), napr. opravná písomka"><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="edOk">Uložiť</button><button class="btn sec" id="edRe">Vrátiť pôvodnú</button><button class="btn sec" id="edNo">Zrušiť</button></div><div id="edDelBox"><button class="btn" id="edDel" style="background:var(--g5);padding:6px 12px">🗑 Vymazať známku</button></div><div class="err" id="edE" style="min-height:0;margin-top:6px"></div></div>
-<div id="nmbox"><b id="nmT"></b><div class="muted" id="nmS" style="font-size:12.5px;margin:4px 0 10px"></div><div id="nmF"></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="nmOk">Uložiť</button><button class="btn sec" id="nmRe">Vrátiť pôvodný</button><button class="btn sec" id="nmNo">Zrušiť</button></div><div class="err" id="nmE" style="min-height:0;margin-top:6px"></div></div>
+<div id="nmbox"><b id="nmT"></b><div class="muted" id="nmS" style="font-size:12.5px;margin:4px 0 10px"></div><div id="nmF"></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="nmOk">Uložiť</button><button class="btn sec" id="nmRe">Vrátiť pôvodný</button><button class="btn sec" id="nmNo">Zrušiť</button></div><div id="nmDoma" hidden style="margin-top:10px;padding-top:10px;border-top:1px solid #E3E8F0"><div class="muted" id="nmDT" style="font-size:12.5px;margin-bottom:6px"></div><button class="btn" id="nmDB" style="background:#0F766E">🏠 Dorobiť doma do 23:59</button></div><div class="err" id="nmE" style="min-height:0;margin-top:6px"></div></div>
 <div id="printArea"></div>
 
 <script src="/stlpce.js"></script>
@@ -340,6 +340,11 @@ const fbName = k => { const kd = keyKind(k); return kd === "t" ? "TEST_" + k.sli
 const DU5_OD = new Date(2027, 0, 1).getTime(), DU5_MIN = 3, DU5_POZN = "neodovzdané v termíne";
 /* LEHOTA NA OPRAVU automatickej 5 (1/2027): DÚ – 7 dní po termíne do 19:00 (ďalšia nedeľa pred hodinou); zmeškaná HODINA – žiadna oprava, termín na dorobenie je zároveň koniec. Potom 5 ostane natrvalo – neskoršie odovzdanie ani ručná známka zapísaná po lehote ju nenahradia */
 const OPR_DNI = 7, oprLim = (d, k) => { if (keyKind(k) === "h") return d; const x = new Date(d); x.setDate(x.getDate() + OPR_DNI); return x.getTime(); };
+/* DOREBIŤ DOMA DO 23:59 (1/2027): učiteľ v prehľade klikne pri hodine „🏠 Dorobiť doma do 23:59“; uloží sa do hárka Názvy ako „DOMA|skupina|n.m“ = {d: koniec dňa, h: [odtlačky mien žiakov, ktorí v deň hodiny hodinu otvorili (Rozpracované) a neodovzdali]}; títo žiaci majú termín v ten deň 23:59, potom automatická 5 natrvalo; Prima sa netýka */
+const domaTok = s => strip(String(s || "")).replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean).sort().join(" ");
+const domaHash = s => { let h = 5381; const t = domaTok(s); for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
+const jeDoma = r => /^DOMA\|/.test(String(r && r[0] || ""));
+const domaParse = rows => { const M = new Map(); (rows || []).filter(jeDoma).forEach(r => { try { const p = String(r[0]).split("|"), o = JSON.parse(String(r[1] || "")); if (o && o.d) M.set(p[1] + "|" + p[2], { d: +o.d, h: new Set(o.h || []) }); } catch (e) { } }); return M; };
 const dKey = t => { const d = new Date(t); return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); };
 function terminy(items, stare, min) {
   const by = new Map(); items.forEach(({ k, cas }) => { if (!k || !cas) return; if (!by.has(k)) by.set(k, []); by.get(k).push(cas); });
@@ -444,11 +449,11 @@ function prepare(d) {
   const RS = buildRoster(d.triedy || []), M = matcher(RS, d.priradenia || []);
   [...V, ...OPAK, ...R].forEach(x => { const m = M(x.meno, x.triedaZ); x.st = m.st; x.alias = m.alias; x.skry = !!m.skry; x.rucne = !!m.rucne; if (x.st) x.trieda = x.st.sk; });
   const OP = new Map((d.opravy || []).map(o => [o[0] + "||" + hodFix(o[1]), { z: zn(o[2]), pov: o[3], pozn: o[4], kedy: parseCas(o[5]) }]));
-  const NAZ = new Map((d.nazvy || []).map(r => [hodFix(r[0]), String(r[1] || "").trim()]).filter(r => r[0] && r[1])), NAZK = new Map();
+  const NAZ = new Map((d.nazvy || []).filter(r => !jeDoma(r)).map(r => [hodFix(r[0]), String(r[1] || "").trim()]).filter(r => r[0] && r[1])), NAZK = new Map(), DOMA = domaParse(d.nazvy);
   NAZ.forEach((n, h) => { const k = lessonKey(h); if (k) NAZK.set(k, n); });
   oznacOpakovane(V, v => v.st ? v.st.id : v.mk);
   const TERM = new Map(), byG = new Map(); V.forEach(v => { if (!v.st) return; const k = lessonKey(v.hod); if (!k) return; if (!byG.has(v.st.sk)) byG.set(v.st.sk, []); byG.get(v.st.sk).push({ k, cas: v.cas, kto: v.st.id }); }); byG.forEach((L, sk) => TERM.set(sk, terminy(L, stareDU(sk))));
-  return { V, OPAK, R, RS, OP, NAZ, NAZK, TERM, cas: d.cas, roster: RS.G.length > 0 };
+  return { V, OPAK, R, RS, OP, NAZ, NAZK, TERM, DOMA, cas: d.cas, roster: RS.G.length > 0 };
 }
 
 /* ---------- prihlásenie a načítanie ---------- */
@@ -537,6 +542,7 @@ function matrix(V) {
   GS.forEach(g => cfgKeys(g.id).forEach((kind, k) => { const cls = CLS.get(g.id), q2 = ck(cls, k); if (!CF.has(q2)) CF.set(q2, { kind, cls, k }); }));
   /* hodiny a DÚ s automatickou 5 majú stĺpec, aj keď ich nikto neodovzdal */
   const [aOd, aDo] = obdRange(), AUT = []; GS.forEach(g => du5(g.id).forEach((d, k) => { if (d < aOd || d >= aDo) return; AUT.push([g, k, d]); const cls = CLS.get(g.id), q2 = ck(cls, k); if (!CF.has(q2)) CF.set(q2, { kind: keyKind(k), cls, k }); }));
+  const DOMA5 = []; if (RAW.DOMA) RAW.DOMA.forEach((e, gk) => { if (!(Date.now() > e.d) || e.d < aOd || e.d >= aDo) return; const i = gk.indexOf("|"), g = GS.find(x => x.id === gk.slice(0, i)), k = gk.slice(i + 1); if (!g) return; DOMA5.push([g, k, e.d]); const cls = CLS.get(g.id), q2 = ck(cls, k); if (!CF.has(q2)) CF.set(q2, { kind: keyKind(k), cls, k }); });
   if (CF.size) { const cnt = new Map(); RAW.V.forEach(v => { if (!v.st || !gids.has(v.st.sk) || isTest(v.hod)) return; const q2 = ck(clsOf(v.st), lessonKey(v.hod)); if (!CF.has(q2)) return; const m = cnt.get(q2) || new Map(); m.set(v.hod, (m.get(v.hod) || 0) + 1); cnt.set(q2, m); });
     CF.forEach((c, q2) => { if (c.kind === "t") { canon.set(q2, fbName(c.k)); return; } const m = cnt.get(q2); if (m) { canon.set(q2, [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "sk"))[0][0]); return; } const l = najdiHod(c.k, c.cls); canon.set(q2, l && kindOf(l.title) === c.kind ? l.title : fbName(c.k)); }); }
   const colOf = (h, st) => { if (isTest(h)) return "TEST_" + testNum(h); const k = lessonKey(h), q2 = ck(clsOf(st), k); return k && canon.has(q2) ? canon.get(q2) : h; };
@@ -556,10 +562,13 @@ function matrix(V) {
   const patriO = (o, h, st) => { if (isTest(h)) return inO(opCas(h, o.kedy)); const k = lessonKey(h); if (!st || !k) return inO(o.kedy); const ma = m => m.has(st.sk) && m.get(st.sk).has(k); return cfgOf(st.sk).has(k) || ma(vObd) || (!ma(vzdy) && !stlG(st.sk, k) && inO(o.kedy)); };
   OPM = new Map(); RAW.OP.forEach((o, key) => { const i = key.indexOf("||"), h = key.slice(i + 2), sid = key.slice(0, i); if (!patriO(o, h, RAW.RS.S.get(sid))) return; const k2 = sid + "||" + opCol(h, RAW.RS.S.get(sid)), pr = OPM.get(k2); if (!pr || (o.kedy || 0) >= (pr.kedy || 0)) OPM.set(k2, Object.assign({}, o, { h })); });
   /* automatická 5: správa sa ako známka zapísaná v čase termínu, takže ju neskoršie lepšie odovzdanie nahradí */
-  if (AUT.length) { const rucna = new Map(), nacas = new Map(); RAW.OP.forEach((o, key) => { if (o.z) { const i = key.indexOf("||"), q = key.slice(0, i) + "|" + lessonKey(key.slice(i + 2)); if (!rucna.has(q)) rucna.set(q, []); rucna.get(q).push(o.kedy || 0); } }); RAW.V.forEach(v => { if (!v.st) return; const q2 = v.st.id + "|" + lessonKey(v.hod); nacas.set(q2, Math.min(nacas.has(q2) ? nacas.get(q2) : Infinity, v.cas)); });
-    AUT.forEach(([g, k, d]) => g.st.forEach(st => { const q2 = st.id + "|" + k, lim = oprLim(d, k); if ((rucna.get(q2) || []).some(t => !t || t <= lim) || nacas.get(q2) <= d) return;
+  if (AUT.length || DOMA5.length) { const rucna = new Map(), nacas = new Map(); RAW.OP.forEach((o, key) => { if (o.z) { const i = key.indexOf("||"), q = key.slice(0, i) + "|" + lessonKey(key.slice(i + 2)); if (!rucna.has(q)) rucna.set(q, []); rucna.get(q).push(o.kedy || 0); } }); RAW.V.forEach(v => { if (!v.st) return; const q2 = v.st.id + "|" + lessonKey(v.hod); nacas.set(q2, Math.min(nacas.has(q2) ? nacas.get(q2) : Infinity, v.cas)); });
+    AUT.forEach(([g, k, d]) => g.st.forEach(st => { const q2 = st.id + "|" + k, lim = oprLim(d, k); if (domaEnd(st, k) != null) return; if ((rucna.get(q2) || []).some(t => !t || t <= lim) || nacas.get(q2) <= d) return;
       [...OPM.keys()].forEach(x => { if (x.startsWith(st.id + "||") && lessonKey(x.slice(x.indexOf("||") + 2)) === k) OPM.delete(x); }); /* ručná známka zapísaná až po lehote neplatí */
-      OPM.set(st.id + "||" + canon.get(ck(CLS.get(g.id), k)), { z: 5, pozn: DU5_POZN, kedy: d, lim, auto: true, h: fbName(k) }); })); }
+      OPM.set(st.id + "||" + canon.get(ck(CLS.get(g.id), k)), { z: 5, pozn: DU5_POZN, kedy: d, lim, auto: true, h: fbName(k) }); }));
+    DOMA5.forEach(([g, k, d]) => g.st.forEach(st => { if (domaEnd(st, k) == null) return; const q2 = st.id + "|" + k; if ((rucna.get(q2) || []).some(t => !t || t <= d) || nacas.get(q2) <= d) return;
+      [...OPM.keys()].forEach(x => { if (x.startsWith(st.id + "||") && lessonKey(x.slice(x.indexOf("||") + 2)) === k) OPM.delete(x); });
+      OPM.set(st.id + "||" + (canon.get(ck(CLS.get(g.id), k)) || fbName(k)), { z: 5, pozn: "nedokončené doma do 23:59", kedy: d, lim: d, auto: true, doma: true, h: fbName(k) }); })); }
   V.forEach(v => { const hc = colOf(v.hod, v.st); H.add(hc); patri(hc, v.st); const k = v.st ? v.st.id : v.mk; if (!S.has(k)) S.set(k, { meno: v.st ? v.st.zobraz : pekneMeno(v.meno), st: v.st, sort: v.st ? strip(v.st.pr + " " + v.st.me) : (t => strip(t[t.length - 1] + " " + t.slice(0, -1).join(" ")))(normMeno(v.meno).split(" ")), cells: {} }); const c = S.get(k).cells[hc] || (S.get(k).cells[hc] = { list: [] }); c.list.push(v); });
   canon.forEach(n => H.add(n));
   S.forEach((s, k) => { s.key = s.st ? s.st.id : "meno:" + k; Object.values(s.cells).forEach(c => { c.list.sort((a, b) => a.cas - b.cas); c.pick = best ? c.list.slice().sort((a, b) => (a.z || 9) - (b.z || 9) || (b.pct || 0) - (a.pct || 0))[0] : c.list[c.list.length - 1]; }); });
@@ -603,15 +612,16 @@ function viewTab(V, R, M) {
   const roz = new Set(R.map(r => (r.st ? r.st.id : r.mk) + "|" + (r.hod.match(/\d+(?:[.-]\d+)+/) || [""])[0].replace(/-/g, ".")));
   const GR = [["h", M.hodL, "gh", "📘 Hodiny"], ["d", M.duL, "gd", "🏠 Domáce úlohy"], ["t", M.tsL, "gt", "📝 Testy"]].filter(g => g[1].length);
   const fc = (k, i) => i === 0 && k !== "h" ? (k === "d" ? " du1" : " ts1") : "";
-  const hd = (x, i, k) => `<th class="rot ce${fc(k, i)}" data-ren="${esc(x)}" title="${esc(disp(x) + (disp(x) !== x ? "\n(pôvodne: " + x + ")" : "") + "\nklikni pre premenovanie")}"><div>${esc(disp(x))}</div></th>`;
+  const gSel = $("#fTrieda").value, domaH = x => { const e = RAW.DOMA && RAW.DOMA.get(gSel + "|" + lessonKey(x)); return e ? e : null; };
+  const hd = (x, i, k) => `<th class="rot ce${fc(k, i)}" data-ren="${esc(x)}" title="${esc(disp(x) + (disp(x) !== x ? "\n(pôvodne: " + x + ")" : "") + (k === "h" && domaH(x) ? `\n🏠 dorobiť doma do 23:59 (${domaH(x).h.size} ž.)` : "") + "\nklikni pre premenovanie" + (k === "h" ? " alebo 🏠 dorobenie doma" : ""))}"><div>${k === "h" && domaH(x) ? "🏠 " : ""}${esc(disp(x))}</div></th>`;
   let h = `<div class="tw"><table><thead><tr class="grp"><th class="gx"></th>${GR.map(([k, L, c, t]) => `<th class="${c}${fc(k, 0)}" colspan="${L.length}">${t} · váha ${wtxt(W_OF[k])}</th>`).join("")}<th class="gx" colspan="4"></th><th class="gk">🔁 bez váhy</th></tr>
     <tr class="cols"><th class="l">Žiak</th>${GR.map(([k, L]) => L.map((x, i) => hd(x, i, k)).join("")).join("")}<th class="du1">Hodiny</th><th>DÚ</th><th>Testy</th><th>Vážený<br>priemer</th><th class="ok1" title="priemer známok z opakovania na začiatku hodín; do váženého priemeru sa nepočíta">Opakovanie<br>ø</th></tr></thead><tbody>`;
   const cell = (s, x, k, i) => { const sid = s.st ? s.st.id : menoKey(s.meno), c = s.cells[x], cls = (k === "d" ? "dcol" : k === "t" ? "tcol" : "") + fc(k, i), ed = `data-ed="${esc(s.key + "||" + x)}" data-who="${esc(s.meno)}"`;
     if (!c && !M.own(s, x)) return `<td class="${cls}"></td>`;
     if (!c) { const num = (x.match(/^\d+(?:\.\d+)+/) || [""])[0]; return `<td class="${cls}">${k === "h" && num && roz.has(sid + "|" + num) ? `<span class="zr ce" ${ed} data-tip="rozpracovaná, ešte neodovzdaná – klikni pre zadanie známky"></span>` : `<span class="zn ce" ${ed} data-tip="${esc(s.meno)} – ${esc(disp(x))}: neodovzdané – klikni pre zadanie známky"></span>`}</td>`; }
     CELLS.set(s.key + "||" + x, c); const p = c.pick, z = c.z, n = c.list.length, nw = !!c.nova;
-    const dl = s.st ? termin(s.st.sk, lessonKey(x)) : null, f0 = n ? c.list[0].cas : 0, late = !c.op && n && dl != null && f0 > dl;
-    const tip = `${disp(x)}\n${p ? `${p.body} · známka ${p.z || "?"}` : "neodovzdané"}${c.op && c.op.auto ? `\n⏱ automatická 5 – neodovzdané do ${fmt(c.op.kedy)}${c.op.lim ? c.op.lim <= c.op.kedy ? `\n🔒 zmeškaná hodina – bez opravy, 5 natrvalo` : Date.now() > c.op.lim ? `\n🔒 lehota na opravu skončila ${fmt(c.op.lim)} – 5 ostáva natrvalo` : `\n✏️ oprava možná do ${fmt(c.op.lim)}` : ""}${c.op.lim && c.list.some(v => v.cas > c.op.lim) ? `\n✗ odovzdané ${c.op.lim <= c.op.kedy ? "po termíne" : "po lehote opravy"} – nepočíta sa` : ""}` : c.op ? `\n✎ zmenené na ${c.op.z}${c.op.pozn ? ` (${c.op.pozn})` : ""}` : ""}${c.stara && c.stara.auto ? `\n✓ odovzdané po termíne, predtým automatická 5` : c.stara ? `\n✓ odovzdané po tvojom zápise, predtým od teba ${c.stara.z}${c.stara.pozn ? ` (${c.stara.pozn})` : ""}` : ""} · váha ${wtxt(W_OF[k])}${p ? `\n${fmt(p.cas)}` : ""}${p && p.meno !== s.meno ? `\nzapísal(a) sa ako: ${p.meno}, ${p.triedaZ}` : ""}${p && k === "t" && p.hod !== x ? `\n${p.hod}` : ""}${n > 1 ? `\npokusov: ${n} (${c.list.map(v => v.z || "?").join(", ")})${c.list.some(v => v.opakuje) && $("#fPokus").value !== "best" ? " – platí prvý" : ""}` : ""}${late ? `\n⏰ dorobená chýbajúca úloha: ${fmt(f0)} (termín bol ${fmt(dl)})` : ""}${nw ? `\n🆕 nová známka na prepis do EduPage${c.pred ? ` (predtým ${c.pred})` : ""}` : ""}\nklikni pre zmenu známky`;
+    const dl = s.st ? (domaEnd(s.st, lessonKey(x)) != null ? domaEnd(s.st, lessonKey(x)) : termin(s.st.sk, lessonKey(x))) : null, f0 = n ? c.list[0].cas : 0, late = !c.op && n && dl != null && f0 > dl;
+    const tip = `${disp(x)}\n${p ? `${p.body} · známka ${p.z || "?"}` : "neodovzdané"}${c.op && c.op.auto ? `\n⏱ automatická 5 – neodovzdané do ${c.op.doma ? fmt(c.op.kedy).replace(/\d{1,2}:\d{2}$/, "23:59") : fmt(c.op.kedy)}${c.op.lim ? c.op.lim <= c.op.kedy ? c.op.doma ? `\n🏠 nedokončená hodina (dorobiť doma do 23:59) – bez opravy, 5 natrvalo` : `\n🔒 zmeškaná hodina – bez opravy, 5 natrvalo` : Date.now() > c.op.lim ? `\n🔒 lehota na opravu skončila ${fmt(c.op.lim)} – 5 ostáva natrvalo` : `\n✏️ oprava možná do ${fmt(c.op.lim)}` : ""}${c.op.lim && c.list.some(v => v.cas > c.op.lim) ? `\n✗ odovzdané ${c.op.lim <= c.op.kedy ? "po termíne" : "po lehote opravy"} – nepočíta sa` : ""}` : c.op ? `\n✎ zmenené na ${c.op.z}${c.op.pozn ? ` (${c.op.pozn})` : ""}` : ""}${c.stara && c.stara.auto ? `\n✓ odovzdané po termíne, predtým automatická 5` : c.stara ? `\n✓ odovzdané po tvojom zápise, predtým od teba ${c.stara.z}${c.stara.pozn ? ` (${c.stara.pozn})` : ""}` : ""} · váha ${wtxt(W_OF[k])}${p ? `\n${fmt(p.cas)}` : ""}${p && p.meno !== s.meno ? `\nzapísal(a) sa ako: ${p.meno}, ${p.triedaZ}` : ""}${p && k === "t" && p.hod !== x ? `\n${p.hod}` : ""}${n > 1 ? `\npokusov: ${n} (${c.list.map(v => v.z || "?").join(", ")})${c.list.some(v => v.opakuje) && $("#fPokus").value !== "best" ? " – platí prvý" : ""}` : ""}${late ? `\n⏰ dorobená chýbajúca úloha: ${fmt(f0)} (termín bol ${fmt(dl)})` : ""}${nw ? `\n🆕 nová známka na prepis do EduPage${c.pred ? ` (predtým ${c.pred})` : ""}` : ""}\nklikni pre zmenu známky`;
     return `<td class="${cls}"><span class="z z${z || 5} ce${n > 1 ? " r" : ""}${c.op ? c.op.auto ? " za" : " zo" : ""}${nw ? " nw" : ""}" data-n="${n}" ${ed} data-orig="${p ? p.z || "" : ""}" data-tip="${esc(tip)}">${z || "?"}${late ? `<i class="lt">⏰</i>` : ""}</span></td>`; };
   const ma = (s, L) => L.filter(x => jeOdovz(s.cells[x])).length;
   M.st.forEach(s => {
@@ -679,6 +689,7 @@ const najdiHod = (key, cls, nazov) => { const K = (KAT || []).filter(l => l.cls.
 const obdNazov = () => { const o = $("#fObd"); return o.value === "vl" ? `${$("#fOd").value} – ${$("#fDo").value}` : o.options[o.selectedIndex].text; };
 const termin = (sk, k) => { const g = RAW.TERM && RAW.TERM.get(sk); const d = g ? g.get(k) : undefined; return d == null ? null : d; };
 /* hodiny a DÚ skupiny, ktorým už uplynul termín a platí pre ne automatická 5: kľúč → termín */
+const domaEnd = (st, k) => { const e = st && RAW.DOMA && RAW.DOMA.get(st.sk + "|" + k); return e && e.h.has(domaHash(st.me + " " + st.pr)) ? e.d : null; };
 const du5 = sk => { const T = RAW.TERM && RAW.TERM.get(sk); return new Map(T && T.auto ? [...T.auto].filter(([, d]) => Date.now() > d) : []); };
 const jePo = (sk, k) => { const d = termin(sk, k); return d == null ? keyKind(k) !== "t" : Date.now() > d; };
 /* hodina od 1. 1. 2027 patrí do obdobia, v ktorom ju skupina mala; jej neskoršie dorobenie alebo zopakovanie spolužiakom ju neprenesie do ďalšieho polroka */
@@ -832,7 +843,13 @@ document.addEventListener("mousemove", e => { if (tip.style.display === "block")
 let NM = null;
 const nmClose = () => { $("#nmbox").style.display = "none"; NM = null; };
 function nmOpen(el) { const r = el.getBoundingClientRect(), bx = $("#nmbox"); bx.style.display = "block"; bx.style.left = Math.max(8, Math.min(r.left, innerWidth - bx.offsetWidth - 8)) + "px"; bx.style.top = Math.max(8, Math.min(r.bottom + 6, innerHeight - bx.offsetHeight - 8)) + "px"; tip.style.display = "none"; edClose(); const i = bx.querySelector("input"); if (i) { i.focus(); i.select(); } }
-function openRen(h, el) { NM = { typ: "hod", h }; const cur = disp(h);
+function domaInfo(h) { const sk = $("#fTrieda").value, k = lessonKey(h); if (!RAW || !RAW.roster || !k || keyKind(k) !== "h" || sk === "*" || sk === "?") return null; const g = RAW.RS.G.find(x => x.id === sk); if (!g || /prim/i.test(strip(g.id + " " + g.roc))) return null;
+  const T = RAW.TERM && RAW.TERM.get(sk), t15 = T && T.get(k); if (t15 == null || !(T.auto && T.auto.has(k))) return null; const end = new Date(t15); end.setHours(23, 59, 0, 0);
+  const cur = RAW.DOMA.get(sk + "|" + k), kon = new Set(RAW.V.filter(v => v.st && v.st.sk === sk && lessonKey(v.hod) === k && v.cas <= end.getTime()).map(v => v.st.id));
+  const pri = g.st.filter(st => !kon.has(st.id) && RAW.R.some(r => r.st && r.st.id === st.id && lessonKey(r.hod) === k && r.cas && dKey(r.cas) === dKey(t15)));
+  return { sk, k, g, end: end.getTime(), cur, pri }; }
+function openRen(h, el) { NM = { typ: "hod", h }; const cur = disp(h); const di = domaInfo(h); NM.doma = di; $("#nmDoma").hidden = !di || (!di.cur && Date.now() > di.end);
+  if (di) { const den = new Date(di.end).toLocaleDateString("sk-SK"); $("#nmDT").innerHTML = di.cur ? `🏠 Zapnuté: žiaci, ktorí hodinu ${esc(den)} otvorili a neodovzdali (${di.cur.h.size}), ju musia dorobiť doma do 23:59, inak dostanú 5 natrvalo.` : `Žiaci, ktorí hodinu ${esc(den)} na hodine otvorili a neodovzdali, ju môžu dorobiť doma do 23:59. Potom dostanú 5 natrvalo. Teraz ich je ${di.pri.length}${di.pri.length ? ": " + esc(di.pri.map(st => st.pr).join(", ")) : ""}.`; $("#nmDB").textContent = di.cur ? "✖ Zrušiť dorobenie doma" : "🏠 Dorobiť doma do 23:59"; }
   $("#nmT").textContent = "Premenovať stĺpec"; $("#nmS").textContent = cur !== h ? "Pôvodný názov: " + h : "Zmení sa len zobrazenie – výsledky v tabuľke ostanú.";
   $("#nmF").innerHTML = `<input id="nmA" placeholder="nový názov">`; $("#nmA").value = cur; $("#nmRe").hidden = cur === h; $("#nmE").textContent = ""; nmOpen(el); }
 function openSt(id, el) { const st = RAW.RS.S.get(id); if (!st) return; NM = { typ: "st", id };
@@ -844,6 +861,10 @@ async function nmSave(reset) { if (!NM) return; const b = $("#nmOk"); $("#nmE").
   b.disabled = $("#nmRe").disabled = true;
   try { const r = await api(Object.assign({ heslo: heslo() }, body)); if (!r.ok) { $("#nmE").textContent = r.err === "duplicita" ? "Taký žiak v skupine už je." : r.err === "bad" ? "Najprv nahraj nový kód do Apps Scriptu (Nasadiť → Spravovať nasadenia → Nová verzia)." : "Nepodarilo sa uložiť (" + (r.err || "chyba") + ")."; return; } nmClose(); await load(heslo()); }
   catch (er) { $("#nmE").textContent = "Nepodarilo sa uložiť, skús znova."; } finally { b.disabled = $("#nmRe").disabled = false; } }
+$("#nmDB").onclick = async () => { const di = NM && NM.doma; if (!di) return; const b = $("#nmDB"); $("#nmE").textContent = ""; b.disabled = true;
+  const body = { akcia: "nazov", povodny: "DOMA|" + di.sk + "|" + di.k, novy: di.cur ? "" : JSON.stringify({ d: di.end, h: di.pri.map(st => domaHash(st.me + " " + st.pr)) }) };
+  try { const r = await api(Object.assign({ heslo: heslo() }, body)); if (!r.ok) { $("#nmE").textContent = "Nepodarilo sa uložiť (" + (r.err || "chyba") + ")."; return; } nmClose(); await load(heslo()); }
+  catch (er) { $("#nmE").textContent = "Nepodarilo sa uložiť, skús znova."; } finally { b.disabled = false; } };
 $("#nmOk").onclick = () => nmSave(false); $("#nmRe").onclick = () => nmSave(true); $("#nmNo").onclick = nmClose;
 $("#nmbox").addEventListener("keydown", e => { if (e.key === "Enter") nmSave(false); if (e.key === "Escape") nmClose(); });
 $("#view").addEventListener("click", e => { const hv = e.target.closest("[data-hlava]"); if (hv) { otvorZiaka(hv.dataset.hlava); return; } const rn = e.target.closest("[data-ren]"); if (rn) { openRen(rn.dataset.ren, rn); return; } const st = e.target.closest("[data-st]"); if (st) openSt(st.dataset.st, st); });
